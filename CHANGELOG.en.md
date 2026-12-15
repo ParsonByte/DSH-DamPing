@@ -4,7 +4,11 @@ Notable changes to DamPing are documented here. 简体中文: [CHANGELOG.md](CHA
 
 ## [Unreleased]
 
-No changes yet.
+### Improvements
+
+- Replaced the **Agent teamwork** summary row and switch pane at the bottom of the model panel with a round teamwork icon button at the top right of the header: when off, one click enables teamwork directly; when on, another click opens the disable confirmation.
+- Turning teamwork off now uses a warning dialog matching DSH's official risk confirmation: a 440px rounded card, warning-icon title, explanatory copy, and a required acknowledgement checkbox keep the primary action disabled until "I understand these risks and want to continue" is checked. It supports `Escape`, mask click, and cancel, traps and restores focus, locks while saving, keeps errors inline, and animates its entrance with GSAP while honoring reduced motion.
+- The button's on/off state comes entirely from the `agentTeam` session projection; enable failures surface in the panel without claiming a local state, and the "Teamwork" status in the left composer tool row remains.
 
 ## [0.1.0] - 2026-12-15
 

@@ -3,7 +3,7 @@ import {
   type ComponentType, type CSSProperties, type FocusEvent, type KeyboardEvent, type ReactNode,
 } from 'react'
 import gsap from 'gsap'
-import { AgentTeamPane, AgentTeamSummary, type TeamHooks } from './agent-team'
+import { AgentTeamDisableDialog, AgentTeamToggle, readAgentTeamView, type TeamHooks } from './agent-team'
 import { ChevronDownIcon, ChevronRightIcon, ResetIcon, SlidersIcon } from './icons'
 import { ModelBadge, ModelList } from './model-list'
 import {
@@ -17,9 +17,16 @@ import type {
   DirectoryStore, ModelSelection, SelectResult, ThemeSnapshotLike, Translate,
 } from '../core/types'
 
-type Pane = 'effort' | 'models' | 'team'
-type FocusIntent = 'none' | 'slider' | 'modelButton' | 'teamRow'
+type Pane = 'effort' | 'models'
+type FocusIntent = 'none' | 'slider' | 'modelButton'
 type CSSVariableStyle = CSSProperties & Record<`--${string}`, string | number>
+
+const useUnavailableProjection = (): unknown => undefined
+const useRootSessionSnapshot = <T,>(selector: (snapshot: { subagent: unknown }) => T): T =>
+  selector({ subagent: null })
+const useNoSessionOrigins = <T,>(
+  selector: (state: { byId: Record<string, { origin?: string } | undefined> }) => T,
+): T => selector({ byId: {} })
 
 export interface ModelSelectorProps extends Partial<TeamHooks> {
   locked: boolean
@@ -46,10 +53,19 @@ export function ModelSelector(props: ModelSelectorProps) {
 function SelectorBody(props: ModelSelectorProps) {
   const {
     locked, directory, load, select, resolveText, t, useDocumentPortal, useTheme,
-    sessionId, useProjection, useSession, useSessions, selectTeamMode,
+    sessionId, selectTeamMode,
   } = props
+  const useProjection = props.useProjection ?? useUnavailableProjection
+  const useSession = props.useSession ?? useRootSessionSnapshot
+  const useSessions = props.useSessions ?? useNoSessionOrigins
   const state = useSyncExternalStore(directory.subscribe, directory.getSnapshot)
   const dark = useTheme(snapshot => snapshot.active.colorScheme === 'dark')
+  const teamHooksPresent = sessionId !== undefined
+    && props.useProjection !== undefined && props.useSession !== undefined && props.useSessions !== undefined
+  const addressedChild = useSession(snapshot => snapshot.subagent !== null)
+  const listedChild = useSessions(state => sessionId !== undefined && state.byId[sessionId]?.origin === 'subagent')
+  const teamMode = readAgentTeamView(useProjection('agentTeam'))
+  const visibleTeamMode = teamHooksPresent && !addressedChild && !listedChild ? teamMode : undefined
   const Portal = useDocumentPortal()
   const id = useId()
   const menuId = `${id}-menu`
@@ -72,7 +88,18 @@ function SelectorBody(props: ModelSelectorProps) {
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
   const [lastOperation, setLastOperation] = useState<'load' | 'select'>('load')
   const [localError, setLocalError] = useState<string | null>(null)
+  const [teamPending, setTeamPending] = useState(false)
+  const [teamError, setTeamError] = useState<string | null>(null)
+  const [teamConfirming, setTeamConfirming] = useState(false)
+  const [teamDialogError, setTeamDialogError] = useState<string | null>(null)
+  const mountedRef = useRef(true)
+  const teamRequestRef = useRef(0)
   const reducedMotion = useReducedMotion()
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   const pending = state.pending
   const busy = pending !== null
@@ -112,10 +139,6 @@ function SelectorBody(props: ModelSelectorProps) {
   const canReset = reasoning !== undefined && defaultIndex >= 0 && defaultIndex !== snappedIndex && !locked && !busy
   const totalModels = useMemo(() => state.groups.reduce((sum, group) => sum + group.models.length, 0), [state.groups])
   const showSearch = totalModels > 4
-  const teamHooks: TeamHooks | null = sessionId !== undefined
-    && useProjection !== undefined && useSession !== undefined && useSessions !== undefined
-    ? { sessionId, useProjection, useSession, useSessions }
-    : null
   const errorText = localError !== null
     ? selectionErrorText(localError, t)
     : state.error !== null
@@ -126,9 +149,13 @@ function SelectorBody(props: ModelSelectorProps) {
 
   const close = useCallback((restoreFocus: boolean) => {
     latestRequestRef.current += 1
+    teamRequestRef.current += 1
     setOpen(false)
     setPreviewIndex(null)
     setLocalError(null)
+    setTeamError(null)
+    setTeamConfirming(false)
+    setTeamDialogError(null)
     pendingFocusRef.current = 'none'
     if (restoreFocus) {
       queueMicrotask(() => { triggerRef.current?.focus({ preventScroll: true }) })
@@ -217,14 +244,13 @@ function SelectorBody(props: ModelSelectorProps) {
       target?.focus({ preventScroll: true })
     } else if (intent === 'modelButton') {
       modelButtonRef.current?.focus({ preventScroll: true })
-    } else if (intent === 'teamRow') {
-      ;(teamButtonRef.current ?? modelButtonRef.current)?.focus({ preventScroll: true })
     }
   }, [open, present, pane])
 
   useEffect(() => {
     if (!open) return
     const handleOutside = (event: Event) => {
+      if (teamConfirming) return
       const target = event.target
       if (target instanceof Node && (rootRef.current?.contains(target) === true || menuRef.current?.contains(target) === true)) return
       close(false)
@@ -235,10 +261,18 @@ function SelectorBody(props: ModelSelectorProps) {
       document.removeEventListener('pointerdown', handleOutside, true)
       document.removeEventListener('mousedown', handleOutside, true)
     }
-  }, [open, close])
+  }, [open, close, teamConfirming])
+
+  useEffect(() => {
+    if (!teamConfirming || visibleTeamMode?.enabled === true) return
+    setTeamConfirming(false)
+    setTeamDialogError(null)
+  }, [teamConfirming, visibleTeamMode?.enabled])
 
   const show = () => {
     setLocalError(null)
+    setTeamError(null)
+    setTeamDialogError(null)
     setLastOperation('load')
     setPreviewIndex(null)
     const nextPane: Pane = reasoning === undefined ? 'models' : 'effort'
@@ -261,16 +295,6 @@ function SelectorBody(props: ModelSelectorProps) {
 
   const backToEffort = () => {
     pendingFocusRef.current = 'modelButton'
-    setPane('effort')
-  }
-
-  const openTeam = () => {
-    pendingFocusRef.current = 'none'
-    setPane('team')
-  }
-
-  const backFromTeam = () => {
-    pendingFocusRef.current = 'teamRow'
     setPane('effort')
   }
 
@@ -326,14 +350,11 @@ function SelectorBody(props: ModelSelectorProps) {
   }
 
   const handleKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!open || event.key !== 'Escape') return
+    if (!open || event.key !== 'Escape' || teamConfirming) return
     event.preventDefault()
     event.stopPropagation()
     if (pane === 'models') {
       pendingFocusRef.current = 'modelButton'
-      setPane('effort')
-    } else if (pane === 'team') {
-      pendingFocusRef.current = 'teamRow'
       setPane('effort')
     } else {
       close(true)
@@ -341,11 +362,70 @@ function SelectorBody(props: ModelSelectorProps) {
   }
 
   const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!open) return
+    if (!open || teamConfirming) return
     const next = event.relatedTarget
     if (next === null) return
     if (next instanceof Node && (rootRef.current?.contains(next) === true || menuRef.current?.contains(next) === true)) return
     close(false)
+  }
+
+  const reportTeamFailure = (enabled: boolean, message: string) => {
+    const text = t('team.failed', { message })
+    if (enabled) setTeamError(text)
+    else setTeamDialogError(text)
+  }
+
+  const applyTeamMode = (enabled: boolean) => {
+    if (teamPending) return
+    const requestId = ++teamRequestRef.current
+    if (enabled) setTeamError(null)
+    else setTeamDialogError(null)
+    if (selectTeamMode === undefined) {
+      reportTeamFailure(enabled, t('team.unavailable'))
+      return
+    }
+    setTeamPending(true)
+    let request: Promise<SelectResult | undefined>
+    try {
+      request = selectTeamMode(enabled)
+    } catch (cause) {
+      request = Promise.reject(cause)
+    }
+    void (async () => {
+      try {
+        const outcome = await request
+        if (!mountedRef.current || requestId !== teamRequestRef.current) return
+        if (outcome === undefined) {
+          reportTeamFailure(enabled, t('team.unavailable'))
+          return
+        }
+        if (!outcome.ok) {
+          reportTeamFailure(enabled, outcome.error.message)
+          return
+        }
+        if (!enabled) {
+          setTeamConfirming(false)
+          setTeamDialogError(null)
+        }
+      } catch (cause: unknown) {
+        if (!mountedRef.current || requestId !== teamRequestRef.current) return
+        reportTeamFailure(enabled, errorMessage(cause))
+      } finally {
+        if (mountedRef.current) setTeamPending(false)
+      }
+    })()
+  }
+
+  const requestDisableTeam = () => {
+    if (teamPending) return
+    setTeamDialogError(null)
+    setTeamConfirming(true)
+  }
+
+  const cancelTeamDisable = () => {
+    if (teamPending) return
+    setTeamConfirming(false)
+    setTeamDialogError(null)
   }
 
   return (
@@ -422,6 +502,11 @@ function SelectorBody(props: ModelSelectorProps) {
                   )}
                 </div>
               )}
+              {teamError !== null && (
+                <div className="damping-banner damping-banner--error" role="alert">
+                  <span>{teamError}</span>
+                </div>
+              )}
 
               {pane === 'models' ? (
                 <ModelList
@@ -437,14 +522,6 @@ function SelectorBody(props: ModelSelectorProps) {
                   onBack={backToEffort}
                   onChoose={handleChooseModel}
                   onRetry={retryLoad}
-                />
-              ) : pane === 'team' && teamHooks !== null ? (
-                <AgentTeamPane
-                  {...teamHooks}
-                  locked={locked || busy}
-                  t={t}
-                  selectTeamMode={selectTeamMode}
-                  onBack={backFromTeam}
                 />
               ) : (
                 <div className="damping-pane damping-pane--effort">
@@ -480,7 +557,19 @@ function SelectorBody(props: ModelSelectorProps) {
                         {hasLevels ? (choice?.model.name ?? modelLabel) : t('effort.empty')}
                       </span>
                     </button>
-                    <span className="damping-head-space" aria-hidden="true" />
+                    {visibleTeamMode !== undefined ? (
+                      <AgentTeamToggle
+                        enabled={visibleTeamMode.enabled}
+                        locked={locked || busy}
+                        pending={teamPending}
+                        t={t}
+                        buttonRef={teamButtonRef}
+                        onEnable={() => { applyTeamMode(true) }}
+                        onDisable={requestDisableTeam}
+                      />
+                    ) : (
+                      <span className="damping-head-space" aria-hidden="true" />
+                    )}
                   </div>
 
                   {hasLevels && (
@@ -496,18 +585,23 @@ function SelectorBody(props: ModelSelectorProps) {
                       focusRef={sliderRef}
                     />
                   )}
-                  {teamHooks !== null && (
-                    <AgentTeamSummary
-                      {...teamHooks}
-                      locked={locked || busy}
-                      t={t}
-                      buttonRef={teamButtonRef}
-                      onOpen={openTeam}
-                    />
-                  )}
                 </div>
               )}
             </div>
+          </Portal>
+        )}
+
+        {teamConfirming && visibleTeamMode !== undefined && (
+          <Portal>
+            <AgentTeamDisableDialog
+              t={t}
+              pending={teamPending}
+              error={teamDialogError}
+              returnFocusRef={teamButtonRef}
+              fallbackFocusRef={triggerRef}
+              onCancel={cancelTeamDisable}
+              onConfirm={() => { applyTeamMode(false) }}
+            />
           </Portal>
         )}
       </div>

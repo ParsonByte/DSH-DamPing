@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { act, type ReactNode } from 'react'
+import { act, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import gsap from 'gsap'
 import { zh } from '../src/client/i18n/messages'
 import { ModelSelector, type ModelSelectorProps } from '../src/client/components/selector'
-import type { DirectorySnapshot, ThemeSnapshotLike } from '../src/client/core/types'
+import type { DirectorySnapshot, SelectResult, ThemeSnapshotLike } from '../src/client/core/types'
 import { FakeDirectory, readySnapshot } from './support/fake-directory'
 import { installDom, mount, stubMatchMedia, translator } from './support/test-env'
 
@@ -18,6 +19,10 @@ function PassthroughPortal({ children }: { children?: ReactNode }) {
 }
 
 const usePassthroughPortal = () => PassthroughPortal
+function BodyPortal({ children }: { children?: ReactNode }) {
+  return createPortal(<>{children}</>, document.body)
+}
+const useBodyPortal = () => BodyPortal
 const useLightTheme = <T,>(selector: (snapshot: ThemeSnapshotLike) => T): T =>
   selector({ active: { colorScheme: 'light' } })
 const useDarkTheme = <T,>(selector: (snapshot: ThemeSnapshotLike) => T): T =>
@@ -65,7 +70,10 @@ function dialogIn(container: HTMLElement): HTMLElement | null {
 
 async function click(element: Element): Promise<void> {
   await act(async () => {
-    element.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    if (element instanceof HTMLInputElement) element.click()
+    else element.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    await Promise.resolve()
+    await Promise.resolve()
   })
 }
 
@@ -73,6 +81,19 @@ async function keydown(target: EventTarget, key: string): Promise<void> {
   await act(async () => {
     target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   })
+}
+
+async function flush(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+}
+
+function buttonWithText(root: ParentNode, text: string): HTMLButtonElement {
+  const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find(candidate => candidate.textContent === text)
+  if (button === undefined) throw new Error(`button ${text} missing`)
+  return button
 }
 
 async function openSelector(view: { container: HTMLElement }): Promise<HTMLDivElement> {
@@ -411,96 +432,400 @@ test('dark theme selects the dark palette for the trigger, title, and slider', a
   }
 })
 
-test('the agent teamwork summary opens its pane and Escape returns focus to the summary', async () => {
-  const directory = new FakeDirectory()
-  const calls: boolean[] = []
-  const extra: Partial<ModelSelectorProps> = {
-    sessionId: 's1',
-    useProjection: (name: string) => (name === 'agentTeam' ? { enabled: false } : { lastUsed: null }),
-    useSession: <T,>(selector: (snapshot: { subagent: unknown }) => T): T => selector({ subagent: null }),
-    useSessions: <T,>(selector: (state: { byId: Record<string, { origin?: string } | undefined> }) => T): T =>
-      selector({ byId: { s1: { origin: 'user' } } }),
-    selectTeamMode: async (enabled: boolean) => { calls.push(enabled); return { ok: true } },
-  }
-  const view = await renderSelector(directory, { extra })
-  try {
-    await openSelector(view)
-    const row = view.container.querySelector<HTMLButtonElement>('.damping-team-row')
-    assert.notEqual(row, null)
-    assert.match(row?.textContent ?? '', /智能体团队协作/)
-    assert.match(row?.textContent ?? '', /关闭/)
-    await click(row as HTMLButtonElement)
-    assert.equal(view.container.querySelector('[role="slider"]'), null)
-    const toggle = view.container.querySelector<HTMLButtonElement>('[role="switch"]')
-    assert.notEqual(toggle, null)
-    assert.equal(toggle?.getAttribute('aria-checked'), 'false')
-    assert.equal(document.activeElement, toggle)
-    assert.match(dialogIn(view.container)?.textContent ?? '', /开启智能体团队协作/)
-
-    await click(toggle as HTMLButtonElement)
-    assert.deepEqual(calls, [true])
-    await keydown(toggle as HTMLButtonElement, 'Escape')
-    assert.notEqual(view.container.querySelector('[role="slider"]'), null)
-    const returnedRow = view.container.querySelector<HTMLButtonElement>('.damping-team-row')
-    assert.notEqual(returnedRow, null)
-    assert.equal(document.activeElement, returnedRow)
-    assert.equal(view.container.querySelector('[role="switch"]'), null)
-
-    await keydown(returnedRow as HTMLButtonElement, 'Escape')
-    assert.equal(dialogIn(view.container), null)
-    assert.equal(document.activeElement, triggerIn(view.container))
-  } finally {
-    await view.unmount()
-  }
-})
-
-test('teamwork keeps focus and Escape returns when the model selection projection is unavailable', async () => {
-  const directory = new FakeDirectory()
-  const extra: Partial<ModelSelectorProps> = {
-    sessionId: 's1',
-    useProjection: (name: string) => (name === 'agentTeam' ? { enabled: false } : undefined),
-    useSession: <T,>(selector: (snapshot: { subagent: unknown }) => T): T => selector({ subagent: null }),
-    useSessions: <T,>(selector: (state: { byId: Record<string, { origin?: string } | undefined> }) => T): T =>
-      selector({ byId: { s1: { origin: 'user' } } }),
-    selectTeamMode: async () => ({ ok: true }),
-  }
-  const view = await renderSelector(directory, { extra })
-  try {
-    await openSelector(view)
-    const row = view.container.querySelector<HTMLButtonElement>('.damping-team-row')
-    assert.notEqual(row, null)
-    await click(row as HTMLButtonElement)
-    const toggle = view.container.querySelector<HTMLButtonElement>('[role="switch"]')
-    assert.equal(toggle?.disabled, true)
-    const back = view.container.querySelector<HTMLButtonElement>('button[aria-label="返回模型设置"]')
-    assert.notEqual(back, null)
-    assert.equal(document.activeElement, back)
-    await keydown(back as HTMLButtonElement, 'Escape')
-    assert.notEqual(view.container.querySelector('[role="slider"]'), null)
-    const returnedRow = view.container.querySelector<HTMLButtonElement>('.damping-team-row')
-    assert.notEqual(returnedRow, null)
-    assert.equal(document.activeElement, returnedRow)
-  } finally {
-    await view.unmount()
-  }
-})
-
-test('the agent teamwork summary is hidden when its projection is unavailable', async () => {
-  const directory = new FakeDirectory()
-  const view = await renderSelector(directory, {
-    extra: {
-      sessionId: 's1',
-      useProjection: () => undefined,
-      useSession: <T,>(selector: (snapshot: { subagent: unknown }) => T): T => selector({ subagent: null }),
-      useSessions: <T,>(selector: (state: { byId: Record<string, { origin?: string } | undefined> }) => T): T =>
-        selector({ byId: {} }),
-      selectTeamMode: async () => ({ ok: true }),
+function createTeamProjection(initialEnabled: boolean | null) {
+  let value: { enabled: boolean } | undefined = initialEnabled === null ? undefined : { enabled: initialEnabled }
+  const listeners = new Set<() => void>()
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
     },
+    get(): { enabled: boolean } | undefined {
+      return value
+    },
+    setValue(next: boolean | null) {
+      value = next === null ? undefined : { enabled: next }
+      for (const listener of [...listeners]) listener()
+    },
+    setEnabled(enabled: boolean) {
+      value = { enabled }
+      for (const listener of [...listeners]) listener()
+    },
+  }
+}
+
+function teamExtra(
+  store: ReturnType<typeof createTeamProjection>,
+  options: {
+    selectTeamMode?: (enabled: boolean) => Promise<SelectResult | undefined>
+    subagent?: 'session' | 'origin'
+  } = {},
+): Partial<ModelSelectorProps> {
+  const useProjection = (name: string) => name === 'agentTeam'
+    ? useSyncExternalStore(store.subscribe, store.get)
+    : undefined
+  const useSession = <T,>(selector: (snapshot: { subagent: unknown }) => T): T =>
+    selector({ subagent: options.subagent === 'session' ? { id: 'child' } : null })
+  const useSessions = <T,>(selector: (state: { byId: Record<string, { origin?: string } | undefined> }) => T): T =>
+    selector({ byId: { s1: { origin: options.subagent === 'origin' ? 'subagent' : 'user' } } })
+  return {
+    sessionId: 's1',
+    useProjection,
+    useSession,
+    useSessions,
+    selectTeamMode: options.selectTeamMode ?? (async () => ({ ok: true })),
+  }
+}
+
+function teamButtonIn(root: ParentNode): HTMLButtonElement | null {
+  return root.querySelector<HTMLButtonElement>('.damping-effort-head .damping-team-toggle')
+}
+
+function modalIn(root: ParentNode): HTMLElement | null {
+  return root.querySelector<HTMLElement>('.damping-modal-dialog')
+}
+
+test('the teamwork icon enables directly and disabling opens the official-style acknowledgement dialog', async () => {
+  const directory = new FakeDirectory()
+  const store = createTeamProjection(false)
+  const calls: boolean[] = []
+  const view = await renderSelector(directory, {
+    extra: teamExtra(store, {
+      selectTeamMode: async (enabled) => {
+        calls.push(enabled)
+        store.setEnabled(enabled)
+        return { ok: true }
+      },
+    }),
   })
   try {
     await openSelector(view)
+    const icon = teamButtonIn(view.container)
+    assert.notEqual(icon, null)
     assert.equal(view.container.querySelector('.damping-team-row'), null)
-    assert.notEqual(view.container.querySelector('[role="slider"]'), null)
+    assert.equal(icon?.getAttribute('aria-label'), '智能体团队协作')
+    assert.equal(icon?.getAttribute('aria-pressed'), 'false')
+    assert.equal(icon?.getAttribute('title'), '开启智能体团队协作')
+    assert.equal(icon?.closest('.damping-effort-head'), view.container.querySelector('.damping-effort-head'))
+    await click(icon as HTMLButtonElement)
+    await flush()
+    assert.deepEqual(calls, [true])
+    assert.equal(modalIn(view.container), null)
+    assert.notEqual(dialogIn(view.container), null)
+    const enabled = teamButtonIn(view.container)
+    assert.equal(enabled?.getAttribute('aria-pressed'), 'true')
+    assert.equal(enabled?.getAttribute('title'), '关闭智能体团队协作')
+
+    enabled?.focus()
+    await click(enabled as HTMLButtonElement)
+    assert.deepEqual(calls, [true])
+    const modal = modalIn(view.container)
+    assert.notEqual(modal, null)
+    assert.match(modal?.textContent ?? '', /确认关闭智能体团队协作？/)
+    assert.match(modal?.textContent ?? '', /我已了解这些风险，并愿意继续/)
+    const checkbox = modal?.querySelector<HTMLInputElement>('.damping-check-input')
+    assert.notEqual(checkbox, null)
+    assert.equal(document.activeElement, checkbox)
+    assert.equal(buttonWithText(modal as HTMLElement, '确认关闭').disabled, true)
+
+    await keydown(checkbox as HTMLInputElement, 'Escape')
+    await flush()
+    assert.equal(modalIn(view.container), null)
+    assert.notEqual(dialogIn(view.container), null)
+    assert.deepEqual(calls, [true])
+    assert.equal(document.activeElement, enabled)
+
+    await click(enabled as HTMLButtonElement)
+    const checkboxAgain = modalIn(view.container)?.querySelector<HTMLInputElement>('.damping-check-input')
+    assert.notEqual(checkboxAgain, null)
+    await click(checkboxAgain as HTMLInputElement)
+    assert.equal(buttonWithText(modalIn(view.container) as HTMLElement, '确认关闭').disabled, false)
+    await click(buttonWithText(modalIn(view.container) as HTMLElement, '确认关闭'))
+    await flush()
+    assert.deepEqual(calls, [true, false])
+    assert.equal(modalIn(view.container), null)
+    assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'false')
+    assert.equal(document.activeElement, teamButtonIn(view.container))
+    assert.notEqual(dialogIn(view.container), null)
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('the teamwork icon is hidden for unavailable projections and subagent sessions', async () => {
+  const cases = [
+    teamExtra(createTeamProjection(null)),
+    teamExtra(createTeamProjection(false), { subagent: 'session' as const }),
+    teamExtra(createTeamProjection(false), { subagent: 'origin' as const }),
+  ]
+  for (const extra of cases) {
+    const view = await renderSelector(new FakeDirectory(), { extra })
+    try {
+      await openSelector(view)
+      assert.equal(teamButtonIn(view.container), null)
+      assert.notEqual(view.container.querySelector('.damping-effort-head .damping-head-space'), null)
+      assert.notEqual(view.container.querySelector('[role="slider"]'), null)
+    } finally {
+      await view.unmount()
+    }
+  }
+  const plain = await renderSelector(new FakeDirectory())
+  try {
+    await openSelector(plain)
+    assert.equal(teamButtonIn(plain.container), null)
+    assert.notEqual(plain.container.querySelector('.damping-effort-head .damping-head-space'), null)
+  } finally {
+    await plain.unmount()
+  }
+})
+
+test('teamwork enable failures stay visible in the panel and leave the icon off', async () => {
+  const directory = new FakeDirectory()
+  const store = createTeamProjection(false)
+  const calls: boolean[] = []
+  const view = await renderSelector(directory, {
+    extra: teamExtra(store, {
+      selectTeamMode: async (enabled) => {
+        calls.push(enabled)
+        return { ok: false, error: { code: 'team/fail', message: 'save failed' } }
+      },
+    }),
+  })
+  try {
+    await openSelector(view)
+    await click(teamButtonIn(view.container) as HTMLButtonElement)
+    await flush()
+    assert.deepEqual(calls, [true])
+    const alert = view.container.querySelector('[role="alert"]')
+    assert.match(alert?.textContent ?? '', /无法确认智能体团队协作设置已保存，请重试：save failed/)
+    assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'false')
+    assert.equal(teamButtonIn(view.container)?.disabled, false)
+    assert.equal(modalIn(view.container), null)
+    assert.notEqual(dialogIn(view.container), null)
+  } finally {
+    await view.unmount()
+  }
+
+  const missingStore = createTeamProjection(false)
+  const missing = await renderSelector(new FakeDirectory(), {
+    extra: { ...teamExtra(missingStore), selectTeamMode: undefined },
+  })
+  try {
+    await openSelector(missing)
+    await click(teamButtonIn(missing.container) as HTMLButtonElement)
+    await flush()
+    const alert = missing.container.querySelector('[role="alert"]')
+    assert.match(alert?.textContent ?? '', /无法确认智能体团队协作设置已保存，请重试：当前无法使用智能体团队协作/)
+    assert.equal(teamButtonIn(missing.container)?.getAttribute('aria-pressed'), 'false')
+  } finally {
+    await missing.unmount()
+  }
+
+  const thrownStore = createTeamProjection(false)
+  const thrown = await renderSelector(new FakeDirectory(), {
+    extra: teamExtra(thrownStore, {
+      selectTeamMode: async () => { throw new Error('boom') },
+    }),
+  })
+  try {
+    await openSelector(thrown)
+    await click(teamButtonIn(thrown.container) as HTMLButtonElement)
+    await flush()
+    const alert = thrown.container.querySelector('[role="alert"]')
+    assert.match(alert?.textContent ?? '', /无法确认智能体团队协作设置已保存，请重试：boom/)
+    assert.equal(teamButtonIn(thrown.container)?.getAttribute('aria-pressed'), 'false')
+  } finally {
+    await thrown.unmount()
+  }
+})
+
+test('closing the popover during a pending enable discards its late failure', async () => {
+  const directory = new FakeDirectory()
+  const store = createTeamProjection(false)
+  const calls: boolean[] = []
+  let release!: (result: SelectResult) => void
+  const view = await renderSelector(directory, {
+    extra: teamExtra(store, {
+      selectTeamMode: (enabled) => {
+        calls.push(enabled)
+        return new Promise<SelectResult>(resolve => { release = resolve })
+      },
+    }),
+  })
+  try {
+    await openSelector(view)
+    const trigger = triggerIn(view.container)
+    await click(teamButtonIn(view.container) as HTMLButtonElement)
+    assert.deepEqual(calls, [true])
+    assert.equal(teamButtonIn(view.container)?.disabled, true)
+    await click(trigger)
+    await flush()
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+    assert.equal(dialogIn(view.container), null)
+
+    await act(async () => {
+      release({ ok: false, error: { code: 'team/fail', message: 'late failure' } })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+    await click(trigger)
+    await flush()
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true')
+    assert.equal(view.container.querySelector('[role="alert"]'), null)
+    const button = teamButtonIn(view.container)
+    assert.notEqual(button, null)
+    assert.equal(button?.disabled, false)
+    assert.equal(button?.getAttribute('aria-pressed'), 'false')
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('a missing team projection dismisses the disable dialog without reopening it later', async () => {
+  const directory = new FakeDirectory()
+  const store = createTeamProjection(true)
+  const calls: boolean[] = []
+  const view = await renderSelector(directory, {
+    extra: teamExtra(store, {
+      selectTeamMode: async (enabled) => {
+        calls.push(enabled)
+        store.setEnabled(enabled)
+        return { ok: true }
+      },
+    }),
+  })
+  try {
+    await openSelector(view)
+    await click(teamButtonIn(view.container) as HTMLButtonElement)
+    assert.notEqual(modalIn(view.container), null)
+    await act(async () => { store.setValue(null) })
+    await flush()
+    assert.equal(modalIn(view.container), null)
+    assert.equal(teamButtonIn(view.container), null)
+    assert.notEqual(dialogIn(view.container), null)
+
+    await act(async () => { store.setValue(true) })
+    await flush()
+    assert.equal(modalIn(view.container), null)
+    assert.notEqual(teamButtonIn(view.container), null)
+    assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(calls, [])
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('a teamwork disable failure stays in the dialog, locks while pending, and supports retry', async () => {
+  const directory = new FakeDirectory()
+  const store = createTeamProjection(true)
+  const calls: boolean[] = []
+  let attempts = 0
+  let release!: (result: SelectResult) => void
+  const view = await renderSelector(directory, {
+    extra: teamExtra(store, {
+      selectTeamMode: (enabled) => {
+        attempts += 1
+        calls.push(enabled)
+        if (attempts === 1) {
+          return new Promise<SelectResult>(resolve => { release = resolve })
+        }
+        store.setEnabled(enabled)
+        return Promise.resolve({ ok: true })
+      },
+    }),
+  })
+  try {
+    await openSelector(view)
+    const toggle = teamButtonIn(view.container) as HTMLButtonElement
+    toggle.focus()
+    await click(toggle)
+    const checkbox = modalIn(view.container)?.querySelector<HTMLInputElement>('.damping-check-input')
+    assert.notEqual(checkbox, null)
+    await click(checkbox as HTMLInputElement)
+    await click(buttonWithText(modalIn(view.container) as HTMLElement, '确认关闭'))
+    assert.equal(attempts, 1)
+    const pendingDialog = modalIn(view.container)
+    assert.equal(pendingDialog?.getAttribute('aria-busy'), 'true')
+    assert.equal(document.activeElement, pendingDialog)
+    assert.equal(buttonWithText(modalIn(view.container) as HTMLElement, '确认关闭').disabled, true)
+    await click(buttonWithText(modalIn(view.container) as HTMLElement, '确认关闭'))
+    assert.equal(attempts, 1)
+    assert.deepEqual(calls, [false])
+
+    await act(async () => {
+      release({ ok: false, error: { code: 'team/fail', message: 'disable failed' } })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await flush()
+    const dialog = modalIn(view.container)
+    assert.notEqual(dialog, null)
+    const alert = dialog?.querySelector('[role="alert"]')
+    assert.match(alert?.textContent ?? '', /无法确认智能体团队协作设置已保存，请重试：disable failed/)
+    assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'true')
+    assert.equal(document.activeElement, dialog?.querySelector('.damping-check-input'))
+    const retry = buttonWithText(dialog as HTMLElement, '确认关闭')
+    assert.equal(retry.disabled, false)
+    await click(retry)
+    await flush()
+    assert.equal(attempts, 2)
+    assert.deepEqual(calls, [false, false])
+    assert.equal(modalIn(view.container), null)
+    assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'false')
+    assert.equal(document.activeElement, teamButtonIn(view.container))
+  } finally {
+    await view.unmount()
+  }
+})
+
+test('the portaled teamwork confirmation keeps the popover open when its mask is pressed', async () => {
+  const directory = new FakeDirectory()
+  const store = createTeamProjection(true)
+  const calls: boolean[] = []
+  const view = await renderSelector(directory, {
+    extra: {
+      ...teamExtra(store, {
+        selectTeamMode: async (enabled) => {
+          calls.push(enabled)
+          store.setEnabled(enabled)
+          return { ok: true }
+        },
+      }),
+      useDocumentPortal: useBodyPortal,
+    },
+  })
+  try {
+    const trigger = triggerIn(view.container)
+    await click(trigger)
+    const menu = document.querySelector<HTMLElement>('.damping-menu[data-state="open"]')
+    assert.notEqual(menu, null)
+    assert.equal(menu?.parentElement, document.body)
+    const toggle = menu?.querySelector<HTMLButtonElement>('.damping-team-toggle') ?? null
+    assert.notEqual(toggle, null)
+    toggle?.focus()
+    await click(toggle as HTMLButtonElement)
+    const root = document.querySelector<HTMLElement>('.damping-modal-root')
+    assert.notEqual(root, null)
+    assert.equal(root?.parentElement, document.body)
+    const modal = modalIn(root as HTMLElement)
+    assert.notEqual(modal, null)
+    const mask = root?.querySelector<HTMLElement>('.damping-modal-mask')
+    assert.notEqual(mask, null)
+    await act(async () => {
+      mask?.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }))
+      mask?.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
+    })
+    assert.equal(menu?.getAttribute('data-state'), 'open')
+    assert.notEqual(modalIn(document), null)
+    await click(mask as HTMLElement)
+    await flush()
+    assert.equal(modalIn(document), null)
+    assert.equal(menu?.getAttribute('data-state'), 'open')
+    assert.deepEqual(calls, [])
+    assert.equal(document.activeElement, toggle)
+    await keydown(trigger, 'Escape')
+    assert.equal(menu?.getAttribute('data-state'), 'closed')
   } finally {
     await view.unmount()
   }

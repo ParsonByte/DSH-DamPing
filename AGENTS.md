@@ -44,14 +44,18 @@ directory.
   an `ultra` (or any other) level: if a model publishes it, the generic level logic shows it.
 - The plugin is linked into `desktop` from this checkout. Rebuilding local files does not update
   a published copy; use the recompose and live-verification steps below.
-- The agent teamwork summary and pane are DamPing's own implementation. They consume the
-  standard `useProjection('agentTeam')`, `useProjection('modelSelection')`, `useSession`, and
-  `useSessions` props, and call `remote.agentTeams.setEnabled(sessionId, enabled)` through the
-  optional `ctx.inject(['remote', 'remote.agentTeams'], ...)` capability. The entry is hidden for
-  subagent sessions and when the projection is absent; disabling after model use requires the
-  inline confirmation before the save call. The plain-text status label for an enabled team is
-  registered in the session-scoped `conversation.input.left` list slot with id `damping-team`,
-  not inside the model trigger, and stays hidden for subagents or when the projection is absent.
+- The agent teamwork control is DamPing's own implementation. The icon button at the trailing
+  edge of the effort header consumes the standard `useProjection('agentTeam')`, `useSession`,
+  and `useSessions` props, and calls `remote.agentTeams.setEnabled(sessionId, enabled)` through
+  the optional `ctx.inject(['remote', 'remote.agentTeams'], ...)` capability. The button is
+  hidden for subagent sessions and when the projection is absent. Clicking it while teamwork is
+  off enables it directly; clicking it while on opens the disable confirmation before the save
+  call. The dialog mirrors DSH's official warning RiskConfirmation with local markup and theme
+  tokens (no runtime DSH UI imports), requires its acknowledgement checkbox, traps and restores
+  focus, and keeps save failures inside the dialog. The plain-text status label for an enabled
+  team is registered in the session-scoped `conversation.input.left` list slot with id
+  `damping-team`, not inside the model trigger, and stays hidden for subagents or when the
+  projection is absent.
 
 ## Stack
 
@@ -82,7 +86,7 @@ and `styles/` holds the stylesheet string.
 | `src/client/components/selector.tsx` | Composer trigger and popover state machine |
 | `src/client/components/reasoning-slider.tsx` | Codex-style slider with pointer and keyboard input |
 | `src/client/components/model-list.tsx` | Provider-grouped model list and search |
-| `src/client/components/agent-team.tsx` | Agent teamwork summary row, switch pane, and inline disable confirmation |
+| `src/client/components/agent-team.tsx` | Agent teamwork header icon, official-style disable confirmation dialog, and composer-left status |
 | `src/client/components/icons.tsx` | Self-drawn inline SVG icons |
 | `src/client/hooks/use-reduced-motion.ts` | Shared `useReducedMotion` media-query hook for GSAP effects |
 | `src/client/i18n/messages.ts` | Client-side zh/en copy |
@@ -154,9 +158,9 @@ and `styles/` holds the stylesheet string.
 - Keep popover and pane presence semantics: menu presence is retained for the close animation
   and `data-state` drives open/closed interaction state. Never remount the trigger chevron when
   a selection becomes pending; show the loading ring around the arrow so the arrow stays put.
-- The agent teamwork switch must never claim a saved state locally: it reads the session
+- The agent teamwork control must never claim a saved state locally: it reads the session
   projections and only calls the public Remote method. Surface failures inline with the original
-  message and leave the switch at the published state.
+  message and leave the button at the published state.
 
 ## Rule Loading
 

@@ -13,6 +13,12 @@ These rules apply to every Client UI, styling, copy, or slot change.
   document portal and position it with CSS anchor positioning relative to the trigger. Do not
   compute fixed viewport coordinates in JavaScript, replace the app root, or read/modify another
   plugin's DOM, classes, or styles.
+- Render the teamwork disable confirmation through `useDocumentPortal` above the menu layer.
+  Recreate DSH's official warning RiskConfirmation with local markup and theme tokens; never
+  import DSH UI primitives. It uses `role="dialog"`, `aria-modal="true"`, labelled and described
+  content, requires its acknowledgement checkbox before enabling the primary action, traps Tab,
+  closes on Escape, mask click, or cancel only while not saving, restores focus to the teamwork
+  button (then the model trigger), and keeps save failures inline.
 - Every keydown, outside-click, pointer, resize, and scroll listener added outside the React
   subtree must have an idempotent cleanup in the owning effect.
 

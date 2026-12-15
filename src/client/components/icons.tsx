@@ -49,7 +49,7 @@ export function ResetIcon({ className }: IconProps) {
 export function CloseIcon({ className }: IconProps) {
   return (
     <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3.8 3.8 12.2 12.2M12.2 3.8 3.8 12.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M2.5 2.5 13.5 13.5M13.5 2.5 2.5 13.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   )
 }
@@ -86,9 +86,9 @@ export function TeamIcon({ className, ref }: IconProps) {
 export function WarningIcon({ className }: IconProps) {
   return (
     <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M7.2 3.2 1.9 12a.9.9 0 0 0 .8 1.4h10.6a.9.9 0 0 0 .8-1.4L8.8 3.2a.9.9 0 0 0-1.6 0Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M8 6.3v3.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="8" cy="11.2" r="0.75" fill="currentColor" />
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M8 4.3v5.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="8" cy="11.7" r="0.75" fill="currentColor" />
     </svg>
   )
 }

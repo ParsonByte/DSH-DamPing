@@ -1,8 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {
+  useEffect, useId, useLayoutEffect, useRef, useState,
+  type KeyboardEvent, type RefObject,
+} from 'react'
 import gsap from 'gsap'
-import { ChevronLeftIcon, ChevronRightIcon, TeamIcon, WarningIcon } from './icons'
+import { CheckIcon, CloseIcon, TeamIcon, WarningIcon } from './icons'
 import { useReducedMotion } from '../hooks/use-reduced-motion'
-import type { SelectResult, Translate } from '../core/types'
+import type { Translate } from '../core/types'
 
 export interface AgentTeamView {
   enabled: boolean
@@ -16,23 +19,31 @@ export interface TeamHooks {
   useSessions: <T>(selector: (state: { byId: Record<string, { origin?: string } | undefined> }) => T) => T
 }
 
-export interface AgentTeamSummaryProps extends TeamHooks {
-  locked: boolean
-  t: Translate
-  buttonRef?: RefObject<HTMLButtonElement | null>
-  onOpen: () => void
-}
-
 export interface AgentTeamComposerStatusProps extends TeamHooks {
   t: Translate
 }
 
-export interface AgentTeamPaneProps extends TeamHooks {
+export interface AgentTeamToggleProps {
+  enabled: boolean
   locked: boolean
+  pending: boolean
   t: Translate
-  selectTeamMode?: (enabled: boolean) => Promise<SelectResult | undefined>
-  onBack: () => void
+  buttonRef?: RefObject<HTMLButtonElement | null>
+  onEnable: () => void
+  onDisable: () => void
 }
+
+export interface AgentTeamDisableDialogProps {
+  t: Translate
+  pending: boolean
+  error: string | null
+  onCancel: () => void
+  onConfirm: () => void
+  returnFocusRef?: RefObject<HTMLButtonElement | null>
+  fallbackFocusRef?: RefObject<HTMLButtonElement | null>
+}
+
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'
 
 export function readAgentTeamView(value: unknown): AgentTeamView | undefined {
   if (typeof value !== 'object' || value === null) return undefined
@@ -43,44 +54,11 @@ export function readAgentTeamView(value: unknown): AgentTeamView | undefined {
     : { enabled: candidate.enabled }
 }
 
-export function modelSelectionUsed(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null) return false
-  return (value as { lastUsed?: unknown }).lastUsed !== null
-}
-
 function useIsSubagent(hooks: Pick<TeamHooks, 'sessionId' | 'useSession' | 'useSessions'>): boolean {
   const { sessionId, useSession, useSessions } = hooks
   const addressedChild = useSession(snapshot => snapshot.subagent !== null)
   const listedChild = useSessions(state => state.byId[sessionId]?.origin === 'subagent')
   return addressedChild || listedChild
-}
-
-export function AgentTeamSummary({
-  locked, t, buttonRef, onOpen, ...hooks
-}: AgentTeamSummaryProps) {
-  const isSubagent = useIsSubagent(hooks)
-  const mode = readAgentTeamView(hooks.useProjection('agentTeam'))
-  if (isSubagent || mode === undefined) return null
-  return (
-    <div className="damping-team-section">
-      <button
-        ref={buttonRef}
-        type="button"
-        className="damping-team-row"
-        disabled={locked}
-        onClick={onOpen}
-      >
-        <span className="damping-team-row-icon" aria-hidden="true">
-          <TeamIcon className="damping-icon" />
-        </span>
-        <span className="damping-team-row-label">{t('team.title')}</span>
-        <span className="damping-team-row-state" data-state={mode.enabled ? 'on' : 'off'}>
-          {t(mode.enabled ? 'team.state.on' : 'team.state.off')}
-        </span>
-        <ChevronRightIcon className="damping-team-row-chevron" />
-      </button>
-    </div>
-  )
 }
 
 export function AgentTeamComposerStatus({ t, ...hooks }: AgentTeamComposerStatusProps) {
@@ -133,178 +111,188 @@ export function AgentTeamComposerStatus({ t, ...hooks }: AgentTeamComposerStatus
   )
 }
 
-export function AgentTeamPane({
-  locked, t, selectTeamMode, onBack, ...hooks
-}: AgentTeamPaneProps) {
-  const isSubagent = useIsSubagent(hooks)
-  const teamValue = hooks.useProjection('agentTeam')
-  const modelSelectionValue = hooks.useProjection('modelSelection')
-  const mode = readAgentTeamView(teamValue)
-  const [pending, setPending] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const paneRef = useRef<HTMLDivElement | null>(null)
-  const backRef = useRef<HTMLButtonElement | null>(null)
-  const switchRef = useRef<HTMLButtonElement | null>(null)
-  const cancelRef = useRef<HTMLButtonElement | null>(null)
-  const confirmRef = useRef<HTMLDivElement | null>(null)
-  const mountedRef = useRef(true)
+export function AgentTeamToggle({
+  enabled, locked, pending, t, buttonRef, onEnable, onDisable,
+}: AgentTeamToggleProps) {
+  const disabled = locked || pending
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="damping-icon-button damping-team-toggle"
+      aria-label={t('team.title')}
+      aria-pressed={enabled}
+      aria-busy={pending || undefined}
+      title={t(enabled ? 'team.disableAria' : 'team.enableAria')}
+      disabled={disabled}
+      onClick={enabled ? onDisable : onEnable}
+    >
+      {pending
+        ? <span className="damping-team-toggle-spinner" aria-hidden="true" />
+        : <TeamIcon className="damping-icon damping-team-toggle-icon" />}
+    </button>
+  )
+}
+
+export function AgentTeamDisableDialog({
+  t, pending, error, onCancel, onConfirm, returnFocusRef, fallbackFocusRef,
+}: AgentTeamDisableDialogProps) {
+  const [acknowledged, setAcknowledged] = useState(false)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const maskRef = useRef<HTMLDivElement | null>(null)
+  const checkboxRef = useRef<HTMLInputElement | null>(null)
+  const titleId = useId()
   const descriptionId = useId()
+  const errorId = useId()
   const reducedMotion = useReducedMotion()
-  const modelSelectionReady = modelSelectionValue !== undefined
-  const disabled = locked || pending || !modelSelectionReady
-  const hasTeamMode = mode !== undefined
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => { mountedRef.current = false }
-  }, [])
-
-  useEffect(() => {
-    if (confirming) {
-      const cancel = cancelRef.current
-      if (cancel !== null && !cancel.disabled) cancel.focus({ preventScroll: true })
-      else backRef.current?.focus({ preventScroll: true })
-      return
-    }
-    const pane = paneRef.current
-    const active = document.activeElement
-    if (pane !== null && active instanceof Node && pane.contains(active)) return
-    const toggle = switchRef.current
-    if (toggle !== null && !toggle.disabled) toggle.focus({ preventScroll: true })
-    else backRef.current?.focus({ preventScroll: true })
-  }, [confirming, disabled, hasTeamMode])
 
   useLayoutEffect(() => {
-    const node = confirmRef.current
-    if (!confirming || node === null) return
-    if (reducedMotion) {
-      gsap.set(node, { clearProps: 'opacity,transform' })
+    if (pending) {
+      dialogRef.current?.focus({ preventScroll: true })
       return
     }
-    const tween = gsap.fromTo(
-      node,
-      { opacity: 0, y: 6 },
-      { opacity: 1, y: 0, duration: 0.18, ease: 'power3.out', overwrite: true },
-    )
-    return () => {
-      tween.kill()
-      gsap.set(node, { clearProps: 'opacity,transform' })
-    }
-  }, [confirming, reducedMotion])
+    checkboxRef.current?.focus({ preventScroll: true })
+  }, [pending])
 
-  const apply = (enabled: boolean) => {
-    if (pending) return
-    setError(null)
-    if (selectTeamMode === undefined) {
-      setError(t('team.failed', { message: t('team.unavailable') }))
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    const mask = maskRef.current
+    if (reducedMotion) {
+      gsap.set(dialog, { clearProps: 'opacity' })
+      if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
       return
     }
-    setPending(true)
-    void Promise.resolve(selectTeamMode(enabled)).then((result) => {
-      if (!mountedRef.current) return
-      if (result === undefined) {
-        setError(t('team.failed', { message: t('team.unavailable') }))
-        return
-      }
-      if (!result.ok) {
-        setError(t('team.failed', { message: result.error.message }))
-        return
-      }
-      setConfirming(false)
-    }).catch((cause: unknown) => {
-      if (!mountedRef.current) return
-      setError(t('team.failed', { message: cause instanceof Error ? cause.message : String(cause) }))
-    }).finally(() => {
-      if (mountedRef.current) setPending(false)
-    })
+    const timeline = gsap.timeline()
+    if (mask !== null) {
+      timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+    }
+    timeline.fromTo(dialog, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
+    return () => {
+      timeline.kill()
+      gsap.set(dialog, { clearProps: 'opacity' })
+      if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
+    }
+  }, [reducedMotion])
+
+  useEffect(() => {
+    return () => {
+      queueMicrotask(() => {
+        const usable = (element: HTMLElement | null | undefined): element is HTMLElement =>
+          element !== null && element !== undefined && element.isConnected
+          && element.closest('[inert], [hidden], [disabled]') === null
+        const preferred = returnFocusRef?.current ?? null
+        if (usable(preferred)) {
+          preferred.focus({ preventScroll: true })
+          return
+        }
+        const fallback = fallbackFocusRef?.current ?? null
+        if (usable(fallback)) fallback.focus({ preventScroll: true })
+      })
+    }
+  }, [returnFocusRef, fallbackFocusRef])
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!pending) onCancel()
+      return
+    }
+    if (event.key !== 'Tab') return
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      .filter(item => item.closest('[inert], [hidden]') === null)
+    const first = items[0] ?? dialog
+    const last = items.at(-1) ?? dialog
+    const active = document.activeElement
+    const atEdge = event.shiftKey ? active === first : active === last
+    if (active === dialog || !dialog.contains(active) || atEdge) {
+      event.preventDefault()
+      ;(event.shiftKey ? last : first).focus()
+    }
   }
 
-  const errorNode = error === null ? null : <p className="damping-team-error" role="alert">{error}</p>
+  const cancel = () => {
+    if (!pending) onCancel()
+  }
 
   return (
-    <div ref={paneRef} className="damping-pane damping-pane--team">
-      <div className="damping-pane-head">
-        <button
-          ref={backRef}
-          type="button"
-          className="damping-icon-button"
-          aria-label={t('team.back')}
-          title={t('team.back')}
-          onClick={onBack}
-        >
-          <ChevronLeftIcon className="damping-icon damping-icon--small" />
-        </button>
-        <span className="damping-pane-title">{t('team.title')}</span>
-        <span className="damping-head-space" aria-hidden="true" />
+    <div className="damping-modal-root" role="presentation" onKeyDown={handleKeyDown}>
+      <div ref={maskRef} className="damping-modal-mask" aria-hidden="true" onClick={cancel} />
+      <div
+        ref={dialogRef}
+        className="damping-modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={error === null ? descriptionId : `${descriptionId} ${errorId}`}
+        aria-busy={pending || undefined}
+        tabIndex={-1}
+      >
+        <div className="damping-modal-content">
+          <div className="damping-modal-header">
+            <h2 id={titleId} className="damping-modal-title">
+              <WarningIcon className="damping-modal-warning-icon" />
+              <span>{t('team.disableTitle')}</span>
+            </h2>
+            <button
+              type="button"
+              className="damping-modal-close"
+              aria-label={t('team.close')}
+              title={t('team.close')}
+              disabled={pending}
+              onClick={cancel}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          <div className="damping-modal-body">
+            <div id={descriptionId} className="damping-modal-copy">
+              <p>{t('team.disableDescription')}</p>
+              <p>{t('team.disableWarning')}</p>
+            </div>
+            <label className="damping-modal-check">
+              <span className="damping-check-control">
+                <input
+                  ref={checkboxRef}
+                  className="damping-check-input"
+                  type="checkbox"
+                  checked={acknowledged}
+                  disabled={pending}
+                  onChange={(event) => { setAcknowledged(event.target.checked) }}
+                />
+                <span className="damping-check-mark" aria-hidden="true">
+                  <CheckIcon />
+                </span>
+              </span>
+              <span>{t('team.acknowledge')}</span>
+            </label>
+            {error !== null && (
+              <p id={errorId} className="damping-modal-error" role="alert">{error}</p>
+            )}
+          </div>
+        </div>
+        <div className="damping-modal-footer">
+          <button
+            type="button"
+            className="damping-modal-button damping-modal-button--outline damping-modal-action"
+            disabled={pending}
+            onClick={cancel}
+          >
+            {t('team.cancel')}
+          </button>
+          <button
+            type="button"
+            className="damping-modal-button damping-modal-button--primary damping-modal-confirm"
+            disabled={pending || !acknowledged}
+            onClick={onConfirm}
+          >
+            {t('team.confirmDisable')}
+          </button>
+        </div>
       </div>
-
-      {isSubagent || mode === undefined ? (
-        <div className="damping-team-empty" role="status">
-          <TeamIcon className="damping-team-empty-icon" />
-          <span>{t('team.unavailable')}</span>
-        </div>
-      ) : confirming ? (
-        <div ref={confirmRef} className="damping-team-confirm">
-          <div className="damping-team-confirm-head">
-            <span className="damping-team-confirm-icon" aria-hidden="true">
-              <WarningIcon className="damping-icon" />
-            </span>
-            <h3 className="damping-team-confirm-title">{t('team.disableTitle')}</h3>
-          </div>
-          <p className="damping-team-description">{t('team.disableDescription')}</p>
-          <p className="damping-team-description">{t('team.disableWarning')}</p>
-          {errorNode}
-          <div className="damping-team-actions">
-            <button
-              ref={cancelRef}
-              type="button"
-              className="damping-button"
-              disabled={pending}
-              onClick={() => { setConfirming(false); setError(null) }}
-            >
-              {t('team.cancel')}
-            </button>
-            <button
-              type="button"
-              className="damping-button damping-button--danger"
-              disabled={pending}
-              onClick={() => { apply(false) }}
-            >
-              {t('team.confirmDisable')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="damping-team-setting">
-          <div className="damping-team-switch-row">
-            <span className="damping-team-label">{t('team.label')}</span>
-            <button
-              ref={switchRef}
-              type="button"
-              role="switch"
-              aria-checked={mode.enabled}
-              aria-label={t('team.label')}
-              aria-describedby={descriptionId}
-              className="damping-switch"
-              disabled={disabled}
-              onClick={() => {
-                if (disabled) return
-                setError(null)
-                if (mode.enabled && modelSelectionUsed(modelSelectionValue)) {
-                  setConfirming(true)
-                  return
-                }
-                apply(!mode.enabled)
-              }}
-            >
-              <span className="damping-switch-thumb" aria-hidden="true" />
-            </button>
-          </div>
-          <p id={descriptionId} className="damping-team-description">{t('team.description')}</p>
-          {errorNode}
-        </div>
-      )}
     </div>
   )
 }
