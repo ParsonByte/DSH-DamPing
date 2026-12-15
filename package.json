@@ -1,0 +1,94 @@
+{
+  "name": "dsh-damping",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "DamPing: a blue-violet stardust reasoning slider and model selector for DeepSeek Harness.",
+  "author": "ParsonByte",
+  "icon": "icon.svg",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ParsonByte/dsh-damping.git"
+  },
+  "homepage": "https://github.com/ParsonByte/dsh-damping#readme",
+  "bugs": {
+    "url": "https://github.com/ParsonByte/dsh-damping/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek",
+    "codex",
+    "reasoning",
+    "reasoning-effort",
+    "slider",
+    "model-selector"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "dist",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "CHANGELOG.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "npm run build:host && npm run build:client",
+    "build:host": "tsc -p tsconfig.host.json",
+    "build:client": "node scripts/build-client.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.tsx",
+    "verify": "npm run typecheck && npm test && npm run build && node --check dist/index.js && node --check dist/client.js",
+    "prepare": "npm run build"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2",
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.2",
+    "@types/jsdom": "~30.0.0",
+    "@types/node": "~24.19.5",
+    "@types/react": "~19.3.4",
+    "@types/react-dom": "~19.3.0",
+    "esbuild": "^0.28.2",
+    "gsap": "^3.15.1",
+    "jsdom": "^31.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

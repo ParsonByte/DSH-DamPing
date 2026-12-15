@@ -1,0 +1,63 @@
+# Commit Rules
+
+These rules apply whenever an agent stages or commits changes in this repository.
+
+## Authorization
+
+- Commit only when the user explicitly asks.
+- Never push, open a pull request, change a remote ref, amend, rebase, or otherwise rewrite
+  history unless the user separately asks.
+- Use the `commit` skill (`.agents/skills/commit/SKILL.md`) to execute the commit workflow.
+
+## Branch Workflow
+
+- The repository's working branch is `main`; commit directly on `main` unless the user asks for a
+  separate feature branch.
+- When the user asks for a feature branch, create it from the current `HEAD` with an explicit name
+  such as `feat/<short-subject>` or `refactor/<short-subject>`.
+- Do not rename, delete, or rewrite an existing branch unless the user asks.
+
+## Commit Shape
+
+Use a single-line Conventional Commits subject:
+
+```text
+<type>: <subject>
+<type>!: <subject>
+```
+
+The `!` immediately after the type marks a breaking change. Use one of `feat`, `fix`, `refactor`,
+`docs`, `test`, `build`, `ci`, `perf`, `style`, or `chore`.
+
+The complete commit message must be one line that:
+
+- uses lowercase English and imperative mood;
+- is at most 72 characters;
+- has no trailing period or commit scope.
+
+Do not add a body, change list, or extra trailers. If the execution environment appends a
+mandatory attribution trailer, allow only that trailer.
+
+## Change Boundaries
+
+- One commit must contain one coherent change. Split unrelated edits into separate commits.
+- Stage only intended paths and hunks. Do not use `git add -A`, `git add .`, or `git commit -am`.
+- Never stage secrets, credentials, certificates, local environment files, build output
+  (`dist/`), `node_modules/`, editor-generated files, or unrelated changes. `package-lock.json`
+  changes produced by an intentional dependency change belong with that change.
+- Do not use, pop, apply, drop, or modify a stash unless the user explicitly instructs it.
+- Put migration or impact details in the pull request or task summary, not the commit message.
+
+## Required Checks
+
+Before committing:
+
+- Confirm the staged change is coherent and belongs to the current task.
+- Run the repository's documented verification commands (`npm run verify`) when source, test,
+  asset, or build files change. State clearly if a command could not run.
+- Run `git diff --check` and `git diff --cached --check`.
+- Confirm `git status --short` and `git diff --cached --stat` contain only intended paths.
+- Review the staged diff for secrets and unintended generated files.
+
+If any check fails, fix the issue or stop and report it. Do not bypass hooks or commit around a
+failed check.
