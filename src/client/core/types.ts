@@ -1,0 +1,127 @@
+export interface ModelReasoningEffort {
+  id: string
+  name: string
+}
+
+export interface ModelReasoning {
+  defaultEffort?: string
+  efforts: readonly ModelReasoningEffort[]
+}
+
+export interface ModelBadge {
+  text: string | Record<string, string>
+  tone?: string
+}
+
+export interface CatalogModel {
+  id: string
+  name: string
+  description?: string
+  badge?: ModelBadge
+  reasoning?: ModelReasoning
+}
+
+export interface ProviderGroup {
+  id: string
+  name: string
+  models: readonly CatalogModel[]
+}
+
+export interface CatalogFailure {
+  id: string
+  name: string
+  message: string
+}
+
+export interface ModelSelection {
+  provider: string
+  model: string
+  reasoningEffort?: string
+}
+
+export type DirectoryStatus = 'idle' | 'loading' | 'ready' | 'selecting' | 'error'
+
+export interface DirectorySnapshot {
+  current: ModelSelection | null
+  retainedEffort?: string
+  routable: boolean | null
+  groups: readonly ProviderGroup[]
+  failures: readonly CatalogFailure[]
+  status: DirectoryStatus
+  pending: ModelSelection | null
+  error: string | null
+}
+
+export interface DirectoryStore {
+  subscribe(listener: () => void): () => void
+  getSnapshot(): DirectorySnapshot
+}
+
+export interface RemoteFailure {
+  code: string
+  message: string
+}
+
+export type SelectResult = { ok: true; value?: unknown } | { ok: false; error: RemoteFailure }
+
+export interface SelectorInjected {
+  available: boolean
+  sessionId: string
+  directory: DirectoryStore
+  load: () => void
+  select: (selection: ModelSelection) => Promise<SelectResult | undefined>
+  resolveText: (text: string | Record<string, string>) => string
+  selectTeamMode: (enabled: boolean) => Promise<SelectResult | undefined>
+}
+
+export type Translate = (key: string, params?: Record<string, string | number>) => string
+
+export interface ThemeSnapshotLike {
+  active: { colorScheme: 'light' | 'dark' }
+}
+
+export interface PortalProps {
+  children?: ReactNode
+}
+
+export interface ClientSlotRegistration {
+  name: string
+  locale: string
+  priority: number
+  inject: (sessionId: string) => SelectorInjected
+}
+
+export interface DshClientContext {
+  effect(callback: () => void | (() => void)): void
+  locale: {
+    register(namespace: string, dictionaries: Record<string, Record<string, string>>): () => void
+    resolveText(text: string | Record<string, string>): string
+  }
+  slots: {
+    inject(name: string, callback: () => void): void
+    register(options: ClientSlotRegistration, component: unknown): () => void
+  }
+  modelDirectories: {
+    directoryFor(sessionId: string): {
+      store: DirectoryStore
+      load(): Promise<unknown>
+      select(selection: ModelSelection): Promise<SelectResult>
+    }
+  }
+  sessions: {
+    subagentAddress(sessionId: string): { mode?: string } | undefined
+  }
+  inject?(
+    dependencies: string[],
+    callback: (scope: DshRemoteScope) => void,
+  ): void
+}
+
+export interface DshRemoteScope extends DshClientContext {
+  remote: {
+    agentTeams: {
+      setEnabled(sessionId: string, enabled: boolean): Promise<SelectResult>
+    }
+  }
+}
+import type { ReactNode } from 'react'
