@@ -4,6 +4,10 @@ Notable changes to DamPing are documented here. 简体中文: [CHANGELOG.md](CHA
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.1.1] - 2026-12-16
+
 ### Improvements
 
 - Replaced the **Agent teamwork** summary row and switch pane at the bottom of the model panel with a round teamwork icon button at the top right of the header: when off, one click enables teamwork directly; when on, another click opens the disable confirmation.
