@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - CHANGELOG.md
+      - CHANGELOG.en.md
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Verify, publish, tag, and release
+    if: github.repository == 'ParsonByte/dsh-damping'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Upgrade npm for trusted publishing
+        run: npm install -g npm@latest
+      - name: Resolve version and release state
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::package.json version '$version' is not valid semver"
+            exit 1
+          fi
+          git fetch --tags --force
+          node scripts/release-notes.mjs "$version" > /dev/null
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release v$version already exists; nothing to release."
+            release=false
+          else
+            release=true
+          fi
+          previous_tag="$(git tag --list 'v*' --sort=-v:refname | grep -vx "v$version" | head -n 1 || true)"
+          published=false
+          if npm view --registry https://registry.npmjs.org/ "dsh-damping@$version" version >/dev/null 2>&1; then
+            published=true
+          fi
+          case "$version" in
+            *-*) dist_tag=beta ;;
+            *) dist_tag=latest ;;
+          esac
+          {
+            echo "version=$version"
+            echo "release=$release"
+            echo "previous_tag=$previous_tag"
+            echo "published=$published"
+            echo "dist_tag=$dist_tag"
+          } >> "$GITHUB_OUTPUT"
+          echo "version=$version release=$release published=$published dist_tag=$dist_tag previous=${previous_tag:-none}"
+      - name: Install dependencies
+        if: steps.version.outputs.release == 'true'
+        run: npm ci
+      - name: Verify the release build
+        if: steps.version.outputs.release == 'true'
+        run: npm run verify
+      - name: Publish to npm with NPM_TOKEN
+        if: steps.version.outputs.release == 'true' && steps.version.outputs.published != 'true' && env.NPM_TOKEN != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+        run: npm publish --access public --tag "${{ steps.version.outputs.dist_tag }}"
+      - name: Publish to npm with trusted publishing
+        if: steps.version.outputs.release == 'true' && steps.version.outputs.published != 'true' && env.NPM_TOKEN == ''
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+        run: npm publish --access public --tag "${{ steps.version.outputs.dist_tag }}"
+      - name: Pack the prebuilt tarball
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        run: |
+          mkdir -p release
+          npm pack --ignore-scripts --pack-destination release
+          ls -l release
+      - name: Render bilingual release notes
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        run: |
+          node scripts/release-notes.mjs \
+            "${{ steps.version.outputs.version }}" \
+            "${{ steps.version.outputs.previous_tag }}" > "$RUNNER_TEMP/release-notes.md"
+      - name: Create GitHub release and tag
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          args=(release/*.tgz --title "DamPing v$version" --notes-file "$RUNNER_TEMP/release-notes.md")
+          if [[ "$version" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "v$version" "${args[@]}"
+      - name: Write release summary
+        if: steps.version.outputs.release == 'true'
+        shell: bash
+        run: |
+          {
+            echo "### DamPing v${{ steps.version.outputs.version }}"
+            echo
+            echo "- npm: \`dsh-damping@${{ steps.version.outputs.version }}\` (dist-tag: \`${{ steps.version.outputs.dist_tag }}\`)"
+            echo "- prebuilt tarball attached to the GitHub release"
+            echo "- install by name in DSH: **Plugins → Add plugin → dsh-damping**"
+          } >> "$GITHUB_STEP_SUMMARY"
