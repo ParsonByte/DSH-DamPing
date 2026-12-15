@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, useSyncExternalStore } from 'react'
 import gsap from 'gsap'
-import { AgentTeamPane, AgentTeamSummary } from '../src/client/components/agent-team'
+import { AgentTeamComposerStatus, AgentTeamPane, AgentTeamSummary } from '../src/client/components/agent-team'
 import { zh } from '../src/client/i18n/messages'
 import type { SelectResult } from '../src/client/core/types'
 import { installDom, mount, stubMatchMedia, translator } from './support/test-env'
@@ -339,6 +339,62 @@ test('the inline confirmation entrance uses GSAP and respects reduced motion', a
     assert.equal(confirm?.style.opacity, '')
   } finally {
     await reduced.unmount()
+    restore()
+  }
+})
+
+test('the composer-left status appears only for an enabled root session and animates in', async () => {
+  const store = createTeamStore({ agentTeam: { enabled: true }, modelSelection: { lastUsed: null } })
+  const view = await mount(<AgentTeamComposerStatus {...createTeamHooks(store)} t={t} />)
+  try {
+    const badge = view.container.querySelector<HTMLElement>('.damping-composer-team')
+    assert.notEqual(badge, null)
+    assert.match(badge?.textContent ?? '', /团队协作/)
+    assert.equal(badge?.getAttribute('role'), 'status')
+    assert.equal(badge?.getAttribute('aria-label'), '智能体团队协作已开启')
+    assert.ok(gsap.getTweensOf(badge as HTMLElement).length > 0)
+    const icon = view.container.querySelector<SVGElement>('.damping-composer-team-icon')
+    assert.notEqual(icon, null)
+    assert.ok(gsap.getTweensOf(icon as SVGElement).length > 0)
+    await act(async () => { store.set({ agentTeam: { enabled: false } }) })
+    assert.equal(view.container.querySelector('.damping-composer-team'), null)
+    await act(async () => { store.set({ agentTeam: { enabled: true } }) })
+    assert.notEqual(view.container.querySelector('.damping-composer-team'), null)
+  } finally {
+    await view.unmount()
+  }
+
+  const childStore = createTeamStore({ agentTeam: { enabled: true }, modelSelection: { lastUsed: null } })
+  const child = await mount(<AgentTeamComposerStatus {...createTeamHooks(childStore, { subagent: true })} t={t} />)
+  try {
+    assert.equal(child.container.querySelector('.damping-composer-team'), null)
+  } finally {
+    await child.unmount()
+  }
+
+  const missingStore = createTeamStore({ modelSelection: { lastUsed: null } })
+  const missing = await mount(<AgentTeamComposerStatus {...createTeamHooks(missingStore)} t={t} />)
+  try {
+    assert.equal(missing.container.querySelector('.damping-composer-team'), null)
+  } finally {
+    await missing.unmount()
+  }
+})
+
+test('the composer-left status skips its animation under reduced motion', async () => {
+  const restore = stubMatchMedia(true)
+  const store = createTeamStore({ agentTeam: { enabled: true }, modelSelection: { lastUsed: null } })
+  const view = await mount(<AgentTeamComposerStatus {...createTeamHooks(store)} t={t} />)
+  try {
+    const badge = view.container.querySelector<HTMLElement>('.damping-composer-team')
+    assert.notEqual(badge, null)
+    assert.equal(gsap.getTweensOf(badge as HTMLElement).length, 0)
+    assert.equal(badge?.style.opacity, '')
+    const icon = view.container.querySelector<SVGElement>('.damping-composer-team-icon')
+    assert.notEqual(icon, null)
+    assert.equal(gsap.getTweensOf(icon as SVGElement).length, 0)
+  } finally {
+    await view.unmount()
     restore()
   }
 })

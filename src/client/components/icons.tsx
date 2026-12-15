@@ -73,9 +73,9 @@ export function SlidersIcon({ className }: IconProps) {
   )
 }
 
-export function TeamIcon({ className }: IconProps) {
+export function TeamIcon({ className, ref }: IconProps) {
   return (
-    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <svg ref={ref} className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <circle cx="6" cy="5.4" r="2.1" stroke="currentColor" strokeWidth="1.4" />
       <path d="M2.1 12.7c.4-2.2 1.9-3.4 3.9-3.4s3.5 1.2 3.9 3.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       <path d="M10.1 3.8a2 2 0 0 1 0 3.3M11.6 9.7c1.1.4 1.8 1.4 2 2.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />

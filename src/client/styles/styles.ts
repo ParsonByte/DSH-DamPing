@@ -88,6 +88,48 @@ export const STYLES = `
   color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, #6f7378));
 }
 
+.damping-composer-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 28px;
+  padding: 0 4px;
+  color: var(--dsw-alias-label-secondary, #5f6368);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+  cursor: default;
+}
+
+.damping-composer-team-icon {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+  transform-origin: center;
+}
+
+.damping-composer-team-label {
+  display: block;
+}
+
+@container (max-width: 560px) {
+  .damping-composer-team-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .damping-chevron {
   display: block;
   flex: 0 0 auto;

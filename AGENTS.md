@@ -49,7 +49,9 @@ directory.
   `useSessions` props, and call `remote.agentTeams.setEnabled(sessionId, enabled)` through the
   optional `ctx.inject(['remote', 'remote.agentTeams'], ...)` capability. The entry is hidden for
   subagent sessions and when the projection is absent; disabling after model use requires the
-  inline confirmation before the save call.
+  inline confirmation before the save call. The plain-text status label for an enabled team is
+  registered in the session-scoped `conversation.input.left` list slot with id `damping-team`,
+  not inside the model trigger, and stays hidden for subagents or when the projection is absent.
 
 ## Stack
 

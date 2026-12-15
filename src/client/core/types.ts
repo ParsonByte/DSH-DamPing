@@ -84,12 +84,20 @@ export interface PortalProps {
   children?: ReactNode
 }
 
-export interface ClientSlotRegistration {
-  name: string
+export interface ModelSlotRegistration {
+  name: 'conversation.input.model'
   locale: string
   priority: number
   inject: (sessionId: string) => SelectorInjected
 }
+
+export interface TeamStatusSlotRegistration {
+  name: 'conversation.input.left'
+  id: string
+  locale: string
+}
+
+export type ClientSlotRegistration = ModelSlotRegistration | TeamStatusSlotRegistration
 
 export interface DshClientContext {
   effect(callback: () => void | (() => void)): void

@@ -1,5 +1,6 @@
 import { en, zh } from './i18n/messages'
 import { isModelSelectable } from './core/model-control'
+import { AgentTeamComposerStatus } from './components/agent-team'
 import { ModelSelector } from './components/selector'
 import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from './core/types'
 
@@ -42,4 +43,9 @@ export function apply(ctx: DshClientContext): void {
       }
     },
   }, ModelSelector))
+  ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left',
+    id: 'damping-team',
+    locale: NS,
+  }, AgentTeamComposerStatus))
 }

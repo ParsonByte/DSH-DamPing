@@ -23,6 +23,10 @@ export interface AgentTeamSummaryProps extends TeamHooks {
   onOpen: () => void
 }
 
+export interface AgentTeamComposerStatusProps extends TeamHooks {
+  t: Translate
+}
+
 export interface AgentTeamPaneProps extends TeamHooks {
   locked: boolean
   t: Translate
@@ -76,6 +80,56 @@ export function AgentTeamSummary({
         <ChevronRightIcon className="damping-team-row-chevron" />
       </button>
     </div>
+  )
+}
+
+export function AgentTeamComposerStatus({ t, ...hooks }: AgentTeamComposerStatusProps) {
+  const isSubagent = useIsSubagent(hooks)
+  const mode = readAgentTeamView(hooks.useProjection('agentTeam'))
+  const visible = !isSubagent && mode?.enabled === true
+  const statusRef = useRef<HTMLSpanElement | null>(null)
+  const iconRef = useRef<SVGSVGElement | null>(null)
+  const reducedMotion = useReducedMotion()
+
+  useLayoutEffect(() => {
+    if (!visible) return
+    const status = statusRef.current
+    if (status === null) return
+    const icon = iconRef.current
+    if (reducedMotion) {
+      gsap.set(status, { clearProps: 'opacity,transform' })
+      if (icon !== null) gsap.set(icon, { clearProps: 'opacity,transform' })
+      return
+    }
+    const entrance = gsap.fromTo(
+      status,
+      { opacity: 0, x: -5 },
+      { opacity: 1, x: 0, duration: 0.22, ease: 'power2.out', overwrite: true },
+    )
+    const pulse = icon === null
+      ? null
+      : gsap.timeline({ repeat: -1, yoyo: true, defaults: { ease: 'sine.inOut' } })
+        .fromTo(icon, { opacity: 0.68, scale: 0.94 }, { opacity: 1, scale: 1, duration: 1.3 })
+    return () => {
+      entrance.kill()
+      pulse?.kill()
+      gsap.set(status, { clearProps: 'opacity,transform' })
+      if (icon !== null) gsap.set(icon, { clearProps: 'opacity,transform' })
+    }
+  }, [visible, reducedMotion])
+
+  if (!visible) return null
+  return (
+    <span
+      ref={statusRef}
+      className="damping-composer-team"
+      role="status"
+      aria-label={t('team.statusAria')}
+      title={t('team.statusAria')}
+    >
+      <TeamIcon ref={iconRef} className="damping-composer-team-icon" />
+      <span className="damping-composer-team-label">{t('team.status')}</span>
+    </span>
   )
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { apply } from '../src/client/index'
 import { zh } from '../src/client/i18n/messages'
-import type { ClientSlotRegistration, DshClientContext, DshRemoteScope, DirectoryStore } from '../src/client/core/types'
+import type { ClientSlotRegistration, DshClientContext, DshRemoteScope, DirectoryStore, ModelSlotRegistration } from '../src/client/core/types'
 import { FakeDirectory } from './support/fake-directory'
 
 interface StoredEntry {
@@ -54,7 +54,8 @@ const noopComponent = () => null
 
 function captureRegistration(directory: FakeDirectory, subagent: { mode?: string } | undefined = undefined) {
   const effects: (() => void)[] = []
-  let registration: { options: ClientSlotRegistration; component: unknown } | undefined
+  const registrations: { options: ClientSlotRegistration; component: unknown }[] = []
+  let registration: { options: ModelSlotRegistration; component: unknown } | undefined
   let dictionaries: Record<string, Record<string, string>> | undefined
   let injectCallback: ((scope: DshRemoteScope) => void) | undefined
   const store: DirectoryStore = directory
@@ -76,7 +77,8 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
     slots: {
       inject(_name, callback) { callback() },
       register(options, component) {
-        registration = { options, component }
+        registrations.push({ options, component })
+        if (options.name === 'conversation.input.model') registration = { options, component }
         return () => {}
       },
     },
@@ -100,6 +102,7 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
   assert.ok(registration, 'apply registered the model seat')
   return {
     registration,
+    registrations,
     effects,
     dictionaries,
     get injectCallback() { return injectCallback },
@@ -137,6 +140,19 @@ test('the client plugin registers a dictionary and the model seat at priority -1
   assert.ok(captured.dictionaries?.['en']?.['trigger.fallback'] !== undefined)
   assert.equal(captured.effects.length, 1)
   assert.equal(typeof captured.registration.component, 'function')
+})
+
+test('the client plugin registers the teamwork status entry in the composer-left slot', () => {
+  const captured = captureRegistration(new FakeDirectory())
+  const entry = captured.registrations.find(candidate => candidate.options.name === 'conversation.input.left')
+  assert.ok(entry, 'apply registered the composer-left teamwork status entry')
+  if (entry.options.name !== 'conversation.input.left') throw new Error('unexpected registration')
+  assert.equal(entry.options.id, 'damping-team')
+  assert.equal(entry.options.locale, 'damping')
+  assert.equal(Object.hasOwn(entry.options, 'priority'), false)
+  assert.equal(Object.hasOwn(entry.options, 'inject'), false)
+  assert.equal(typeof entry.component, 'function')
+  assert.equal(captured.registrations.filter(candidate => candidate.options.name === 'conversation.input.model').length, 1)
 })
 
 test('the injected face reads the shared directory and respects session selectability', async () => {
