@@ -2,7 +2,7 @@
 
 ## Automatic flow
 
-Every push to `main` that changes `package.json` — or a manual run of **Actions → Release → Run workflow** — checks the version in `package.json`:
+Every push to `main` that changes the `version` in `package.json` — or a manual run of **Actions → Release → Run workflow** — checks the version in `package.json`. A push that edits `package.json` without changing its `version` (for example a dependency bump) skips the release immediately:
 
 1. Validates the matching sections in `CHANGELOG.md` and `CHANGELOG.en.md`.
 2. Installs exactly from the lockfile and runs `npm run verify`.
