@@ -175,6 +175,7 @@ export function scanEntriesOf(
     if (data === null) continue
     const rawHeader = asRecord(data.header)
     if (rawHeader === null) continue
+    if (rawHeader.origin === 'side') continue
     const facts = headerFactsOf(rawHeader)
     if (facts === null) continue
     const session = safeGet(getSession, facts.id)

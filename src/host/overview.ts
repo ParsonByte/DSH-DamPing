@@ -1389,7 +1389,8 @@ export class OverviewService {
   }
 
   private async readAll(now: number): Promise<CollectedOverview> {
-    const records = await this.source.listSessions()
+    const records = (await this.source.listSessions())
+      .filter(record => record.header.origin !== 'side')
     const outcomes = await mapLimit(records, this.concurrency, async (record) => {
       try {
         const session = await collectSession(this.source, record)

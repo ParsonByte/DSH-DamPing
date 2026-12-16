@@ -63,6 +63,7 @@ interface FakeSession {
   readonly id: string
   readonly createdAt: number
   readonly cwd?: string
+  readonly origin?: string
   readonly events: readonly Record<string, unknown>[]
 }
 
@@ -81,7 +82,12 @@ function createSource(
     async listSessions() {
       listCalls += 1
       return sessions.map(session => ({
-        header: { id: session.id, createdAt: session.createdAt, cwd: session.cwd },
+        header: {
+          id: session.id,
+          createdAt: session.createdAt,
+          cwd: session.cwd,
+          ...(session.origin === undefined ? {} : { origin: session.origin }),
+        },
       }))
     },
     async observeSession(sessionId) {
@@ -90,7 +96,12 @@ function createSource(
       const session = sessions.find(candidate => candidate.id === sessionId)
       if (session === undefined) throw new Error(`missing ${sessionId}`)
       const observation: OverviewObservation = {
-        header: { id: session.id, createdAt: session.createdAt, cwd: session.cwd },
+        header: {
+          id: session.id,
+          createdAt: session.createdAt,
+          cwd: session.cwd,
+          ...(session.origin === undefined ? {} : { origin: session.origin }),
+        },
         cursor: session.events.length - 1,
         data: {
           async readEvents(fromSeq = 0, toSeqExclusive = session.events.length) {
@@ -244,6 +255,30 @@ test('overview filters points by range and builds day or week buckets', async ()
   assert.equal(all.series.length, 41)
   assert.equal(all.series.reduce((sum, bucket) => sum + bucket.tokens, 0), 400)
   assert.equal(all.previous, undefined)
+})
+
+test('overview excludes DSH side-conversation children from usage aggregates', async () => {
+  const fake = createSource([
+    {
+      id: 'main',
+      createdAt: at(0, 8),
+      cwd: '/work/alpha',
+      events: [messageEvent(at(0, 9), usage(100, 20, 0, 0))],
+    },
+    {
+      id: 'side-1',
+      origin: 'side',
+      createdAt: at(0, 9),
+      cwd: '/work/alpha',
+      events: [messageEvent(at(0, 10), usage(999, 99, 0, 0))],
+    },
+  ])
+  const service = new OverviewService(fake.source, { now: () => NOW })
+  const snapshot = await service.snapshot('today')
+  assert.deepEqual(snapshot.sessions.map(session => session.id), ['main'])
+  assert.equal(snapshot.totals.sessions, 1)
+  assert.equal(snapshot.totals.tokens, 120)
+  assert.deepEqual(fake.observed, ['main'])
 })
 
 test('overview caches collection briefly and refreshes when asked or expired', async () => {
