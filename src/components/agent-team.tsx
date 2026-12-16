@@ -37,6 +37,7 @@ export interface AgentTeamDisableDialogProps {
   t: Translate
   pending: boolean
   error: string | null
+  open?: boolean
   onCancel: () => void
   onConfirm: () => void
   returnFocusRef?: RefObject<HTMLButtonElement | null>
@@ -65,47 +66,16 @@ export function AgentTeamComposerStatus({ t, ...hooks }: AgentTeamComposerStatus
   const isSubagent = useIsSubagent(hooks)
   const mode = readAgentTeamView(hooks.useProjection('agentTeam'))
   const visible = !isSubagent && mode?.enabled === true
-  const statusRef = useRef<HTMLSpanElement | null>(null)
-  const iconRef = useRef<SVGSVGElement | null>(null)
-  const reducedMotion = useReducedMotion()
-
-  useLayoutEffect(() => {
-    if (!visible) return
-    const status = statusRef.current
-    if (status === null) return
-    const icon = iconRef.current
-    if (reducedMotion) {
-      gsap.set(status, { clearProps: 'opacity,transform' })
-      if (icon !== null) gsap.set(icon, { clearProps: 'opacity,transform' })
-      return
-    }
-    const entrance = gsap.fromTo(
-      status,
-      { opacity: 0, x: -5 },
-      { opacity: 1, x: 0, duration: 0.22, ease: 'power2.out', overwrite: true },
-    )
-    const pulse = icon === null
-      ? null
-      : gsap.timeline({ repeat: -1, yoyo: true, defaults: { ease: 'sine.inOut' } })
-        .fromTo(icon, { opacity: 0.68, scale: 0.94 }, { opacity: 1, scale: 1, duration: 1.3 })
-    return () => {
-      entrance.kill()
-      pulse?.kill()
-      gsap.set(status, { clearProps: 'opacity,transform' })
-      if (icon !== null) gsap.set(icon, { clearProps: 'opacity,transform' })
-    }
-  }, [visible, reducedMotion])
 
   if (!visible) return null
   return (
     <span
-      ref={statusRef}
       className="damping-composer-team"
       role="status"
       aria-label={t('team.statusAria')}
       title={t('team.statusAria')}
     >
-      <TeamIcon ref={iconRef} className="damping-composer-team-icon" />
+      <TeamIcon className="damping-composer-team-icon" />
       <span className="damping-composer-team-label">{t('team.status')}</span>
     </span>
   )
@@ -135,7 +105,7 @@ export function AgentTeamToggle({
 }
 
 export function AgentTeamDisableDialog({
-  t, pending, error, onCancel, onConfirm, returnFocusRef, fallbackFocusRef,
+  t, pending, error, open = true, onCancel, onConfirm, returnFocusRef, fallbackFocusRef,
 }: AgentTeamDisableDialogProps) {
   const [acknowledged, setAcknowledged] = useState(false)
   const dialogRef = useRef<HTMLDivElement | null>(null)
@@ -147,37 +117,57 @@ export function AgentTeamDisableDialog({
   const reducedMotion = useReducedMotion()
 
   useLayoutEffect(() => {
+    if (!open) setAcknowledged(false)
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (!open) return
     if (pending) {
       dialogRef.current?.focus({ preventScroll: true })
       return
     }
     checkboxRef.current?.focus({ preventScroll: true })
-  }, [pending])
+  }, [open, pending])
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (dialog === null) return
     const mask = maskRef.current
+    const targets = mask === null ? [dialog] : [dialog, mask]
+    gsap.killTweensOf(targets)
     if (reducedMotion) {
       gsap.set(dialog, { clearProps: 'opacity' })
       if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
-      return
+      return () => { gsap.killTweensOf(targets) }
     }
     const timeline = gsap.timeline()
-    if (mask !== null) {
-      timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+    if (open) {
+      if (mask !== null) {
+        timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+      }
+      timeline.fromTo(dialog, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
+    } else {
+      if (mask !== null) {
+        timeline.to(mask, { opacity: 0, duration: 0.12, ease: 'power1.in' }, 0)
+      }
+      timeline.to(dialog, { opacity: 0, duration: 0.14, ease: 'power2.in' }, 0)
     }
-    timeline.fromTo(dialog, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
     return () => {
       timeline.kill()
       gsap.set(dialog, { clearProps: 'opacity' })
       if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
     }
-  }, [reducedMotion])
+  }, [open, reducedMotion])
 
   useEffect(() => {
     return () => {
+      const active = document.activeElement
+      const focusOwned = active === null || active === document.body || active === document.documentElement
+        || (dialogRef.current?.contains(active) ?? false)
+      if (!focusOwned) return
       queueMicrotask(() => {
+        const now = document.activeElement
+        if (now !== null && now !== document.body && now !== document.documentElement) return
         const usable = (element: HTMLElement | null | undefined): element is HTMLElement =>
           element !== null && element !== undefined && element.isConnected
           && element.closest('[inert], [hidden], [disabled]') === null
@@ -219,7 +209,14 @@ export function AgentTeamDisableDialog({
   }
 
   return (
-    <div className="damping-modal-root" role="presentation" onKeyDown={handleKeyDown}>
+    <div
+      className="damping-modal-root"
+      role="presentation"
+      data-state={open ? 'open' : 'closed'}
+      aria-hidden={open ? undefined : true}
+      inert={open ? undefined : true}
+      onKeyDown={handleKeyDown}
+    >
       <div ref={maskRef} className="damping-modal-mask" aria-hidden="true" onClick={cancel} />
       <div
         ref={dialogRef}

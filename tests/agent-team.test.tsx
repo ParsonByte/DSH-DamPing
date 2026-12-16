@@ -125,6 +125,26 @@ function LiveDialog() {
   )
 }
 
+function ReopenableDialog() {
+  const [open, setOpen] = useState(true)
+  const returnRef = useRef<HTMLButtonElement | null>(null)
+  return (
+    <>
+      <button ref={returnRef} type="button">team trigger</button>
+      <button type="button" onClick={() => { setOpen(true) }}>reopen</button>
+      <AgentTeamDisableDialog
+        open={open}
+        t={t}
+        pending={false}
+        error={null}
+        returnFocusRef={returnRef}
+        onCancel={() => { setOpen(false) }}
+        onConfirm={() => undefined}
+      />
+    </>
+  )
+}
+
 function FallbackDialog() {
   const [open, setOpen] = useState(true)
   const returnRef = useRef<HTMLButtonElement | null>(null)
@@ -390,6 +410,26 @@ test('the disable dialog ignores dismissal while saving and exposes inline save 
   }
 })
 
+test('reopening the disable dialog resets its risk acknowledgement', async () => {
+  const view = await mount(<ReopenableDialog />)
+  try {
+    const checkbox = view.container.querySelector<HTMLInputElement>('.damping-check-input')
+    assert.ok(checkbox)
+    assert.equal(checkbox.checked, false)
+    await click(checkbox as HTMLInputElement)
+    assert.equal(checkbox.checked, true)
+    assert.equal(buttonWithText(view.container, '确认关闭').disabled, false)
+    await click(buttonWithText(view.container, '取消'))
+    await act(async () => { buttonWithText(view.container, 'reopen').click() })
+    const reopened = view.container.querySelector<HTMLInputElement>('.damping-check-input')
+    assert.ok(reopened)
+    assert.equal(reopened.checked, false)
+    assert.equal(buttonWithText(view.container, '确认关闭').disabled, true)
+  } finally {
+    await view.unmount()
+  }
+})
+
 test('the disable dialog entrance uses GSAP and respects reduced motion', async () => {
   const view = await mount(<DialogHarness />)
   const dialog = view.container.querySelector<HTMLElement>('.damping-modal-dialog') as HTMLElement
@@ -415,7 +455,7 @@ test('the disable dialog entrance uses GSAP and respects reduced motion', async 
   }
 })
 
-test('the composer-left status appears only for an enabled root session and animates in', async () => {
+test('the composer-left status appears only for an enabled root session and stays static', async () => {
   const store = createTeamStore({ agentTeam: { enabled: true }, modelSelection: { lastUsed: null } })
   const view = await mount(<AgentTeamComposerStatus {...createTeamHooks(store)} t={t} />)
   try {
@@ -424,10 +464,12 @@ test('the composer-left status appears only for an enabled root session and anim
     assert.match(badge?.textContent ?? '', /团队协作/)
     assert.equal(badge?.getAttribute('role'), 'status')
     assert.equal(badge?.getAttribute('aria-label'), '智能体团队协作已开启')
-    assert.ok(gsap.getTweensOf(badge as HTMLElement).length > 0)
+    assert.equal(gsap.getTweensOf(badge as HTMLElement).length, 0)
+    assert.equal(badge?.style.opacity, '')
+    assert.equal(badge?.style.transform, '')
     const icon = view.container.querySelector<SVGElement>('.damping-composer-team-icon')
     assert.notEqual(icon, null)
-    assert.ok(gsap.getTweensOf(icon as SVGElement).length > 0)
+    assert.equal(gsap.getTweensOf(icon as SVGElement).length, 0)
     await act(async () => { store.set({ agentTeam: { enabled: false } }) })
     assert.equal(view.container.querySelector('.damping-composer-team'), null)
     await act(async () => { store.set({ agentTeam: { enabled: true } }) })
@@ -453,7 +495,7 @@ test('the composer-left status appears only for an enabled root session and anim
   }
 })
 
-test('the composer-left status skips its animation under reduced motion', async () => {
+test('the composer-left status stays static under reduced motion too', async () => {
   const restore = stubMatchMedia(true)
   const store = createTeamStore({ agentTeam: { enabled: true }, modelSelection: { lastUsed: null } })
   const view = await mount(<AgentTeamComposerStatus {...createTeamHooks(store)} t={t} />)
