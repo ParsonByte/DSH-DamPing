@@ -24,11 +24,16 @@ directory.
   compaction backend and, when `tools` and `systemPrompt` are available, registers the
   `compress_context` tool and the `dsh-damping:compaction-warning` dynamic context. No
   compaction HTTP route is added; the supervisor is driven only by Host events and Config.
-- DamPing has five narrow HTTP surfaces: the custom background routes and the read-only
+- DamPing has five narrow HTTP surfaces plus one authenticated prompt-optimization POST:
+  the custom background routes and the read-only
   overview, request-log, session, and context-window aggregate routes. The context data
   plane adds authenticated POST routes under `/api/dsh-damping/context/*` (detail, delta, facts,
   history, heads, commands, snapshot, overview, fleet, skills, attachment, backfill) served
-  through DSH's `connection.fetch.register` carrier with its default admission. It has no
+  through DSH's `connection.fetch.register` carrier with its default admission. The prompt
+  optimizer adds POST `/api/dsh-damping/prompt/optimize`, accepting a session id, a bounded
+  draft, and optional bounded image inputs (admitted through official `ctx.attachments`) and
+  returning text from the session's own selected model via official `ctx.llm.stream` without
+  persisting prompt text or generated output. It has no
   database, telemetry, or analytics. It never adds authentication or authorization logic and
   relies on DSH's live Peer and source checks. Do not broaden these surfaces ahead of a
   concrete need. When one is introduced, record its design in this file and add the matching
@@ -262,6 +267,41 @@ directory.
   window and preserving the searchable durable log. Live volatile Config fields (`autoCompactTurnEnd`,
   `autoCompactIdleThreshold`, `autoCompactWarning`, `structuredCompaction`, `protectConstraints`)
   are exposed in the automatic-compaction preferences group.
+- `src/host/prompt-optimize.ts` registers the authenticated POST
+  `/api/dsh-damping/prompt/optimize` through `mountPostRoute` (`connection`, `agents`, `llm`).
+  It validates a non-empty session id and draft, caps the draft at 12,000 characters, reads
+  the active Agent's `model.current()` selection, and calls official `ctx.llm.stream` with
+  purpose `damping-prompt-optimize`, 4,096 max output tokens, and a 45-second timeout/request
+  abort signal. It accepts only a `finish` with reason `stop` and returns a bounded trimmed
+  prompt with stable failure codes; it never logs, stores, or otherwise persists prompt text or
+  generated output and never accepts a client-supplied provider or model.
+  `src/core/prompt-optimize.ts` owns the shared route constant, limits, and system/user
+  messages. On the Client, `src/client/index.ts` registers
+  `src/components/prompt-optimize-button.tsx` in the session-scoped
+  `conversation.input.activity` slot (after the model selector, before send). It reads
+  `useInput` draft/phase/attachmentIds, resolves image-only draft attachments through the
+  public `conversation.resolveDraftAttachments` / `serializeDraftAttachments` service entry
+  (injected as `serializePromptImages`, never accepting arbitrary paths or data), calls the
+  route with `sessionId`, the current draft, and bounded PNG/JPEG/WebP/GIF images (at most 8,
+  total base64 ≤ 24 MiB), and writes the result through `inputActions.setDraft` using a bounded typewriter interval (instant under
+  `prefers-reduced-motion`); it exposes a revert button restoring the original draft, leaves
+  the existing send button as the confirmation action, disables on empty/locked/non-plain
+  composers, preserves manual edits and attachment changes made while pending, and shows localized errors while
+  keeping the original draft. Its CSS must keep the prompt optimizer a standalone circular
+  button and must never style, replace, merge with, or override the native send/stop button;
+  keep all selectors scoped to our own root. Its active/hover/disabled colors, 32 px circle,
+  radius, and toolbar spacing must reuse the native primary-button tokens and measurements
+  (`--dsw-alias-button-info-fill`, `--dsw-alias-button-info-hover`,
+  `--dsw-alias-label-on-color`) with no custom gradients or outlines in the normal state.
+  Only the optimizing state may add the 2 px white breathing border (1.8 s ease-in-out loop),
+  removed on completion/failure/revert and disabled under reduced motion.
+  The Host route also accepts an optional `images` array, validates shape/media type/count/total
+  base64 length in `normalizePromptOptimizeImages`, and uses official
+  `ctx.attachments.admitPromptContent` to validate and reference the images before sending
+  multimodal content via `ctx.llm.stream`; `PROMPT_OPTIMIZE_SYSTEM` forbids describing the
+  attachment itself (filename/dimensions/resolution/screenshot quality) and instructs the model
+  to turn relevant image elements into professional, natural, conversational instructions an AI
+  can execute directly from the user's goal.
 - The context data plane uses the existing layers, not a separate top-level directory. Host fold/projection/route modules live in `src/host/` (entry
   `src/host/context-host.ts`; its insight overview router is `src/host/insight-overview.ts`);
   shared wire contracts, estimates, the price book and helpers live in `src/core/`
@@ -355,6 +395,8 @@ layers (see the table below).
 | `src/host/compaction-window.ts`, `src/core/compaction-window.ts` | Turn-boundary sliding-window range selection preserving a minimum number of user turns |
 | `src/host/handoff-notes.ts` | Hashed-session handoff note persistence under the plugin data directory |
 | `src/host/compaction-hard-truncate.ts` | Last-resort DSH surface-replacement hard truncation fallback |
+| `src/host/prompt-optimize.ts`, `src/core/prompt-optimize.ts` | Authenticated prompt optimization Host route, official `llm.stream` call, limits and message contract |
+| `src/client/prompt-optimize.ts`, `src/components/prompt-optimize-button.tsx` | Client prompt-optimization fetch/error mapping and composer activity button with typewriter, revert and failure states |
 | `src/host/insight-overview.ts` | Pre-aggregated overview/fleet/heads routes over the folded corpus |
 | `src/core/context-types.ts` | Shared context/fleet wire contracts; `price-book.ts` holds the models.dev cost book |
 | `src/core/compaction-policy.ts` | Shared auto-compaction setting guards and idle occupancy-threshold math |

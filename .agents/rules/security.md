@@ -68,8 +68,9 @@ that handles identity, credentials, secrets, or authorization decisions.
     estimates, and request timeline totals. It never returns system prompt text, tool
     arguments, message bodies, or raw tool results; only lengths, counts, ids, and labels leave
     the Host. Titles, tool names, and labels remain untrusted React text.
-- Model selection is delegated to DSH's public Client services. DamPing never reads credentials,
-  calls provider APIs, collects analytics, or writes session logs directly. Its only
+- Model selection is delegated to DSH's public Client services. DamPing never reads provider
+  credentials, calls provider APIs directly, collects analytics, or writes session logs
+  directly (prompt optimization delegates only to official Host `ctx.llm.stream`). Its only
   Session-mutating path is the Host auto-compaction supervisor delegating to DSH's public
   `ctx.compaction` service; the official compaction backend owns the summary, events, locks, and
   persistence.
@@ -133,6 +134,32 @@ that handles identity, credentials, secrets, or authorization decisions.
   - `attachment` serves a read-only preview for the requested session attachment under the same
     admission and never accepts a Host filesystem path from the Client. `backfill` only starts
     a bounded Host-side fold pass; it is not a generic write API.
+  - The authenticated prompt-optimization POST `/api/dsh-damping/prompt/optimize` is registered
+    through DSH's `connection.fetch.register` with default admission. It accepts only JSON
+    `{sessionId, prompt, images?}`: a non-empty bounded session id, a non-empty prompt of at
+    most 12,000 characters, and optional images. Each image must be an object with a media type
+    limited to PNG/JPEG/WebP/GIF, non-empty base64 `data`, and an optional name of at most 200
+    characters; at most 8 images and 24 MiB of total base64 characters are accepted. Reject
+    other shapes before touching an Agent or model. It never accepts provider, model,
+    reasoning effort, base URL, file paths, or credentials from the Client;
+    the Host reads the active Agent's own `model.current()` selection (falling back to Agent
+    options) for that session id. The Host forwards only a fixed system instruction, the
+    user draft, and host-admitted image blocks to official `ctx.llm.stream` with purpose `damping-prompt-optimize`, 4,096 max
+    tokens, a 45-second timeout, and an AbortSignal linked to the request. Images are passed
+    only to official `ctx.attachments.admitPromptContent` (which verifies actual bytes against
+    DSH's attachment policy, normalizes them, and returns durable normalized references) and
+    then included as host-issued image blocks in the same request; never construct image
+    references or paths from Client input directly. Accept only a
+    `finish` reason `stop` and output no longer than 12,000 characters; reject
+    incomplete/empty/oversized output with fixed error codes. Errors must not include prompt
+    text, model output, provider diagnostics, or credentials. Never log, cache, persist, or
+    write prompt or optimized text to session logs; the only response is the in-memory
+    `{ok:true, optimized}` envelope. The Client sends only the current session id, draft, and
+    image payloads serialized from the composer's current `attachmentIds` through official
+    `conversation.resolveDraftAttachments` / `serializeDraftAttachments`; it writes the
+    returned text through official `inputActions.setDraft`, keeps the original draft intact on
+    failure, aborts pending requests on unmount, ignores stale responses, and never overwrites
+    manual edits or attachment changes made while optimization is pending.
   - Host-owned external catalogues stay server-side: the models.dev price book and npm version
     lookup are fetched by the Host with a TTL and persisted under
     `$DSH_HOME/storages/dsh-damping/`; the browser never receives the price table. The
