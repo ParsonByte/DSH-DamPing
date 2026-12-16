@@ -25,9 +25,12 @@ These rules apply whenever code writes a log statement.
   personal data that operations do not require.
 - Log a failure once, in the layer that handles it. Do not log and rethrow.
 - Include what an operator needs to act: operation, target identifier, and outcome.
-- User-visible failures in the composer belong in the popover's localized error/status surface,
-  not the browser console. There is currently no Host logging in DamPing; the Host entry exists
-  only for bundle discovery.
+- User-visible failures in the composer and background settings belong in their localized
+  error/status surfaces, not the browser console. The Host logs only unexpected background
+  storage/HTTP failures through `ctx.logger` as a generic error; expected validation failures
+  use stable HTTP codes without logging.
+- Never log uploaded background bytes, display names, cookies, authentication headers, or
+  request headers. The Client bundle has no diagnostic logging.
 
 ## Prohibited
 

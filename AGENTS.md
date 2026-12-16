@@ -10,24 +10,28 @@ directory.
 - DamPing is a DeepSeek Harness (DSH) plugin authored by ParsonByte and released under the MIT
   License. The npm package keeps the lowercase technical name `dsh-damping`; `DamPing` is the
   English product name, while the Simplified Chinese UI displays it as `星澜`.
-- DamPing's main surface is the DSH Web/Desktop composer. It replaces the composer model
-  selector (`conversation.input.model`) with a Codex-style selector: a compact model trigger
-  and a popover whose main control is a draggable, keyboard-accessible reasoning-effort slider.
+- DamPing is a UI and interaction enhancement plugin for DSH. Its surfaces span the DSH
+  Web/Desktop composer and Settings: the model seat becomes a Codex-style selector with a
+  draggable, keyboard-accessible reasoning-effort slider and agent teamwork controls, while
+  General Settings gains a persistent static/dynamic custom background row.
 - The plugin targets DSH `0.3.0-rc.2` (`engines.dsh: ^0.3.0-rc.2`). It is installed into the
   `desktop` profile from this checkout.
-- The package is a Host-only bundle row plus a Client module. The Host half exists only so the
-  bundle is discovered; all product behavior lives in the Client half.
-- There is no HTTP surface, database, persistence, authentication, authorization, encryption,
-  telemetry, or analytics. Do not add code or rule files for those domains ahead of a concrete
-  need. When one is introduced, record its design in this file and add the matching rule first.
+- The package is a Host bundle row plus a Client module. The Host half serves the single custom
+  background through DSH's authenticated web-server carrier; product UI remains in the Client.
+- DamPing has one narrow HTTP surface for that background and no database, telemetry, or
+  analytics. It never adds authentication or authorization logic: the Host routes use
+  `webServer.register` with the default `required` admission and rely on DSH's live Peer and
+  source checks. Do not broaden these surfaces ahead of a concrete need. When one is introduced,
+  record its design in this file and add the matching security rule first.
 - Do not rebuild the earlier skeleton or any older implementation from memory. The current
   files are the source of truth.
 
 ## Current State
 
-- `src/index.ts` is the minimal Host entry. `src/client/` is the browser-side implementation:
-  it shadows `conversation.input.model` at `priority: -1` and uses the public
-  `ctx.modelDirectories`, `ctx.sessions`, `ctx.locale`, and `ctx.slots` client services.
+- `src/index.ts` registers the optional Host background routes when `webServer` is present.
+  `src/client/` is the browser-side implementation: it shadows `conversation.input.model` at
+  `priority: -1` and uses the public `ctx.modelDirectories`, `ctx.sessions`, `ctx.locale`,
+  `ctx.theme`, and `ctx.slots` client services.
 - The Client bundle is built from TypeScript with esbuild and wrapped in the
   `window.__ModuleLoader__.load({ id, factory })` contract. React is required from the host
   module table at runtime and is never bundled.
@@ -56,12 +60,25 @@ directory.
   team is registered in the session-scoped `conversation.input.left` list slot with id
   `damping-team`, not inside the model trigger, and stays hidden for subagents or when the
   projection is absent.
+- The custom background lives in Settings → General Settings → general preferences
+  (`settings.general.item`, id `damping-background`, order 12). Static and dynamic media are
+  detected from bytes. The single active asset and its metadata are stored on the Host under
+  `$DSH_HOME/data/dsh-damping/background` as content-addressed files plus `meta.json`; files are
+  written atomically and served only by the authenticated same-origin routes
+  `/api/dsh-damping/background` and `/api/dsh-damping/background/meta`. This keeps the asset
+  across Desktop's random loopback port changes and across browsers connected to the same Host.
+- The background layer is rendered through `useDocumentPortal` into its own fixed, z-index -1
+  subtree at the document body. It never reads or edits another plugin's DOM. The main DSH
+  canvas is made translucent only through `ctx.theme.overrideTokens`; the override layer is
+  installed only while an effective background is visible and is removed with the layer.
+  Static and dynamic media use `object-fit: cover` with center positioning. Dynamic media is
+  hidden and the override is removed under `prefers-reduced-motion: reduce`.
 
 ## Stack
 
 - Node.js 24+; the verified build environment is Node 26.15.0 with npm 11.21.3. DSH Desktop
   runs its own Node 24 process inside Electron.
-- TypeScript 5.9.3 with strict checking; React 19.3.1 is host-provided at runtime and installed
+- TypeScript 7.0.x with strict checking; React 19.3.1 is host-provided at runtime and installed
   only for types and tests; esbuild builds the browser bundle; tests use Node's test runner
   with `tsx` and `jsdom`.
 - GSAP 3.15.x core is the single animation runtime. It is a devDependency bundled into the
@@ -79,10 +96,15 @@ and `styles/` holds the stylesheet string.
 
 | Path | Role |
 | --- | --- |
-| `src/index.ts` | Host entry; bundle presence only |
+| `src/index.ts` | Host entry; registers optional authenticated background routes |
+| `src/core/background.ts` | Shared background metadata, format detection, limits, and route constants |
+| `src/host/background-store.ts` | Host-side content-addressed asset storage under the DSH home data directory |
+| `src/host/background-http.ts` | Authenticated background upload, metadata, removal, and asset responses |
 | `src/client/index.ts` | Client plugin registration and locale dictionary setup |
+| `src/client/core/background-control.ts` | Background selection store, validation, persistence calls, and theme override map |
 | `src/client/core/model-control.ts` | Pure model/effort derivation, labels, palettes, slider math |
 | `src/client/core/types.ts` | Narrow runtime contracts for DSH Client services and directory state |
+| `src/client/components/background.tsx` | Background layer, Settings row, picker dialog, and previews |
 | `src/client/components/selector.tsx` | Composer trigger and popover state machine |
 | `src/client/components/reasoning-slider.tsx` | Codex-style slider with pointer and keyboard input |
 | `src/client/components/model-list.tsx` | Provider-grouped model list and search |
@@ -161,6 +183,20 @@ and `styles/` holds the stylesheet string.
 - The agent teamwork control must never claim a saved state locally: it reads the session
   projections and only calls the public Remote method. Surface failures inline with the original
   message and leave the button at the published state.
+- Background uploads stay on DamPing's exact same-origin routes with required DSH admission.
+  Validate actual bytes instead of trusting the browser MIME or filename, cap uploads at 25 MiB,
+  allow only the declared image/video formats, sanitize the display name, and derive storage
+  paths from the content hash plus the fixed MIME extension. Serve media with `nosniff`,
+  same-origin resource policy, a sandboxing CSP, and immutable caching keyed by revision. Never
+  accept a Host filesystem path from the Client. SVG is served only under that sandboxing CSP.
+- The background theme layer may use only host theme/static palette tokens. Keep a readable
+  scrim in both themes and keep menu surfaces opaque enough to remain legible; the scrim and
+  label overrides stay contrast-tested to AA against pure black/white source extremes. Do not
+  style other plugins' DOM or classes.
+- Background operations are cancellable: leaving the picker while saving aborts the Client
+  request and reloads Host metadata, and each request has a 60-second timeout. Removal is a
+  two-step inline confirmation before the Host deletes the asset; preview decode errors block
+  Apply until another file is chosen.
 
 ## Rule Loading
 

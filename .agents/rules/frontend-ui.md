@@ -19,6 +19,12 @@ These rules apply to every Client UI, styling, copy, or slot change.
   content, requires its acknowledgement checkbox before enabling the primary action, traps Tab,
   closes on Escape, mask click, or cancel only while not saving, restores focus to the teamwork
   button (then the model trigger), and keeps save failures inline.
+- Render the background layer through `useDocumentPortal` as its own fixed, pointer-transparent
+  `z-index: -1` decorative subtree with `aria-hidden`; do not read or restyle host DOM. The
+  background picker is a portaled modal with a document-capture Tab trap (it must still trap
+  when a focused control becomes disabled), focus restored to the Change/Choose button, and
+  Cancel/Escape allowed while saving to abort the request. Removal is an inline two-step
+  confirmation before the Host deletes the asset.
 - Every keydown, outside-click, pointer, resize, and scroll listener added outside the React
   subtree must have an idempotent cleanup in the owning effect.
 
@@ -44,6 +50,10 @@ These rules apply to every Client UI, styling, copy, or slot change.
   transitions are allowed. GSAP effects must use `useReducedMotion()` to jump to the end state
   (zero duration or `gsap.set`) and still be covered by the CSS reduced-motion override. Never
   hide required state or feedback behind motion.
+- When reduced motion is active, hide dynamic backgrounds and remove their theme override so
+  the default DSH surface returns. Static/dynamic background media uses `object-fit: cover` and
+  center positioning; the background scrim and label overrides must stay AA contrast-tested
+  against pure black/white source extremes.
 - Keep round controls truly round: capsule and circular controls (badge, slider knob, ticks,
   switch and its thumb, circular icon buttons, search clear) need `corner-shape: round` to cancel
   the host's global superellipse rule. Use a transparent pseudo-element to enlarge a small
