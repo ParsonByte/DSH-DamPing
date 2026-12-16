@@ -24,6 +24,15 @@ const BASE_STYLES = `
   background: var(--dsw-static-neutral-bluish-50, #f9fafb);
 }
 
+.damping-background-layer,
+.damping-background-layer * {
+  pointer-events: none !important;
+}
+html[data-platform='darwin'] .damping-background-layer,
+html[data-platform='darwin'] .damping-background-layer * {
+  -webkit-app-region: initial !important;
+}
+
 body[data-ds-dark-theme] .damping-background-layer {
   background: var(--dsw-static-neutral-bluish-950, #151517);
 }

@@ -193,7 +193,7 @@ export function BackgroundSurface({ background, theme, useDocumentPortal }: Back
     <>
       <style>{STYLES}</style>
       <Portal>
-        <div className="damping-background-layer" data-motion={layerMotion} aria-hidden="true">
+        <div className="damping-background-layer" data-motion={layerMotion} aria-hidden="true" style={{ pointerEvents: 'none' }}>
           {slides.map((slide) => {
             const source = backgroundMediaUrl(slide)
             const isCurrent = slide.revision === shown?.revision

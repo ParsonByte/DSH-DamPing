@@ -199,6 +199,7 @@ test('BackgroundSurface portals a static cover layer, applies tokens, and cleans
   assert.ok(image !== null)
   assert.equal(image.getAttribute('src'), `/api/dsh-damping/background?v=${staticMetadata.revision}`)
   assert.equal(image.getAttribute('alt'), '')
+  assert.equal(layer.getAttribute('style'), 'pointer-events: none;')
   assert.ok(layer.querySelector('.damping-background-scrim') !== null)
   await act(async () => {
     image.dispatchEvent(new window.Event('load'))

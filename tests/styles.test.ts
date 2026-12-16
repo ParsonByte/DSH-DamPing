@@ -101,6 +101,8 @@ test('custom background styles scale media, portal behind the app, and keep acce
   assert.match(STYLES, /\.damping-background-scrim \{[^}]*var\(--dsw-static-neutral-bluish-00/)
   assert.match(STYLES, /body\[data-ds-dark-theme\] \.damping-background-scrim \{[^}]*var\(--dsw-static-neutral-bluish-950/)
   assert.match(STYLES, /body\[data-ds-dark-theme\] \.damping-background-layer \{[^}]*var\(--dsw-static-neutral-bluish-950/)
+  assert.match(STYLES, /\.damping-background-layer,\s*\.damping-background-layer \*\s*\{\s*pointer-events: none !important;\s*\}/)
+  assert.match(STYLES, /html\[data-platform='darwin'\] \.damping-background-layer,\s*html\[data-platform='darwin'\] \.damping-background-layer \*\s*\{\s*-webkit-app-region: initial !important;\s*\}/)
   assert.match(STYLES, /\.damping-bg-row \{[^}]*container-type: inline-size[^}]*border-bottom: 0\.5px solid var\(--dsw-alias-border-l2\)/)
   assert.match(STYLES, /\.damping-bg-thumb \{[^}]*width: 112px[^}]*height: 63px/)
   assert.match(STYLES, /\.damping-bg-thumb-media \{[^}]*object-fit: cover[^}]*object-position: center/)
