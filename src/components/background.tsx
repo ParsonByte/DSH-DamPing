@@ -10,6 +10,7 @@ import {
   type BackgroundErrorCode,
   type BackgroundFormat,
   type BackgroundKind,
+  type BackgroundMetadata,
   type BackgroundMotion,
 } from '../core/background'
 import {
@@ -19,6 +20,7 @@ import {
   type BackgroundService,
 } from '../core/background-control'
 import type { ThemeServiceLike, Translate } from '../core/types'
+import { usePresence } from '../hook/use-presence'
 import { useReducedMotion } from '../hook/use-reduced-motion'
 import { STYLES } from '../styles/styles'
 import { CloseIcon, ImageIcon, PauseIcon, UploadIcon } from './icons'
@@ -56,46 +58,181 @@ export function BackgroundSurface({ background, theme, useDocumentPortal }: Back
   const metadata = snapshot.metadata
   const playbackFailed = metadata !== null && snapshot.playbackError === metadata.revision
   const paused = metadata?.motion === 'dynamic' && reducedMotion
-  const visible = metadata !== null && !playbackFailed && !paused
+  const active = metadata !== null && !playbackFailed && !paused ? metadata : null
+  const activeRevision = active?.revision ?? null
   const Portal = useDocumentPortal()
+  const [shown, setShown] = useState<BackgroundMetadata | null>(null)
+  const [candidate, setCandidate] = useState<BackgroundMetadata | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const [readyRevision, setReadyRevision] = useState<string | null>(null)
+  const currentRef = useRef<HTMLDivElement | null>(null)
+  const incomingRef = useRef<HTMLDivElement | null>(null)
+  const transitionRef = useRef<gsap.core.Timeline | gsap.core.Tween | null>(null)
+  const hasShownSurface = shown !== null
+
+  useLayoutEffect(() => {
+    if (!hasShownSurface) return
+    return theme.overrideTokens(BACKGROUND_THEME_SOURCE, BACKGROUND_THEME_OVERRIDES)
+  }, [hasShownSurface, theme])
 
   useEffect(() => {
-    if (!visible) return
-    return theme.overrideTokens(BACKGROUND_THEME_SOURCE, BACKGROUND_THEME_OVERRIDES)
-  }, [visible, theme])
+    if (active === null) {
+      setCandidate(null)
+      setReadyRevision(null)
+      if (shown === null) return
+      if (reducedMotion || playbackFailed) {
+        setShown(null)
+        setRemoving(false)
+      } else if (!removing) {
+        setRemoving(true)
+      }
+      return
+    }
+    if (removing) setRemoving(false)
+    if (shown?.revision === active.revision) {
+      if (candidate !== null) {
+        setCandidate(null)
+        setReadyRevision(null)
+      }
+      return
+    }
+    if (candidate?.revision !== active.revision) {
+      setCandidate(active)
+      setReadyRevision(null)
+    }
+  }, [active, activeRevision, candidate, playbackFailed, reducedMotion, removing, shown])
 
-  if (!visible) return <style>{STYLES}</style>
-  const source = backgroundMediaUrl(metadata)
-  const onError = () => { background.reportPlaybackError(metadata.revision) }
+  useEffect(() => {
+    if (!removing || shown === null) return
+    if (reducedMotion) {
+      setShown(null)
+      setRemoving(false)
+      return
+    }
+    const node = currentRef.current
+    if (node === null) {
+      setShown(null)
+      setRemoving(false)
+      return
+    }
+    transitionRef.current?.kill()
+    let completed = false
+    const tween = gsap.to(node, {
+      opacity: 0,
+      duration: 0.18,
+      ease: 'power2.out',
+      onComplete: () => {
+        completed = true
+        transitionRef.current = null
+        setShown(null)
+        setRemoving(false)
+      },
+    })
+    transitionRef.current = tween
+    return () => {
+      tween.kill()
+      if (!completed && node.isConnected) gsap.set(node, { clearProps: 'opacity' })
+    }
+  }, [removing, shown, reducedMotion])
+
+  useEffect(() => {
+    if (candidate === null || readyRevision !== candidate.revision) return
+    if (shown?.revision === candidate.revision) {
+      setCandidate(null)
+      setReadyRevision(null)
+      return
+    }
+    const incoming = incomingRef.current
+    if (reducedMotion || shown === null) {
+      if (incoming !== null) gsap.set(incoming, { clearProps: 'opacity' })
+      setShown(candidate)
+      setCandidate(null)
+      setReadyRevision(null)
+      setRemoving(false)
+      return
+    }
+    if (incoming === null) return
+    transitionRef.current?.kill()
+    gsap.set(incoming, { opacity: 0 })
+    const current = currentRef.current
+    const timeline = gsap.timeline({
+      onComplete: () => {
+        transitionRef.current = null
+        setShown(candidate)
+        setCandidate(null)
+        setReadyRevision(null)
+        setRemoving(false)
+      },
+    })
+    timeline.to(incoming, { opacity: 1, duration: 0.24, ease: 'power2.out' }, 0)
+    if (current !== null) timeline.to(current, { opacity: 0, duration: 0.24, ease: 'power2.out' }, 0)
+    transitionRef.current = timeline
+    return () => {
+      timeline.kill()
+      if (currentRef.current !== null && currentRef.current.isConnected) {
+        gsap.set(currentRef.current, { clearProps: 'opacity' })
+      }
+    }
+  }, [candidate, readyRevision, shown, reducedMotion])
+
+  useLayoutEffect(() => {
+    if (shown !== null && currentRef.current !== null) {
+      gsap.set(currentRef.current, { clearProps: 'opacity' })
+    }
+  }, [shown])
+
+  const slides: BackgroundMetadata[] = shown === null
+    ? (candidate === null ? [] : [candidate])
+    : candidate === null || candidate.revision === shown.revision
+      ? [shown]
+      : [shown, candidate]
+
+  if (slides.length === 0) return <style>{STYLES}</style>
+  const layerMotion = shown?.motion ?? candidate?.motion ?? 'static'
   return (
     <>
       <style>{STYLES}</style>
       <Portal>
-        <div className="damping-background-layer" data-motion={metadata.motion} aria-hidden="true">
-          {metadata.kind === 'video' ? (
-            <video
-              key={metadata.revision}
-              className="damping-background-media"
-              src={source}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="auto"
-              tabIndex={-1}
-              onError={onError}
-            />
-          ) : (
-            <img
-              key={metadata.revision}
-              className="damping-background-media"
-              src={source}
-              alt=""
-              decoding="async"
-              draggable={false}
-              onError={onError}
-            />
-          )}
+        <div className="damping-background-layer" data-motion={layerMotion} aria-hidden="true">
+          {slides.map((slide) => {
+            const source = backgroundMediaUrl(slide)
+            const isCurrent = slide.revision === shown?.revision
+            const pending = candidate?.revision === slide.revision && readyRevision !== slide.revision
+            const onError = (): void => { background.reportPlaybackError(slide.revision) }
+            return (
+              <div
+                key={slide.revision}
+                ref={isCurrent ? currentRef : incomingRef}
+                className="damping-background-slide"
+                data-pending={pending ? '' : undefined}
+              >
+                {slide.kind === 'video' ? (
+                  <video
+                    className="damping-background-media"
+                    src={source}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="auto"
+                    tabIndex={-1}
+                    onLoadedData={() => { setReadyRevision(slide.revision) }}
+                    onError={onError}
+                  />
+                ) : (
+                  <img
+                    className="damping-background-media"
+                    src={source}
+                    alt=""
+                    decoding="async"
+                    draggable={false}
+                    onLoad={() => { setReadyRevision(slide.revision) }}
+                    onError={onError}
+                  />
+                )}
+              </div>
+            )
+          })}
           <div className="damping-background-scrim" />
         </div>
       </Portal>
@@ -173,6 +310,10 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
   const descriptionId = useId()
   const modalErrorId = useId()
   const chooseRef = useRef<HTMLButtonElement | null>(null)
+  const removeRef = useRef<HTMLButtonElement | null>(null)
+  const confirmCancelRef = useRef<HTMLButtonElement | null>(null)
+  const wasConfirmingRef = useRef(false)
+  const wasModalPresentRef = useRef(false)
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const maskRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -187,6 +328,7 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
   const [dragging, setDragging] = useState(false)
   const [modalError, setModalError] = useState<BackgroundErrorCode | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const modalPresent = usePresence(open, 140, reducedMotion)
 
   const metadata = snapshot.metadata
   const playbackFailed = metadata !== null && snapshot.playbackError === metadata.revision
@@ -201,6 +343,34 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
   useEffect(() => {
     setConfirmRemove(false)
   }, [metadata?.revision])
+
+  useLayoutEffect(() => {
+    if (confirmRemove === wasConfirmingRef.current) return
+    wasConfirmingRef.current = confirmRemove
+    if (confirmRemove) {
+      confirmCancelRef.current?.focus({ preventScroll: true })
+      return
+    }
+    const target = removeRef.current ?? chooseRef.current
+    target?.focus({ preventScroll: true })
+  }, [confirmRemove])
+
+  useEffect(() => {
+    if (modalPresent) {
+      wasModalPresentRef.current = true
+      return
+    }
+    if (!wasModalPresentRef.current) return
+    wasModalPresentRef.current = false
+    readRequestRef.current += 1
+    modalSessionRef.current += 1
+    setDraft(null)
+    setDraftReady(false)
+    setDraftError(null)
+    setModalError(null)
+    setReading(false)
+    setDragging(false)
+  }, [modalPresent])
 
   useEffect(() => () => {
     if (draft !== null) URL.revokeObjectURL(draft.url)
@@ -222,26 +392,35 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
   }, [open, reading, saving])
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!modalPresent) return
     const dialog = dialogRef.current
     const mask = maskRef.current
     if (dialog === null) return
+    const targets = mask === null ? [dialog] : [dialog, mask]
+    gsap.killTweensOf(targets)
     if (reducedMotion) {
       gsap.set(dialog, { clearProps: 'opacity' })
       if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
-      return
+      return () => { gsap.killTweensOf(targets) }
     }
     const timeline = gsap.timeline()
-    if (mask !== null) {
-      timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+    if (open) {
+      if (mask !== null) {
+        timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+      }
+      timeline.fromTo(dialog, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
+    } else {
+      if (mask !== null) {
+        timeline.to(mask, { opacity: 0, duration: 0.12, ease: 'power1.in' }, 0)
+      }
+      timeline.to(dialog, { opacity: 0, duration: 0.14, ease: 'power2.in' }, 0)
     }
-    timeline.fromTo(dialog, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
     return () => {
       timeline.kill()
       gsap.set(dialog, { clearProps: 'opacity' })
       if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
     }
-  }, [open, reducedMotion])
+  }, [open, modalPresent, reducedMotion])
 
   const openModal = () => {
     if (chooseDisabled) return
@@ -262,12 +441,6 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
     readRequestRef.current += 1
     modalSessionRef.current += 1
     setOpen(false)
-    setDraft(null)
-    setDraftReady(false)
-    setDraftError(null)
-    setModalError(null)
-    setReading(false)
-    setDragging(false)
   }
 
   const closeModal = () => {
@@ -458,6 +631,7 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
                 </button>
                 {metadata !== null && !confirmRemove && (
                   <button
+                    ref={removeRef}
                     type="button"
                     className="damping-bg-button damping-bg-button--quiet"
                     disabled={saving || snapshot.loading}
@@ -469,13 +643,11 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
                 {metadata !== null && confirmRemove && (
                   <>
                     <button
+                      ref={confirmCancelRef}
                       type="button"
                       className="damping-bg-button damping-bg-button--quiet"
                       disabled={saving}
-                      onClick={() => {
-                        setConfirmRemove(false)
-                        chooseRef.current?.focus({ preventScroll: true })
-                      }}
+                      onClick={() => { setConfirmRemove(false) }}
                     >
                       {t('background.cancel')}
                     </button>
@@ -494,11 +666,14 @@ export function BackgroundSettingsRow({ t, background, useDocumentPortal }: Back
           </div>
         </div>
       </div>
-      {open && (
+      {modalPresent && (
         <Portal>
           <div
             className="damping-modal-root damping-bg-modal-root"
             role="presentation"
+            data-state={open ? 'open' : 'closed'}
+            aria-hidden={open ? undefined : true}
+            inert={open ? undefined : true}
           >
             <div ref={maskRef} className="damping-modal-mask" aria-hidden="true" onClick={closeModal} />
             <div

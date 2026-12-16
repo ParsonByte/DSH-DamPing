@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { act, useState, type ReactNode } from 'react'
 import { DataDialog } from '../src/components/data-dialog'
 import { zh } from '../src/i18n/messages'
-import { flush, installDom, mount, translator } from './support/test-env'
+import { flush, installDom, mount, stubMatchMedia, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -50,7 +50,13 @@ test('DataDialog manages modal semantics, Escape close, and focus return', async
       document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     await flush()
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    const closing = mounted.container.querySelector<HTMLElement>('.damping-data-dialog-root')
+    assert.ok(closing)
+    assert.equal(closing.getAttribute('data-state'), 'closed')
+    assert.equal(closing.getAttribute('aria-hidden'), 'true')
+    assert.equal(closing.hasAttribute('inert'), true)
+    assert.equal(document.activeElement, trigger)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
     assert.equal(document.activeElement, trigger)
 
     await act(async () => { trigger.click() })
@@ -59,8 +65,30 @@ test('DataDialog manages modal semantics, Escape close, and focus return', async
     assert.ok(second)
     await act(async () => { second.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
     await flush()
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
   } finally {
     await mounted.unmount()
+  }
+})
+
+test('DataDialog closes immediately under reduced motion', async () => {
+  const restore = stubMatchMedia(true)
+  const mounted = await mount(<DialogHarness />)
+  try {
+    const trigger = mounted.container.querySelector<HTMLButtonElement>('.dialog-trigger')
+    assert.ok(trigger)
+    trigger.focus()
+    await act(async () => { trigger.click() })
+    await flush()
+    assert.ok(mounted.container.querySelector('[role="dialog"]'))
+    await act(async () => {
+      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await flush()
+    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    assert.equal(document.activeElement, trigger)
+  } finally {
+    await mounted.unmount()
+    restore()
   }
 })

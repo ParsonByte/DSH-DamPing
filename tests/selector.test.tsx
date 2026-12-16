@@ -7,7 +7,7 @@ import { zh } from '../src/i18n/messages'
 import { ModelSelector, type ModelSelectorProps } from '../src/components/selector'
 import type { DirectorySnapshot, SelectResult, ThemeSnapshotLike } from '../src/core/types'
 import { FakeDirectory, readySnapshot } from './support/fake-directory'
-import { installDom, mount, stubMatchMedia, translator } from './support/test-env'
+import { installDom, mount, stubMatchMedia, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -530,7 +530,7 @@ test('the teamwork icon enables directly and disabling opens the official-style 
 
     await keydown(checkbox as HTMLInputElement, 'Escape')
     await flush()
-    assert.equal(modalIn(view.container), null)
+    await waitFor(() => modalIn(view.container) === null)
     assert.notEqual(dialogIn(view.container), null)
     assert.deepEqual(calls, [true])
     assert.equal(document.activeElement, enabled)
@@ -543,7 +543,7 @@ test('the teamwork icon enables directly and disabling opens the official-style 
     await click(buttonWithText(modalIn(view.container) as HTMLElement, '确认关闭'))
     await flush()
     assert.deepEqual(calls, [true, false])
-    assert.equal(modalIn(view.container), null)
+    await waitFor(() => modalIn(view.container) === null)
     assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'false')
     assert.equal(document.activeElement, teamButtonIn(view.container))
     assert.notEqual(dialogIn(view.container), null)
@@ -771,7 +771,7 @@ test('a teamwork disable failure stays in the dialog, locks while pending, and s
     await flush()
     assert.equal(attempts, 2)
     assert.deepEqual(calls, [false, false])
-    assert.equal(modalIn(view.container), null)
+    await waitFor(() => modalIn(view.container) === null)
     assert.equal(teamButtonIn(view.container)?.getAttribute('aria-pressed'), 'false')
     assert.equal(document.activeElement, teamButtonIn(view.container))
   } finally {
@@ -820,7 +820,7 @@ test('the portaled teamwork confirmation keeps the popover open when its mask is
     assert.notEqual(modalIn(document), null)
     await click(mask as HTMLElement)
     await flush()
-    assert.equal(modalIn(document), null)
+    await waitFor(() => modalIn(document) === null)
     assert.equal(menu?.getAttribute('data-state'), 'open')
     assert.deepEqual(calls, [])
     assert.equal(document.activeElement, toggle)

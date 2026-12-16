@@ -4,8 +4,10 @@ import {
 } from 'react'
 import gsap from 'gsap'
 import type { Translate } from '../core/types'
+import { usePresence } from '../hook/use-presence'
 import { useReducedMotion } from '../hook/use-reduced-motion'
 import { CloseIcon } from './icons'
+import { PanelViewActiveContext } from './panel-view-context'
 
 export type DocumentPortal = ComponentType<{ children?: ReactNode }>
 
@@ -35,6 +37,8 @@ export interface DataDialogProps {
   readonly children: ReactNode
 }
 
+const DIALOG_EXIT_MS = 140
+
 export function DataDialog({ title, subtitle, open, onClose, t, children }: DataDialogProps): ReactNode {
   const Portal = usePanelPortal()
   const titleId = useId()
@@ -44,33 +48,52 @@ export function DataDialog({ title, subtitle, open, onClose, t, children }: Data
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const reducedMotion = useReducedMotion()
+  const active = useContext(PanelViewActiveContext)
+  const visibleOpen = open && active
+  const present = usePresence(visibleOpen, DIALOG_EXIT_MS, reducedMotion || !active)
+  const lastContentRef = useRef({ title, subtitle, children })
+  if (open) lastContentRef.current = { title, subtitle, children }
+  const content = open ? { title, subtitle, children } : lastContentRef.current
+
+  useEffect(() => {
+    if (!active && open) onCloseRef.current()
+  }, [active, open])
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!present) return
     const dialog = dialogRef.current
     if (dialog === null) return
     const mask = maskRef.current
+    const targets = mask === null ? [dialog] : [dialog, mask]
+    gsap.killTweensOf(targets)
     if (reducedMotion) {
       gsap.set(dialog, { clearProps: 'opacity,transform' })
       if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
-      return
+      return () => { gsap.killTweensOf(targets) }
     }
     const timeline = gsap.timeline()
-    if (mask !== null) {
-      timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+    if (open) {
+      if (mask !== null) {
+        timeline.fromTo(mask, { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0)
+      }
+      timeline.fromTo(
+        dialog,
+        { opacity: 0, y: 10, scale: 0.985 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: 'power2.out' },
+        0,
+      )
+    } else {
+      if (mask !== null) {
+        timeline.to(mask, { opacity: 0, duration: 0.12, ease: 'power1.in' }, 0)
+      }
+      timeline.to(dialog, { opacity: 0, y: 6, scale: 0.985, duration: 0.14, ease: 'power2.in' }, 0)
     }
-    timeline.fromTo(
-      dialog,
-      { opacity: 0, y: 10, scale: 0.985 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: 'power2.out' },
-      0,
-    )
     return () => {
       timeline.kill()
       gsap.set(dialog, { clearProps: 'opacity,transform' })
       if (mask !== null) gsap.set(mask, { clearProps: 'opacity' })
     }
-  }, [open, reducedMotion])
+  }, [open, present, reducedMotion])
 
   useEffect(() => {
     if (!open) return
@@ -103,10 +126,16 @@ export function DataDialog({ title, subtitle, open, onClose, t, children }: Data
     }
   }, [open])
 
-  if (!open) return null
+  if (!present) return null
   return (
     <Portal>
-      <div className="damping-modal-root damping-data-dialog-root" role="presentation">
+      <div
+        className="damping-modal-root damping-data-dialog-root"
+        role="presentation"
+        data-state={open ? 'open' : 'closed'}
+        aria-hidden={open ? undefined : true}
+        inert={open ? undefined : true}
+      >
         <div
           ref={maskRef}
           className="damping-modal-mask"
@@ -124,9 +153,9 @@ export function DataDialog({ title, subtitle, open, onClose, t, children }: Data
           <div className="damping-modal-content">
             <div className="damping-modal-header">
               <div className="damping-data-dialog-heading">
-                <h2 id={titleId} className="damping-modal-title">{title}</h2>
-                {subtitle !== undefined && subtitle !== '' && (
-                  <p className="damping-data-dialog-subtitle">{subtitle}</p>
+                <h2 id={titleId} className="damping-modal-title">{content.title}</h2>
+                {content.subtitle !== undefined && content.subtitle !== '' && (
+                  <p className="damping-data-dialog-subtitle">{content.subtitle}</p>
                 )}
               </div>
               <button
@@ -140,7 +169,7 @@ export function DataDialog({ title, subtitle, open, onClose, t, children }: Data
                 <CloseIcon />
               </button>
             </div>
-            <div className="damping-modal-body damping-data-dialog-body">{children}</div>
+            <div className="damping-modal-body damping-data-dialog-body">{content.children}</div>
           </div>
         </div>
       </div>

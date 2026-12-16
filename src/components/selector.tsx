@@ -10,6 +10,7 @@ import {
   buildEffortLevels, effortIndexOf, findModelChoice, levelFraction, paletteForPosition,
   selectionErrorText, selectionForEffort, selectionForModel,
 } from '../core/model-control'
+import { usePresence } from '../hook/use-presence'
 import { useReducedMotion } from '../hook/use-reduced-motion'
 import { ReasoningSlider } from './reasoning-slider'
 import { STYLES } from '../styles/styles'
@@ -94,6 +95,7 @@ function SelectorBody(props: ModelSelectorProps) {
   const [teamDialogError, setTeamDialogError] = useState<string | null>(null)
   const mountedRef = useRef(true)
   const teamRequestRef = useRef(0)
+  const teamDialogWasOpenRef = useRef(false)
   const reducedMotion = useReducedMotion()
 
   useEffect(() => {
@@ -139,6 +141,8 @@ function SelectorBody(props: ModelSelectorProps) {
   const canReset = reasoning !== undefined && defaultIndex >= 0 && defaultIndex !== snappedIndex && !locked && !busy
   const totalModels = useMemo(() => state.groups.reduce((sum, group) => sum + group.models.length, 0), [state.groups])
   const showSearch = totalModels > 4
+  const teamDialogOpen = teamConfirming && visibleTeamMode !== undefined
+  const teamDialogPresent = usePresence(teamDialogOpen, 140, reducedMotion || visibleTeamMode === undefined)
   const errorText = localError !== null
     ? selectionErrorText(localError, t)
     : state.error !== null
@@ -246,6 +250,20 @@ function SelectorBody(props: ModelSelectorProps) {
       modelButtonRef.current?.focus({ preventScroll: true })
     }
   }, [open, present, pane])
+
+  useEffect(() => {
+    if (teamConfirming) {
+      teamDialogWasOpenRef.current = true
+      return
+    }
+    if (!teamDialogWasOpenRef.current) return
+    teamDialogWasOpenRef.current = false
+    const teamButton = teamButtonRef.current
+    const target = teamButton !== null && teamButton.isConnected && !teamButton.disabled
+      ? teamButton
+      : triggerRef.current
+    target?.focus({ preventScroll: true })
+  }, [teamConfirming])
 
   useEffect(() => {
     if (!open) return
@@ -591,9 +609,10 @@ function SelectorBody(props: ModelSelectorProps) {
           </Portal>
         )}
 
-        {teamConfirming && visibleTeamMode !== undefined && (
+        {teamDialogPresent && visibleTeamMode !== undefined && (
           <Portal>
             <AgentTeamDisableDialog
+              open={teamConfirming}
               t={t}
               pending={teamPending}
               error={teamDialogError}

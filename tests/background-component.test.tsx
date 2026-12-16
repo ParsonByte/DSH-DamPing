@@ -152,14 +152,14 @@ async function keydown(target: EventTarget, key: string, shiftKey = false): Prom
   })
 }
 
-async function waitFor(check: () => boolean, attempts = 40): Promise<void> {
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    if (check()) return
+async function waitFor(check: () => boolean, timeoutMs = 800): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!check()) {
+    if (Date.now() > deadline) assert.ok(check(), 'observable UI condition did not arrive')
     await act(async () => {
-      await new Promise<void>((resolve) => { setImmediate(resolve) })
+      await new Promise<void>((resolve) => { setTimeout(resolve, 10) })
     })
   }
-  assert.ok(check(), 'observable UI condition did not arrive')
 }
 
 function buttonWithText(root: ParentNode, text: string): HTMLButtonElement {
@@ -192,9 +192,7 @@ test('BackgroundSurface portals a static cover layer, applies tokens, and cleans
   const mounted = await mount(
     <BackgroundSurface background={fake.service} theme={theme.theme} useDocumentPortal={useBodyPortal} />,
   )
-  assert.equal(theme.calls.length, 1)
-  assert.equal(theme.calls[0]?.source, BACKGROUND_THEME_SOURCE)
-  assert.deepEqual(theme.calls[0]?.tokens, BACKGROUND_THEME_OVERRIDES)
+  assert.equal(theme.calls.length, 0)
   const layer = document.body.querySelector('.damping-background-layer')
   assert.ok(layer !== null)
   const image = layer.querySelector<HTMLImageElement>('img.damping-background-media')
@@ -202,6 +200,13 @@ test('BackgroundSurface portals a static cover layer, applies tokens, and cleans
   assert.equal(image.getAttribute('src'), `/api/dsh-damping/background?v=${staticMetadata.revision}`)
   assert.equal(image.getAttribute('alt'), '')
   assert.ok(layer.querySelector('.damping-background-scrim') !== null)
+  await act(async () => {
+    image.dispatchEvent(new window.Event('load'))
+    await Promise.resolve()
+  })
+  assert.equal(theme.calls.length, 1)
+  assert.equal(theme.calls[0]?.source, BACKGROUND_THEME_SOURCE)
+  assert.deepEqual(theme.calls[0]?.tokens, BACKGROUND_THEME_OVERRIDES)
   assert.equal(theme.disposed, 0)
   await mounted.unmount()
   assert.equal(theme.disposed, 1)
@@ -246,13 +251,110 @@ test('BackgroundSurface removes tokens and layer after a media playback error', 
   const image = document.body.querySelector('img.damping-background-media')
   assert.ok(image !== null)
   await act(async () => {
+    image.dispatchEvent(new window.Event('load'))
+    await Promise.resolve()
+  })
+  assert.equal(theme.calls.length, 1)
+  await act(async () => {
     image.dispatchEvent(new window.Event('error', { bubbles: true }))
     await Promise.resolve()
   })
   assert.deepEqual(fake.calls.playback, [staticMetadata.revision])
-  assert.equal(theme.disposed, 1)
-  assert.equal(document.body.querySelector('.damping-background-layer'), null)
+  await waitFor(() => theme.disposed === 1 && document.body.querySelector('.damping-background-layer') === null)
   await mounted.unmount()
+})
+
+test('BackgroundSurface preloads a replacement and crossfades without re-applying theme tokens', async () => {
+  const fake = createFakeService({ metadata: staticMetadata })
+  const theme = createFakeTheme()
+  const mounted = await mount(
+    <BackgroundSurface background={fake.service} theme={theme.theme} useDocumentPortal={useBodyPortal} />,
+  )
+  try {
+    const first = document.body.querySelector<HTMLImageElement>('img.damping-background-media')
+    assert.ok(first)
+    await act(async () => {
+      first.dispatchEvent(new window.Event('load'))
+      await Promise.resolve()
+    })
+    assert.equal(theme.calls.length, 1)
+    const replacement: BackgroundMetadata = { ...staticMetadata, revision: 'c'.repeat(32) }
+    await act(async () => { fake.update({ metadata: replacement }) })
+    const images = [...document.body.querySelectorAll<HTMLImageElement>('img.damping-background-media')]
+    assert.equal(images.length, 2)
+    assert.equal(images[1]?.getAttribute('src'), `/api/dsh-damping/background?v=${replacement.revision}`)
+    assert.equal(images[1]?.closest('.damping-background-slide')?.hasAttribute('data-pending'), true)
+    assert.equal(theme.calls.length, 1)
+
+    await act(async () => {
+      images[1]?.dispatchEvent(new window.Event('load'))
+      await Promise.resolve()
+    })
+    await waitFor(() => document.body.querySelectorAll('img.damping-background-media').length === 1)
+    const finalImage = document.body.querySelector<HTMLImageElement>('img.damping-background-media')
+    assert.equal(finalImage?.getAttribute('src'), `/api/dsh-damping/background?v=${replacement.revision}`)
+    assert.equal(theme.calls.length, 1)
+    assert.equal(theme.disposed, 0)
+  } finally {
+    await mounted.unmount()
+  }
+  assert.equal(theme.disposed, 1)
+})
+
+test('BackgroundSurface fades out before releasing the theme override on removal', async () => {
+  const fake = createFakeService({ metadata: staticMetadata })
+  const theme = createFakeTheme()
+  const mounted = await mount(
+    <BackgroundSurface background={fake.service} theme={theme.theme} useDocumentPortal={useBodyPortal} />,
+  )
+  try {
+    const image = document.body.querySelector<HTMLImageElement>('img.damping-background-media')
+    assert.ok(image)
+    await act(async () => {
+      image.dispatchEvent(new window.Event('load'))
+      await Promise.resolve()
+    })
+    await act(async () => { fake.update({ metadata: null }) })
+    assert.ok(document.body.querySelector('.damping-background-layer') !== null)
+    assert.equal(theme.disposed, 0)
+    await waitFor(() => document.body.querySelector('.damping-background-layer') === null)
+    assert.equal(theme.disposed, 1)
+  } finally {
+    await mounted.unmount()
+  }
+})
+
+test('BackgroundSurface restores the current layer when a replacement crossfade is cancelled', async () => {
+  const fake = createFakeService({ metadata: staticMetadata })
+  const theme = createFakeTheme()
+  const mounted = await mount(
+    <BackgroundSurface background={fake.service} theme={theme.theme} useDocumentPortal={useBodyPortal} />,
+  )
+  try {
+    const first = document.body.querySelector<HTMLImageElement>('img.damping-background-media')
+    assert.ok(first)
+    await act(async () => {
+      first.dispatchEvent(new window.Event('load'))
+      await Promise.resolve()
+    })
+    const replacement: BackgroundMetadata = { ...staticMetadata, revision: 'd'.repeat(32) }
+    await act(async () => { fake.update({ metadata: replacement }) })
+    const incoming = [...document.body.querySelectorAll<HTMLImageElement>('img.damping-background-media')][1]
+    assert.ok(incoming)
+    await act(async () => {
+      incoming.dispatchEvent(new window.Event('load'))
+      await Promise.resolve()
+    })
+    await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 40) }) })
+    await act(async () => { fake.update({ metadata: staticMetadata }) })
+    await waitFor(() => document.body.querySelectorAll('img.damping-background-media').length === 1)
+    const restored = document.body.querySelector<HTMLImageElement>('img.damping-background-media')
+    assert.equal(restored?.getAttribute('src'), `/api/dsh-damping/background?v=${staticMetadata.revision}`)
+    assert.equal(restored?.style.opacity, '')
+    assert.equal(theme.disposed, 0)
+  } finally {
+    await mounted.unmount()
+  }
 })
 
 test('settings row opens an accessible picker, selects a file, applies it, and restores focus', async () => {
@@ -322,7 +424,7 @@ test('settings picker reports unsupported files and upload failures, then Escape
   assert.equal(document.body.querySelector('[role="dialog"]'), dialog)
 
   await keydown(dialog, 'Escape')
-  assert.equal(document.body.querySelector('[role="dialog"]'), null)
+  await waitFor(() => document.body.querySelector('[role="dialog"]') === null)
   assert.equal(document.activeElement, choose)
   assert.equal(mounted.container.querySelector('[role="alert"]')?.textContent, zh['background.error.storage'])
   await mounted.unmount()
@@ -348,7 +450,7 @@ test('settings picker traps Tab, restores focus from cancel, and shows a paused 
     await keydown(document.activeElement ?? dialog, 'Tab', true)
     assert.equal(document.activeElement, buttonWithText(dialog, zh['background.cancel']))
     await click(buttonWithText(dialog, zh['background.cancel']))
-    assert.equal(document.body.querySelector('[role="dialog"]'), null)
+    await waitFor(() => document.body.querySelector('[role="dialog"]') === null)
     assert.equal(document.activeElement, choose)
     await mounted.unmount()
   } finally {
@@ -364,10 +466,13 @@ test('settings row removes the background and returns focus; load failures offer
   await click(buttonWithText(mounted.container, zh['background.remove']))
   assert.equal(fake.calls.clear, 0)
   assert.ok(buttonWithText(mounted.container, zh['background.confirmRemove']) !== null)
+  assert.equal(document.activeElement, buttonWithText(mounted.container, zh['background.cancel']))
   await click(buttonWithText(mounted.container, zh['background.cancel']))
   assert.equal(fake.calls.clear, 0)
   assert.ok(buttonWithText(mounted.container, zh['background.remove']) !== null)
+  assert.equal(document.activeElement, buttonWithText(mounted.container, zh['background.remove']))
   await click(buttonWithText(mounted.container, zh['background.remove']))
+  assert.equal(document.activeElement, buttonWithText(mounted.container, zh['background.cancel']))
   await click(buttonWithText(mounted.container, zh['background.confirmRemove']))
   await waitFor(() => buttonWithText(mounted.container, zh['background.choose']) !== null)
   assert.equal(fake.calls.clear, 1)
@@ -470,7 +575,7 @@ test('picker traps focus from outside while saving and Cancel aborts the pending
   assert.equal(cancel.disabled, false)
   await click(cancel)
   assert.equal(fake.calls.cancelPending, 1)
-  assert.equal(document.body.querySelector('[role="dialog"]'), null)
+  await waitFor(() => document.body.querySelector('[role="dialog"]') === null)
   await waitFor(() => document.activeElement === choose)
   await mounted.unmount()
 })
