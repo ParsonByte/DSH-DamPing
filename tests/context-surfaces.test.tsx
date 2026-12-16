@@ -198,4 +198,3 @@ test('the host config schema exposes context preferences with defaults', () => {
   assert.equal(read(overridden.fleetTab), 'hide')
   assert.equal(read(overridden.defaultGranularity), 'turn')
 })
-
