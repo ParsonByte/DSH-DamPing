@@ -2,16 +2,19 @@
 
 DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGELOG.en.md)。
 
-## [未发布]
+## [0.1.5] - 2026-12-16
+
+> 主要更新：[Issue #5 — /btw 会话内旁问](https://github.com/ParsonByte/dsh-damping/issues/5)。
 
 ### 新增功能
 
 - **旁问悬浮窗 GSAP 动效**：打开或恢复时淡入、轻微上移与缩放；最小化时向右下淡出缩小，衔接恢复胶囊；清除并关闭时淡出并卸载。动画使用 GSAP core，最小化/关闭期间保留窗口至动画结束再卸载，`prefers-reduced-motion` 下立即切换。
 - **提示词优化暂停与可编辑快捷键**：优化中 ✨ 按钮可点击或通过同一快捷键切换暂停 / 继续：等待结果的保留待写入内容，打字机冻结当前草稿并从原位置恢复；进度环停转并切换暂停 / 继续图标，暂停时停止呼吸边框。通过 DSH 官方 `ctx.shortcuts.register` 注册可编辑的「优化提示词」命令，默认桌面端及 Web macOS/Windows 为 `⇧⌘E` / `Ctrl+Shift+E`（Web Linux 默认不绑定），在「设置 → 通用设置 → 快捷键」中支持搜索、右侧铅笔录制与底部「恢复全部默认」，不在插件内写死按键。影响范围仅限提示词优化按钮及其快捷键，不改变官方发送按钮或其他快捷键。
-- **会话内旁问（`/damping btw`，兼容 `/btw`）**：新增 `/damping btw <问题>` 输入与斜杠菜单「星澜」分组中的「旁问 damping btw」入口（与 `/damping` 同组）；菜单选中会进入 DSH 原生输入框的命令模式。旁问在插件提供的可拖动、可调整大小、默认右侧居中的悬浮窗中嵌入 DSH 原生 `conversation.content` Chat 页面与输入框；通过官方 `ctx.sessions.fork({ origin: 'side' })` 创建隐藏子会话，并经官方 `Session.prompt` 发送问题，不新增插件 HTTP 路由或自造聊天界面。标题栏的横线图标按钮是「最小化」（仅关闭悬浮窗、不收进侧边栏，并在右下角保留带「旁问」文字的恢复按钮），× 图标按钮是「清除并关闭」（归档当前旁问子会话并关闭悬浮窗；下次打开会新建旁问）；Host 对所有 `origin:'side'` 子 Agent 移除继承工具、用工具 guard 拒绝残留调用并注入只读提示词。旁问日志由 DSH 的 side 会话存储管理，不写入主会话日志或后续上下文；主会话模型、预设、上下文与工具状态不变。
+- **会话内旁问（`/damping btw`，兼容 `/btw`；[Issue #5](https://github.com/ParsonByte/dsh-damping/issues/5)）**：新增 `/damping btw <问题>` 输入与斜杠菜单「星澜」分组中的「旁问 damping btw」入口（与 `/damping` 同组）；菜单选中会进入 DSH 原生输入框的命令模式。旁问在插件提供的可拖动、可调整大小、默认右侧居中的悬浮窗中嵌入 DSH 原生 `conversation.content` Chat 页面与输入框；通过官方 `ctx.sessions.fork({ origin: 'side' })` 创建隐藏子会话，并经官方 `Session.prompt` 发送问题，不新增插件 HTTP 路由或自造聊天界面。标题栏的横线图标按钮是「最小化」（仅关闭悬浮窗、不收进侧边栏，并在右下角保留带「旁问」文字的恢复按钮），× 图标按钮是「清除并关闭」（归档当前旁问子会话并关闭悬浮窗；下次打开会新建旁问）；Host 对所有 `origin:'side'` 子 Agent 移除继承工具、用工具 guard 拒绝残留调用并注入只读提示词。旁问日志由 DSH 的 side 会话存储管理，不写入主会话日志或后续上下文；主会话模型、预设、上下文与工具状态不变。
 
 ### 问题修复
 
+- **输入法组字时的 Escape 不再关闭弹窗**：输入法组字过程中按 Escape 不再触发弹窗关闭；组字结束后的 Escape 仍正常关闭。
 - **启用自定义背景后 DSH 主窗口无法拖拽**：全屏背景层通过 document portal 渲染，DSH 给 `body > [data-document-portal] > *` 设置了 `-webkit-app-region: no-drag`；Electron 的拖拽区域按几何而不是 z-index 计算，所以即使背景层 `pointer-events: none` 也会扣掉整条主窗口标题栏拖拽区。已对背景层及所有后代强制恢复 `-webkit-app-region: initial !important`，主窗口标题栏拖拽恢复；背景显示、选择与窗口其他交互不变。
 - **启用自定义背景后旁问窗口无法拖拽**：拖拽起点也由 window 捕获阶段的原生 `pointerdown` 识别标题栏/缩放手柄；随后用 window 捕获阶段的 `pointermove` / `pointerup` 监听，不再依赖 React 的事件委托、标题栏或右下角继续收到后续指针事件；拖拽期间仍设置 pointer capture。自定义背景层及所有后代强制 `pointer-events: none`（并加内联保障），不会遮挡或拦截旁问窗口的拖拽区域。背景选择、显示效果和其他交互保持不变。
 - **旁问窗内不再显示主会话的 DSH 目标条**：`session.fork` 会继承主会话的 `goal` 投影，DSH 的 GoalDock 通过 `conversation.input.dock` 将其显示在旁问窗输入框上方。现在只在旁问悬浮窗内隐藏该 `[data-goal-bar]`，主会话的目标条不受影响。
@@ -22,7 +25,7 @@ DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGEL
 
 ### 其他变更
 
-- 自动化测试扩展至 **286 项**，新增原生旁问 side 会话控制器、斜杠命令、资源注册、悬浮窗拖动 / 调整大小、标题栏最小化 / 清除交互、只读工具策略、星澜统计排除 `origin: 'side'` 子会话，以及最小化胶囊悬停 / 聚焦不透明背景等回归覆盖。
+- 自动化测试扩展至 **286 项**，新增原生旁问 side 会话控制器、斜杠命令、资源注册、悬浮窗拖动 / 调整大小、标题栏最小化 / 清除交互、只读工具策略、星澜统计排除 `origin: 'side'` 子会话，以及最小化胶囊悬停 / 聚焦不透明背景、输入法组字 Escape 忽略等回归覆盖。
 
 ## [0.1.4] - 2026-12-16
 
