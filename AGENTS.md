@@ -294,7 +294,16 @@ directory.
   (`--dsw-alias-button-info-fill`, `--dsw-alias-button-info-hover`,
   `--dsw-alias-label-on-color`) with no custom gradients or outlines in the normal state.
   Only the optimizing state may add the 2 px white breathing border (1.8 s ease-in-out loop),
-  removed on completion/failure/revert and disabled under reduced motion.
+  removed on completion/failure/revert and disabled under reduced motion. While optimizing,
+  the button toggles pause/resume (the progress ring gains pause/play glyphs and stops rotating
+  and breathing while paused): a pending request holds its result until resumed, and the
+  typewriter freezes and continues from the current draft position. `src/client/index.ts`
+  registers the editable `damping.prompt.optimize` command through optional
+  `ctx.inject(['shortcuts'], ...)`; the command defaults to `primary+shift+KeyE` on desktop
+  and Web macOS/Windows (Web Linux stays unbound), has no modal regions, and triggers the
+  same mounted optimizer action (start when idle, pause/resume while optimizing). The modal
+  shortcut editor, search, pencil recorder, and Restore all defaults are owned by DSH;
+  never hardcode a key handler inside the composer.
   The Host route also accepts an optional `images` array, validates shape/media type/count/total
   base64 length in `normalizePromptOptimizeImages`, and uses official
   `ctx.attachments.admitPromptContent` to validate and reference the images before sending
@@ -396,7 +405,7 @@ layers (see the table below).
 | `src/host/handoff-notes.ts` | Hashed-session handoff note persistence under the plugin data directory |
 | `src/host/compaction-hard-truncate.ts` | Last-resort DSH surface-replacement hard truncation fallback |
 | `src/host/prompt-optimize.ts`, `src/core/prompt-optimize.ts` | Authenticated prompt optimization Host route, official `llm.stream` call, limits and message contract |
-| `src/client/prompt-optimize.ts`, `src/components/prompt-optimize-button.tsx` | Client prompt-optimization fetch/error mapping and composer activity button with typewriter, revert and failure states |
+| `src/client/prompt-optimize.ts`, `src/client/prompt-optimize-shortcuts.ts`, `src/components/prompt-optimize-button.tsx` | Client prompt-optimization fetch/error mapping, editable DSH shortcut registration/action dispatch, and composer activity button with pause/resume typewriter, revert and failure states |
 | `src/host/insight-overview.ts` | Pre-aggregated overview/fleet/heads routes over the folded corpus |
 | `src/core/context-types.ts` | Shared context/fleet wire contracts; `price-book.ts` holds the models.dev cost book |
 | `src/core/compaction-policy.ts` | Shared auto-compaction setting guards and idle occupancy-threshold math |

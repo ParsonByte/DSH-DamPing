@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, useSyncExternalStore } from 'react'
 import { PromptOptimizeButton } from '../src/components/prompt-optimize-button'
+import {
+  createPromptOptimizeCommandService,
+  type PromptOptimizeCommandService,
+} from '../src/client/prompt-optimize-shortcuts'
 import { PROMPT_OPTIMIZE_ROUTE } from '../src/core/prompt-optimize'
 import { zh } from '../src/i18n/messages'
 import { installDom, mount, stubMatchMedia, translator, waitFor } from './support/test-env'
@@ -45,11 +49,12 @@ function createInputStore(initialDraft: string, initialPhase = 'plain', initialA
   }
 }
 
-function Harness({ store, locked = false, sessionId = 'session-1', serializePromptImages }: {
+function Harness({ store, locked = false, sessionId = 'session-1', serializePromptImages, command }: {
   store: ReturnType<typeof createInputStore>
   locked?: boolean
   sessionId?: string
   serializePromptImages?: (ids: readonly string[]) => Promise<readonly unknown[]>
+  command?: PromptOptimizeCommandService
 }) {
   const useInput = <T,>(selector: (state: InputTestState) => T): T =>
     useSyncExternalStore(store.subscribe, () => selector(store.getSnapshot()))
@@ -60,6 +65,7 @@ function Harness({ store, locked = false, sessionId = 'session-1', serializeProm
       useInput={useInput}
       inputActions={{ setDraft: store.setDraft }}
       serializePromptImages={serializePromptImages}
+      promptOptimizeCommand={command}
       t={t}
     />
   )
@@ -280,6 +286,77 @@ test('prompt optimization reports an image-specific error when a draft image can
   } finally {
     globalThis.fetch = originalFetch
     restoreMedia()
+    await mounted.unmount()
+  }
+})
+
+test('prompt optimization can pause and resume from the optimizer shortcut while waiting for a result', async () => {
+  const store = createInputStore('Original prompt')
+  const pending = deferred<Response>()
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = (() => pending.promise) as typeof fetch
+  const command = createPromptOptimizeCommandService()
+  const mounted = await mount(<Harness store={store} command={command} />)
+  try {
+    const button = mounted.container.querySelector<HTMLButtonElement>('.damping-prompt-optimize-button')
+    assert.ok(button)
+    await act(async () => { command.trigger() })
+    assert.equal(button.getAttribute('aria-label'), '暂停优化提示词')
+    assert.equal(button.disabled, false)
+
+    await act(async () => { command.trigger() })
+    assert.equal(button.getAttribute('aria-label'), '继续优化提示词')
+    assert.equal(button.getAttribute('aria-busy'), 'false')
+    assert.equal(mounted.container.querySelector('.damping-prompt-progress')?.getAttribute('data-paused'), 'true')
+
+    await act(async () => { pending.resolve(responseOf({ ok: true, optimized: 'A clearer, more specific prompt.' })) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+    assert.equal(store.writes.length, 0)
+    assert.equal(mounted.container.querySelector('.damping-prompt-optimize-revert'), null)
+    assert.ok(mounted.container.querySelector('[aria-label="继续优化提示词"]'))
+
+    await act(async () => { button.click() })
+    await waitFor(() => mounted.container.querySelector('.damping-prompt-optimize-revert') !== null, 2000)
+    assert.equal(store.getSnapshot().draft, 'A clearer, more specific prompt.')
+
+    const revert = mounted.container.querySelector<HTMLButtonElement>('.damping-prompt-optimize-revert')
+    assert.ok(revert)
+    await act(async () => { revert.click() })
+    globalThis.fetch = (async () => responseOf({ ok: true, optimized: 'Shortcut optimized prompt.' })) as typeof fetch
+    await act(async () => { command.trigger() })
+    await waitFor(() => mounted.container.querySelector('.damping-prompt-optimize-revert') !== null, 2000)
+    assert.equal(store.getSnapshot().draft, 'Shortcut optimized prompt.')
+  } finally {
+    globalThis.fetch = originalFetch
+    await mounted.unmount()
+  }
+})
+
+test('pausing the typewriter keeps the current draft frozen until resumed', async () => {
+  const store = createInputStore('Original prompt')
+  const optimized = 'A clearer prompt.'
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = (async () => responseOf({ ok: true, optimized })) as typeof fetch
+  const mounted = await mount(<Harness store={store} />)
+  try {
+    const button = mounted.container.querySelector<HTMLButtonElement>('.damping-prompt-optimize-button')
+    assert.ok(button)
+    await act(async () => { button.click() })
+    await waitFor(() => store.writes.length >= 2)
+    const frozenDraft = store.getSnapshot().draft
+    const frozenWrites = store.writes.length
+    await act(async () => { button.click() })
+    assert.equal(button.getAttribute('aria-label'), '继续优化提示词')
+    assert.equal(mounted.container.querySelector('.damping-prompt-progress')?.getAttribute('data-paused'), 'true')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
+    assert.equal(store.writes.length, frozenWrites)
+    assert.equal(store.getSnapshot().draft, frozenDraft)
+
+    await act(async () => { button.click() })
+    await waitFor(() => mounted.container.querySelector('.damping-prompt-optimize-revert') !== null, 2000)
+    assert.equal(store.getSnapshot().draft, optimized)
+  } finally {
+    globalThis.fetch = originalFetch
     await mounted.unmount()
   }
 })

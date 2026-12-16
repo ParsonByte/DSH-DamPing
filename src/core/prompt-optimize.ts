@@ -1,4 +1,5 @@
 export const PROMPT_OPTIMIZE_ROUTE = '/api/dsh-damping/prompt/optimize'
+export const PROMPT_OPTIMIZE_SHORTCUT_ID = 'damping.prompt.optimize'
 export const PROMPT_OPTIMIZE_MAX_INPUT = 12000
 export const PROMPT_OPTIMIZE_MAX_OUTPUT = 12000
 export const PROMPT_OPTIMIZE_TIMEOUT_MS = 45000

@@ -7,6 +7,11 @@ import { AgentTeamComposerStatus } from '../components/agent-team'
 import { BackgroundSettingsRow, BackgroundSurface } from '../components/background'
 import { PanelNavTrigger, PanelPage } from '../components/panel'
 import { PromptOptimizeButton } from '../components/prompt-optimize-button'
+import {
+  createPromptOptimizeCommandService,
+  registerPromptOptimizeShortcut,
+  type PromptOptimizeShortcutsFace,
+} from './prompt-optimize-shortcuts'
 import { ModelSelector } from '../components/selector'
 import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from '../core/types'
 import { applyContextClient } from '../client/context-register'
@@ -43,6 +48,13 @@ export function apply(ctx: DshClientContext): void {
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
   const t = ctx.locale.bind(NS)
+  const promptOptimizeCommand = createPromptOptimizeCommandService()
+  ctx.inject?.(['shortcuts'], (scope) => {
+    const shortcuts = (scope as unknown as { shortcuts?: PromptOptimizeShortcutsFace }).shortcuts
+      ?? (scope as unknown as { get?(name: string): unknown }).get?.('shortcuts') as PromptOptimizeShortcutsFace | undefined
+    if (shortcuts === undefined || typeof shortcuts.register !== 'function') return
+    scope.effect(() => registerPromptOptimizeShortcut(shortcuts, t, promptOptimizeCommand))
+  })
   const contextRuntime = applyContextClient(ctx)
   ctx.effect(() => {
     void background.load()
@@ -86,7 +98,7 @@ export function apply(ctx: DshClientContext): void {
       return ctx.slots.register({
         name: 'conversation.input.activity',
         locale: NS,
-        inject: () => ({ serializePromptImages }),
+        inject: () => ({ serializePromptImages, promptOptimizeCommand }),
       }, PromptOptimizeButton)
     } catch {
       return () => {}

@@ -4,6 +4,10 @@ Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANG
 
 ## [Unreleased]
 
+### New Features
+
+- **Prompt optimization pause and editable shortcut:** while optimizing, the ✨ button or the same shortcut toggles pause/resume: a pending result is held for review, and the typewriter freezes the current draft and resumes from that position. The progress ring stops and switches to Pause/Play glyphs, and the breathing border stops while paused. The editable “Optimize prompt” command is registered through official DSH `ctx.shortcuts.register`, with defaults `⇧⌘E` / `Ctrl+Shift+E` on desktop and Web macOS/Windows (unbound by default on Web Linux), and supports search, pencil recording, and **Restore all defaults** under Settings → General Settings → Shortcuts; no key is hardcoded in the plugin. Scope is limited to the prompt optimizer button and its shortcut, leaving the native send button and other shortcuts unchanged.
+
 ### Bug Fixes
 
 - **Sidebar 星澜 float-menu flicker:** the menu enter/exit no longer animates the outer surface with GSAP opacity/translate/scale; instead, only children and the macOS backing layer use CSS opacity animations, avoiding repeated repaint and flicker of the `backdrop-filter` material. Menu items also gain smooth hover/selected light-gray background transitions and consistent icon size/spacing. Scope is limited to the four-item 星澜 global-panel floating menu; its structure, placement, commands, and other dialogs are unchanged.

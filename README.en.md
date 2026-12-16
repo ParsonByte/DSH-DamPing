@@ -44,7 +44,7 @@ DamPing (星澜) is not a standalone replacement for DSH; it is an enhancement l
 It covers several high-frequency DSH entry points:
 
 - **The model seat in the composer.** A Codex-style model panel for switching models, adjusting reasoning effort, and controlling agent teamwork in one place.
-- **Prompt optimization.** A round ✨ button beside the model selector improves the current draft, with image references, a typewriter preview, confirmation via the original send button, and revert.
+- **Prompt optimization.** A round ✨ button beside the model selector improves the current draft, with image references, pause/resume, an editable shortcut, a typewriter preview, confirmation via the original send button, and revert.
 - **Enhanced automatic context compaction.** Built on DSH's official compaction services and token metering: turn-end precheck, idle fallback, lightweight pruning, structured summary validation, sliding-window preservation, constraint protection, and history recovery.
 - **Custom backgrounds.** Manage static and animated backgrounds in Settings; the current Host persists them and serves them through authenticated same-origin routes.
 - **The 星澜 workspace.** A sidebar entry and floating menu provide **Overview / Requests / Sessions / Context**.
@@ -59,7 +59,7 @@ Targets DSH `0.3.0-rc.2`. The npm package is `dsh-damping`, the Chinese product 
 | --- | --- | --- |
 | Models & reasoning | Composer → model panel | Switch and search models, drag or use keys to set reasoning effort, and restore the model default. |
 | Agent teamwork | Top-right of the model panel / left of composer | Enable in one click; confirm before disabling; see enabled status in the composer. |
-| Prompt optimization | Round ✨ button beside the model selector | Improve the draft with the session model; attach images, preview progressively, then send with the original button or revert. |
+| Prompt optimization | Round ✨ button beside the model selector | Improve the draft with the session model; attach images, pause/resume the reveal, trigger it from an editable shortcut, then send with the original button or revert. |
 | Enhanced automatic compaction | Automatic triggers / `compress_context` / auto-compaction preferences | Warn before the threshold, precheck at turn end and fall back at idle; structured summary validation, constraint protection, sliding windows, and history search. |
 | Custom background | Settings → General Settings → General → Background | Choose static or dynamic media, preview, apply, replace, and remove a persistent background. |
 | 星澜 menu | Sidebar panel list → 星澜 | Open the floating menu and switch between Overview, Requests, Sessions, and Context. |
@@ -117,7 +117,9 @@ npm run verify
 ### Prompt optimization
 
 - A standalone circular ✨ button sits beside the model selector. In the normal state it reuses the native primary button tokens exactly: `--dsw-alias-button-info-fill` for blue, `--dsw-alias-button-info-hover` on hover, and `--dsw-alias-label-on-color` for the white icon, with the same 32px circle, radius, native toolbar gap, and alignment, with no custom gradient or outline.
-- While optimizing, the button keeps its full blue fill, shows a white SVG circular progress ring, and displays a 2px white breathing border (a 1.8-second ease-in-out brightness loop). After completion, failure, or revert it returns to the normal borderless state. Breathing and rotation stop under `prefers-reduced-motion`.
+- While optimizing, the button keeps its full blue fill, shows a white SVG circular progress ring with a pause glyph, and displays a 2px white breathing border (a 1.8-second ease-in-out brightness loop). After completion, failure, or revert it returns to the normal borderless state. Breathing and rotation stop under `prefers-reduced-motion`.
+- **Pause / resume:** clicking the button or using the shortcut toggles pause/resume while optimizing. Pausing while the model request is pending keeps the result ready for review; pausing during the typewriter reveal freezes the current draft. The progress ring stops, the glyph switches to Play, and the breathing border stops; resuming continues from the same position.
+- **Editable shortcut:** when idle, the shortcut starts optimization with default `⇧⌘E` (`Ctrl+Shift+E` on desktop Windows/Linux and Web macOS/Windows; unbound by default on Web Linux); while optimizing, the same shortcut toggles pause/resume. **Settings → General Settings → Shortcuts → Edit shortcuts** lists a searchable “Optimize prompt” entry with its current binding and a pencil recorder control; **Restore all defaults** also resets this binding. Keys live in DSH shortcut preferences, not hardcoded in the plugin.
 - Clicking reads the current draft and optimizes it with the session's selected model through the authenticated same-origin route `/api/dsh-damping/prompt/optimize`. The Host calls official `ctx.llm.stream` (purpose `damping-prompt-optimize`, 45-second timeout, 4096 max output tokens). It never sends a message, writes session logs, or persists prompt text or generated output.
 - Images in the draft are sent with the request: the Client resolves only image entries from the current `attachmentIds` through official `conversation.resolveDraftAttachments` / `serializeDraftAttachments` (PNG / JPEG / WebP / GIF, at most 8, total base64 ≤ 24 MiB). The Host validates and references them through official `ctx.attachments.admitPromptContent` and sends multimodal content to the current model. Generic file attachments do not participate.
 - The system instruction forbids describing the attachment itself, filenames, dimensions, resolution, or screenshot quality. It requires combining the user's goal with relevant icon / UI elements in the image (shape, details, color, hierarchy, spacing, state, target effect) and turning them into professional, natural, conversational instructions an AI can execute directly.
@@ -194,7 +196,7 @@ npm run verify
 `npm run verify` runs:
 
 - `npm run typecheck`: strict TypeScript checking for Host, Client, and tests.
-- `npm test`: Node's test runner with `tsx` and `jsdom`, currently **257 tests** covering model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme, teamwork, background formats and metadata, Host storage and same-origin routes, context folding / insights / surface registration, automatic compaction, prompt optimization (including image input), and the real SlotCore contract.
+- `npm test`: Node's test runner with `tsx` and `jsdom`, currently **260 tests** covering model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme, teamwork, background formats and metadata, Host storage and same-origin routes, context folding / insights / surface registration, automatic compaction, prompt optimization (including image input, pause/resume, and the editable shortcut), and the real SlotCore contract.
 - `npm run build`: clean, compile Host with `tsc`, bundle Client with `esbuild`, and write the DSH `window.__ModuleLoader__.load` wrapper.
 - `node --check dist/index.js` and `node --check dist/client.js` check entry syntax.
 

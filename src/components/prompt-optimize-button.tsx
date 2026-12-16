@@ -5,6 +5,7 @@ import {
   promptOptimizeImagesOf,
   requestPromptOptimization,
 } from '../client/prompt-optimize'
+import type { PromptOptimizeCommandService } from '../client/prompt-optimize-shortcuts'
 import { useReducedMotion } from '../hook/use-reduced-motion'
 import type { Translate } from '../i18n/messages'
 import { SparklesIcon, UndoIcon } from './icons'
@@ -21,6 +22,7 @@ export interface PromptOptimizeButtonProps {
   readonly useInput?: <T>(selector: (state: InputView) => T) => T
   readonly inputActions?: { setDraft(text: string): void }
   readonly serializePromptImages?: (ids: readonly string[]) => Promise<readonly unknown[]>
+  readonly promptOptimizeCommand?: PromptOptimizeCommandService
   readonly t?: Translate
 }
 
@@ -33,22 +35,34 @@ const fallbackTranslate: Translate = key => key
 const NO_ATTACHMENTS: readonly string[] = []
 const attachmentKeyOf = (ids: readonly string[]): string => ids.join('\u0000')
 
-function OptimizingRing(): ReactElement {
+function OptimizingRing({ paused }: { paused: boolean }): ReactElement {
   return (
-    <svg className="damping-prompt-progress" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeOpacity="0.26" strokeWidth="2.2" />
-      <circle
-        cx="12"
-        cy="12"
-        r="8.5"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        pathLength="100"
-        strokeDasharray="46 100"
-        transform="rotate(-90 12 12)"
-      />
-    </svg>
+    <span className="damping-prompt-progress" data-paused={paused ? 'true' : 'false'} aria-hidden="true">
+      <svg className="damping-prompt-progress-ring" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeOpacity="0.26" strokeWidth="2.2" />
+        <circle
+          cx="12"
+          cy="12"
+          r="8.5"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          pathLength="100"
+          strokeDasharray="46 100"
+          transform="rotate(-90 12 12)"
+        />
+      </svg>
+      <svg className="damping-prompt-progress-glyph" viewBox="0 0 12 12" fill="none">
+        {paused ? (
+          <path d="M4.1 2.5 9.4 6 4.1 9.5Z" fill="currentColor" />
+        ) : (
+          <>
+            <rect x="3.1" y="2.4" width="2" height="7.2" rx="1" fill="currentColor" />
+            <rect x="6.9" y="2.4" width="2" height="7.2" rx="1" fill="currentColor" />
+          </>
+        )}
+      </svg>
+    </span>
   )
 }
 
@@ -62,6 +76,7 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
   const reducedMotion = useReducedMotion()
   const [status, setStatus] = useState<OptimizeStatus>('idle')
   const [errorKey, setErrorKey] = useState<string | null>(null)
+  const [paused, setPaused] = useState(false)
 
   const statusRef = useRef(status)
   statusRef.current = status
@@ -74,6 +89,19 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
   const originalRef = useRef<string | null>(null)
   const originalAttachmentKeyRef = useRef('')
   const lastTypedRef = useRef('')
+  const optimizedRef = useRef<string | null>(null)
+  interface TypingState {
+    readonly requestId: number
+    readonly chars: string[]
+    duration: number
+    startedAt: number
+    startRevealed: number
+    revealed: number
+  }
+  const typingRef = useRef<TypingState | null>(null)
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  const shortcutRef = useRef<() => void>(() => {})
   const requestRef = useRef(0)
   const abortRef = useRef<AbortController | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -91,6 +119,9 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
     abortRef.current?.abort()
     abortRef.current = null
     stopTimer()
+    typingRef.current = null
+    optimizedRef.current = null
+    pausedRef.current = false
   }, [stopTimer])
 
   useEffect(() => {
@@ -100,6 +131,9 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
       cancelWork()
     }
   }, [cancelWork])
+
+  useEffect(() => props.promptOptimizeCommand?.subscribe(() => { shortcutRef.current() }),
+    [props.promptOptimizeCommand])
 
   useEffect(() => {
     setErrorKey(null)
@@ -112,6 +146,7 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
       cancelWork()
       originalRef.current = null
       lastTypedRef.current = ''
+      setPaused(false)
       setStatus('idle')
       return
     }
@@ -119,6 +154,7 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
     cancelWork()
     originalRef.current = null
     lastTypedRef.current = ''
+    setPaused(false)
     setStatus('idle')
     setErrorKey(null)
   }, [cancelWork, draft, phase, status])
@@ -132,9 +168,48 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
     cancelWork()
     originalRef.current = null
     lastTypedRef.current = ''
+    setPaused(false)
     setStatus('idle')
     setErrorKey(null)
   }, [attachmentKey, cancelWork, status])
+
+  const tickTyping = useCallback((requestId: number): void => {
+    const typing = typingRef.current
+    if (!mountedRef.current || typing === null || typing.requestId !== requestId
+      || requestId !== requestRef.current || pausedRef.current) return
+    const actions = actionsRef.current
+    if (actions === undefined) return
+    if (draftRef.current !== lastTypedRef.current) {
+      stopTimer()
+      typingRef.current = null
+      optimizedRef.current = null
+      pausedRef.current = false
+      setPaused(false)
+      setStatus('preview')
+      return
+    }
+    const span = typing.chars.length - typing.startRevealed
+    const ratio = span <= 0 ? 1 : Math.min(1, (Date.now() - typing.startedAt) / typing.duration)
+    const count = Math.min(typing.chars.length, Math.max(typing.revealed + 1, typing.startRevealed + Math.ceil(span * ratio)))
+    const next = typing.chars.slice(0, count).join('')
+    typing.revealed = count
+    lastTypedRef.current = next
+    draftRef.current = next
+    actions.setDraft(next)
+    if (count >= typing.chars.length) {
+      stopTimer()
+      typingRef.current = null
+      optimizedRef.current = null
+      pausedRef.current = false
+      setPaused(false)
+      setStatus('preview')
+    }
+  }, [stopTimer])
+
+  const startTypingTimer = useCallback((requestId: number): void => {
+    stopTimer()
+    timerRef.current = setInterval(() => { tickTyping(requestId) }, 24)
+  }, [stopTimer, tickTyping])
 
   const beginTyping = useCallback((optimized: string, requestId: number): void => {
     const actions = actionsRef.current
@@ -146,38 +221,52 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
       lastTypedRef.current = optimized
       draftRef.current = optimized
       actions.setDraft(optimized)
+      typingRef.current = null
+      optimizedRef.current = null
+      pausedRef.current = false
+      setPaused(false)
       setStatus('preview')
       return
     }
     const characters = Array.from(optimized)
-    const duration = Math.min(1800, Math.max(650, characters.length * 14))
-    const startedAt = Date.now()
-    lastTypedRef.current = originalRef.current ?? ''
-    let finished = false
-    const tick = (): void => {
-      if (!mountedRef.current || requestId !== requestRef.current || draftRef.current !== lastTypedRef.current) {
-        if (requestId === requestRef.current) {
-          finished = true
-          stopTimer()
-          setStatus('preview')
-        }
-        return
-      }
-      const ratio = Math.min(1, (Date.now() - startedAt) / duration)
-      const count = Math.min(characters.length, Math.max(1, Math.ceil(characters.length * ratio)))
-      const next = characters.slice(0, count).join('')
-      lastTypedRef.current = next
-      draftRef.current = next
-      actions.setDraft(next)
-      if (count >= characters.length) {
-        finished = true
-        stopTimer()
-        setStatus('preview')
-      }
+    typingRef.current = {
+      requestId,
+      chars: characters,
+      duration: Math.min(1800, Math.max(650, characters.length * 14)),
+      startedAt: Date.now(),
+      startRevealed: 0,
+      revealed: 0,
     }
-    tick()
-    if (!finished && timerRef.current === null) timerRef.current = setInterval(tick, 24)
-  }, [reducedMotion, stopTimer])
+    lastTypedRef.current = originalRef.current ?? ''
+    tickTyping(requestId)
+    if (typingRef.current !== null && typingRef.current.requestId === requestId) startTypingTimer(requestId)
+  }, [reducedMotion, startTypingTimer, tickTyping])
+
+  const togglePause = useCallback((): void => {
+    if (statusRef.current !== 'optimizing') return
+    const next = !pausedRef.current
+    pausedRef.current = next
+    setPaused(next)
+    if (next) {
+      stopTimer()
+      const typing = typingRef.current
+      if (typing !== null) {
+        typing.duration = Math.max(120, typing.startedAt + typing.duration - Date.now())
+      }
+      return
+    }
+    const typing = typingRef.current
+    if (typing !== null) {
+      typing.startedAt = Date.now()
+      typing.startRevealed = typing.revealed
+      tickTyping(typing.requestId)
+      if (typingRef.current !== null && typingRef.current.requestId === typing.requestId) {
+        startTypingTimer(typing.requestId)
+      }
+    } else if (optimizedRef.current !== null) {
+      beginTyping(optimizedRef.current, requestRef.current)
+    }
+  }, [beginTyping, startTypingTimer, stopTimer, tickTyping])
 
   const handleOptimize = async (): Promise<void> => {
     const actions = actionsRef.current
@@ -189,6 +278,7 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
     const originalAttachmentKey = attachmentKeyOf(originalIds)
     const serializeImages = props.serializePromptImages
     cancelWork()
+    setPaused(false)
     const requestId = requestRef.current
     const controller = new AbortController()
     abortRef.current = controller
@@ -209,6 +299,8 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
       }
       if (draftRef.current !== original || attachmentKeyRef.current !== originalAttachmentKey) {
         originalRef.current = null
+        pausedRef.current = false
+        setPaused(false)
         setStatus('idle')
         return
       }
@@ -217,21 +309,30 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
       abortRef.current = null
       if (draftRef.current !== original || attachmentKeyRef.current !== originalAttachmentKey) {
         originalRef.current = null
+        pausedRef.current = false
+        setPaused(false)
         setStatus('idle')
         return
       }
       const cleaned = optimized.trim()
       if (cleaned === '') {
         originalRef.current = null
+        pausedRef.current = false
+        setPaused(false)
         setStatus('idle')
         setErrorKey('prompt.error')
         return
       }
-      beginTyping(cleaned, requestId)
+      optimizedRef.current = cleaned
+      if (!pausedRef.current) beginTyping(cleaned, requestId)
     } catch (error) {
       if (controller.signal.aborted || requestId !== requestRef.current) return
       abortRef.current = null
       originalRef.current = null
+      typingRef.current = null
+      optimizedRef.current = null
+      pausedRef.current = false
+      setPaused(false)
       setStatus('idle')
       setErrorKey(promptOptimizeErrorKey(error))
     }
@@ -240,6 +341,7 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
   const handleRevert = (): void => {
     const original = originalRef.current
     cancelWork()
+    setPaused(false)
     if (original !== null) {
       lastTypedRef.current = original
       draftRef.current = original
@@ -250,14 +352,22 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
     setErrorKey(null)
   }
 
+  shortcutRef.current = () => {
+    if (props.locked === true) return
+    if (statusRef.current === 'idle') void handleOptimize()
+    else if (statusRef.current === 'optimizing') togglePause()
+  }
+
   const busy = status === 'optimizing'
   const preview = status === 'preview'
   const disabled = props.locked === true || props.sessionId === undefined || props.inputActions === undefined
-    || status !== 'idle' || phase !== 'plain' || draft.trim() === ''
-  const label = busy ? t('prompt.optimizing') : preview ? t('prompt.ready') : t('prompt.optimize')
+    || (!busy && (phase !== 'plain' || draft.trim() === ''))
+  const label = busy
+    ? (paused ? t('prompt.resume') : t('prompt.pause'))
+    : preview ? t('prompt.ready') : t('prompt.optimize')
 
   return (
-    <div className="damping-prompt-optimize" data-status={status}>
+    <div className="damping-prompt-optimize" data-status={status} data-paused={paused ? 'true' : 'false'}>
       {preview ? (
         <button
           type="button"
@@ -275,17 +385,17 @@ export function PromptOptimizeButton(props: PromptOptimizeButtonProps): ReactEle
           className="damping-prompt-optimize-button"
           aria-label={label}
           title={label}
-          aria-busy={busy}
+          aria-busy={busy && !paused}
           disabled={disabled}
           onMouseDown={event => { event.preventDefault() }}
-          onClick={() => { void handleOptimize() }}
+          onClick={() => { if (busy) togglePause(); else void handleOptimize() }}
         >
-          {busy ? <OptimizingRing /> : <SparklesIcon />}
+          {busy ? <OptimizingRing paused={paused} /> : <SparklesIcon />}
         </button>
       )}
       {errorKey !== null ? <span className="damping-prompt-optimize-error" role="alert">{t(errorKey)}</span> : null}
       <span className="damping-prompt-optimize-sr-only" role="status" aria-live="polite">
-        {busy ? t('prompt.optimizing') : preview ? t('prompt.ready') : ''}
+        {busy ? (paused ? t('prompt.paused') : t('prompt.optimizing')) : preview ? t('prompt.ready') : ''}
       </span>
     </div>
   )

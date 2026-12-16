@@ -6668,15 +6668,19 @@ body[data-ds-dark-theme] .damping-requests-select { background-image: url("data:
 .damping-prompt-optimize-button > svg { display: block; width: 17px; height: 17px; }
 @media (hover: hover) { .damping-prompt-optimize-button:hover:not(:disabled) { background: var(--dsw-alias-button-info-hover); } }
 .damping-prompt-optimize-button:disabled { opacity: 0.4; cursor: default; }
-.damping-prompt-optimize[data-status='optimizing'] .damping-prompt-optimize-button { opacity: 1; cursor: progress; border: 2px solid var(--dsw-alias-label-on-color); animation: damping-prompt-border-breathe 1.8s ease-in-out infinite; }
+.damping-prompt-optimize[data-status='optimizing'] .damping-prompt-optimize-button { opacity: 1; cursor: pointer; border: 2px solid var(--dsw-alias-label-on-color); animation: damping-prompt-border-breathe 1.8s ease-in-out infinite; }
+.damping-prompt-optimize[data-status='optimizing'][data-paused='true'] .damping-prompt-optimize-button { animation: none; border-color: var(--dsw-alias-label-on-color); }
 @keyframes damping-prompt-border-breathe { 0%, 100% { border-color: color-mix(in srgb, var(--dsw-alias-label-on-color, #ffffff) 30%, transparent); } 50% { border-color: var(--dsw-alias-label-on-color, #ffffff); } }
-.damping-prompt-optimize .damping-prompt-progress { width: 18px; height: 18px; animation: damping-prompt-progress-spin 850ms linear infinite; }
+.damping-prompt-optimize .damping-prompt-progress { position: relative; display: grid; place-items: center; width: 20px; height: 20px; }
+.damping-prompt-optimize .damping-prompt-progress-ring { position: absolute; inset: 0; display: block; width: 100%; height: 100%; animation: damping-prompt-progress-spin 850ms linear infinite; }
+.damping-prompt-optimize .damping-prompt-progress[data-paused='true'] .damping-prompt-progress-ring { animation-play-state: paused; }
+.damping-prompt-optimize .damping-prompt-progress-glyph { position: relative; display: block; width: 9px; height: 9px; }
 @keyframes damping-prompt-progress-spin { to { transform: rotate(360deg); } }
 .damping-prompt-optimize-error { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--dsw-alias-state-error-primary, #c03636); }
 .damping-prompt-optimize-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   .damping-prompt-optimize-button { transition: none; }
-  .damping-prompt-progress { animation: none; }
+  .damping-prompt-progress-ring { animation: none; }
   .damping-prompt-optimize[data-status='optimizing'] .damping-prompt-optimize-button { animation: none; }
 }
 
