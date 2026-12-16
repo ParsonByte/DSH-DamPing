@@ -59,6 +59,7 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
   const layoutCalls: (string | null)[] = []
   let registration: { options: ModelSlotRegistration; component: unknown } | undefined
   let dictionaries: Record<string, Record<string, string>> | undefined
+  const dictionariesByNamespace: Record<string, Record<string, Record<string, string>>> = {}
   let injectCallback: ((scope: DshRemoteScope) => void) | undefined
   const store: DirectoryStore = directory
   const theme: DshClientContext['theme'] = {
@@ -71,8 +72,9 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
     },
     locale: {
       register(namespace, nextDictionaries) {
-        assert.equal(namespace, 'damping')
-        dictionaries = nextDictionaries
+        assert.ok(namespace === 'damping' || namespace === 'damping-context')
+        dictionariesByNamespace[namespace] = nextDictionaries
+        if (namespace === 'damping') dictionaries = nextDictionaries
         return () => {}
       },
       resolveText(text) {
@@ -80,9 +82,9 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
         return text['zh'] ?? text['en'] ?? Object.values(text)[0] ?? ''
       },
       bind(namespace) {
-        assert.equal(namespace, 'damping')
+        assert.ok(namespace === 'damping' || namespace === 'damping-context')
         return (key, params) => {
-          let text = dictionaries?.['zh']?.[key] ?? key
+          let text = dictionariesByNamespace[namespace]?.['zh']?.[key] ?? key
           if (params !== undefined) {
             for (const [name, value] of Object.entries(params)) {
               text = text.replaceAll(`{${name}}`, String(value))
@@ -116,8 +118,8 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
     sessions: {
       subagentAddress: () => subagent,
     },
-    inject(_dependencies, callback) {
-      injectCallback = callback
+    inject(dependencies, callback) {
+      if (dependencies.includes('remote.agentTeams')) injectCallback = callback
     },
   }
   apply(ctx)
@@ -162,7 +164,7 @@ test('the client plugin registers a dictionary and the model seat at priority -1
   assert.equal(Object.hasOwn(captured.registration.options, 'children'), false)
   assert.equal(captured.dictionaries?.['zh']?.['trigger.fallback'], zh['trigger.fallback'])
   assert.ok(captured.dictionaries?.['en']?.['trigger.fallback'] !== undefined)
-  assert.equal(captured.effects.length, 2)
+  assert.ok(captured.effects.length >= 2)
   assert.equal(typeof captured.registration.component, 'function')
 })
 

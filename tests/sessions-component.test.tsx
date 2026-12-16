@@ -147,7 +147,7 @@ async function setInputValue(input: HTMLInputElement, value: string): Promise<vo
   })
 }
 
-test('sessions view renders KPIs, distributions, tools, hourly heatmap, shape, top, and recent rows', async () => {
+test('sessions view renders KPIs, distributions, tools, hourly heatmap, shape, and top rows', async () => {
   const fetchStub = installFetch(async () => json(makeSnapshot()))
   const mounted = await mount(<SessionsView t={t} />)
   let capturedShape: HTMLElement | null = null
@@ -237,18 +237,6 @@ test('sessions view renders KPIs, distributions, tools, hourly heatmap, shape, t
     assert.match(top.textContent ?? '', /Alpha session/u)
     assert.match(top.textContent ?? '', /900 Token/u)
 
-    const recent = mounted.container.querySelector('.damping-sessions-recent')
-    assert.ok(recent)
-    assert.equal(recent.querySelectorAll('.damping-sessions-recent-row').length, 2)
-    assert.match(recent.textContent ?? '', /Alpha session/u)
-    assert.match(recent.textContent ?? '', /未命名会话/u)
-    const search = recent.querySelector<HTMLInputElement>('.damping-requests-search-input')
-    assert.ok(search)
-    await setInputValue(search, 'Alpha')
-    assert.equal(recent.querySelectorAll('.damping-sessions-recent-row').length, 1)
-    assert.match(recent.textContent ?? '', /Alpha session/u)
-    await setInputValue(search, 'no-such-session')
-    assert.match(recent.textContent ?? '', /没有匹配的会话/u)
   } finally {
     await mounted.unmount()
     fetchStub.restore()
@@ -410,7 +398,7 @@ test('sessions shows estimated cost and expands an inline session profile', asyn
     assert.equal(mounted.container.querySelectorAll('.damping-requests-kpi').length, 6)
     assert.match(mounted.container.querySelector('.damping-requests-kpis')?.textContent ?? '', /¥5\.67/u)
     assert.match(mounted.container.querySelector('.damping-sessions-top')?.textContent ?? '', /¥0\.12/u)
-    const trigger = mounted.container.querySelector<HTMLButtonElement>('.damping-sessions-recent-trigger')
+    const trigger = mounted.container.querySelector<HTMLButtonElement>('.damping-sessions-top-trigger')
     assert.ok(trigger)
     assert.equal(trigger.getAttribute('aria-expanded'), 'false')
     await act(async () => { trigger.click() })
