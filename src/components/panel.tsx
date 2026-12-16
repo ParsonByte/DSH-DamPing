@@ -15,6 +15,7 @@ import { RequestsView } from './requests'
 import { SessionsView } from './sessions'
 import { ContextView } from './context'
 import { PanelViewActiveContext } from './panel-view-context'
+import type { ContextRuntime } from '../client/context-register'
 import {
   InlinePortal, PanelPortalContext, type DocumentPortal,
 } from './data-dialog'
@@ -33,13 +34,14 @@ export interface PanelPageProps {
   panel: PanelService
   t: Translate
   useDocumentPortal?: () => DocumentPortal
+  contextRuntime?: ContextRuntime
 }
 
 function useInlinePortal(): DocumentPortal {
   return InlinePortal
 }
 
-export function PanelPage({ panel, t, useDocumentPortal }: PanelPageProps) {
+export function PanelPage({ panel, t, useDocumentPortal, contextRuntime }: PanelPageProps) {
   const state = useSyncExternalStore(panel.subscribe, panel.getSnapshot)
   const Portal = (useDocumentPortal ?? useInlinePortal)()
   const [visited, setVisited] = useState<readonly PanelSectionId[]>([state.section])
@@ -61,13 +63,13 @@ export function PanelPage({ panel, t, useDocumentPortal }: PanelPageProps) {
             <PanelViewActiveContext.Provider key={section} value={active}>
               <div className="damping-panel-view" hidden={!active}>
                 {section === 'overview' ? (
-                  <OverviewView t={t} active={active} />
+                  <OverviewView t={t} active={active} insights={contextRuntime} />
                 ) : section === 'requests' ? (
                   <RequestsView t={t} active={active} />
                 ) : section === 'sessions' ? (
-                  <SessionsView t={t} active={active} />
+                  <SessionsView t={t} active={active} insights={contextRuntime} />
                 ) : (
-                  <ContextView t={t} active={active} />
+                  <ContextView t={t} active={active} insights={contextRuntime} />
                 )}
               </div>
             </PanelViewActiveContext.Provider>

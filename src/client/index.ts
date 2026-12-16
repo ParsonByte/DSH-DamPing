@@ -8,6 +8,7 @@ import { BackgroundSettingsRow, BackgroundSurface } from '../components/backgrou
 import { PanelNavTrigger, PanelPage } from '../components/panel'
 import { ModelSelector } from '../components/selector'
 import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from '../core/types'
+import { applyContextClient } from '../client/context-register'
 
 const NS = 'damping'
 
@@ -23,6 +24,7 @@ export function apply(ctx: DshClientContext): void {
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
   const t = ctx.locale.bind(NS)
+  const contextRuntime = applyContextClient(ctx)
   ctx.effect(() => {
     void background.load()
     return () => { background.dispose() }
@@ -71,7 +73,7 @@ export function apply(ctx: DshClientContext): void {
     name: 'main',
     key: PANEL_ID,
     locale: NS,
-    inject: () => ({ panel }),
+    inject: () => ({ panel, contextRuntime }),
   }, PanelPage))
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist',

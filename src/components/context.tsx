@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { invalidate } from '../client/context-invalidation'
 import {
   type ContextCategoryId,
   type ContextItem,
@@ -17,6 +18,7 @@ import {
 } from '../core/overview-control'
 import { CONTEXT_AUTO_REFRESH_MS, requestContextSnapshot } from '../core/context-control'
 import type { Translate } from '../core/types'
+import type { ContextRuntime } from '../client/context-register'
 import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
 import { ContextCompositionChart, ContextTimelineChart, type ContextTimelineMetric } from './context-charts'
 import { DataDialog } from './data-dialog'
@@ -428,9 +430,11 @@ function ContextTimeline({
 export function ContextView({
   t,
   active = true,
+  insights,
 }: {
   readonly t: Translate
   readonly active?: boolean
+  readonly insights?: ContextRuntime
 }): ReactNode {
   const [request, setRequest] = useState<RequestState>({ session: null, refresh: false, sequence: 0 })
   const { snapshot, loading, error, held, contentProps } = useSnapshotView<ContextSnapshot>({
@@ -442,6 +446,10 @@ export function ContextView({
     load: (signal, refresh) => requestContextSnapshot(request.session, { refresh, signal }),
   })
   const snapshotSessionId = snapshot?.current?.sessionId ?? null
+
+  useEffect(() => {
+    if (snapshot !== null) invalidate('overview')
+  }, [snapshot])
 
   useEffect(() => {
     if (snapshotSessionId === null || request.session !== null) return
@@ -555,6 +563,7 @@ export function ContextView({
               )}
             </>
           )}
+          {insights !== undefined && snapshot !== null && <insights.InsightsComposition sessionId={request.session ?? snapshot.current?.sessionId ?? undefined} busy={loading} />}
         </div>
       </section>
     </>

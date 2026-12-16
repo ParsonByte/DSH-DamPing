@@ -19,7 +19,9 @@ import {
   requestOverviewSnapshot,
 } from '../core/overview-control'
 import type { Translate } from '../core/types'
+import type { ContextRuntime } from '../client/context-register'
 import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
+import { invalidate } from '../client/context-invalidation'
 import { OverviewInsightsCard, OverviewMixCard } from './overview-mix'
 import { UsageBucketChart, type UsageBucketMetric } from './usage-bucket-chart'
 import { UsagePageHeader } from './usage-header'
@@ -230,9 +232,11 @@ const OVERVIEW_SESSION_PAGE_SIZE = 5
 export function OverviewView({
   t,
   active = true,
+  insights,
 }: {
   readonly t: Translate
   readonly active?: boolean
+  readonly insights?: ContextRuntime
 }): ReactNode {
   const [request, setRequest] = useState<RequestState>({
     range: OVERVIEW_DEFAULT_RANGE,
@@ -248,6 +252,10 @@ export function OverviewView({
     autoRefreshMs: OVERVIEW_AUTO_REFRESH_MS,
     load: (signal, refresh) => requestOverviewSnapshot(request.range, { refresh, signal }),
   })
+
+  useEffect(() => {
+    if (snapshot !== null) invalidate('overview')
+  }, [snapshot])
 
   useEffect(() => {
     setVisibleSessionCount(OVERVIEW_SESSION_PAGE_SIZE)
@@ -428,6 +436,7 @@ export function OverviewView({
               )}
             </>
           )}
+          {insights !== undefined && snapshot !== null && <insights.InsightsOverview busy={loading} />}
         </div>
       </section>
     </>

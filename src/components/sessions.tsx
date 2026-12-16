@@ -24,7 +24,9 @@ import {
   type ChartPalette,
 } from '../core/chart-theme'
 import type { Translate } from '../core/types'
+import type { ContextRuntime } from '../client/context-register'
 import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
+import { invalidate } from '../client/context-invalidation'
 import { EChart } from './echart'
 import { DataDialog } from './data-dialog'
 import { SessionsHourly } from './sessions-hourly'
@@ -659,118 +661,14 @@ function SessionsTop({
   )
 }
 
-function SessionsRecent({
-  snapshot,
-  t,
-  expandedId,
-  onToggle,
-}: {
-  readonly snapshot: SessionsSnapshot
-  readonly t: Translate
-  readonly expandedId: string | null
-  readonly onToggle: (id: string) => void
-}): ReactNode {
-  const [query, setQuery] = useState('')
-  const [visibleCount, setVisibleCount] = useState(10)
-  useEffect(() => { setQuery('') }, [snapshot.range.id])
-  useEffect(() => { setVisibleCount(10) }, [query, snapshot.range.id])
-  const normalized = query.trim().toLowerCase()
-  const filtered = normalized === ''
-    ? snapshot.sessions
-    : snapshot.sessions.filter((session) => {
-        const models = session.models.flatMap(model => [
-          model.provider, model.providerName ?? '', model.model, model.modelName ?? '',
-        ])
-        return [
-          session.title ?? '',
-          session.workspace ?? '',
-          ...models,
-        ].join(' ').toLowerCase().includes(normalized)
-      })
-  const visible = filtered.slice(0, visibleCount)
-  return (
-    <section className="damping-overview-card damping-sessions-recent" aria-label={t('sessions.recent.title')}>
-      <div className="damping-overview-card-head">
-        <h3 className="damping-overview-card-title">{t('sessions.recent.title')}</h3>
-        <span className="damping-overview-card-aside">
-          {t('requests.list.count', { shown: formatCount(visible.length), total: formatCount(filtered.length) })}
-        </span>
-      </div>
-      <div className="damping-sessions-recent-filter">
-        <input
-          type="search"
-          className="damping-requests-search-input"
-          value={query}
-          onChange={(event) => { setQuery(event.currentTarget.value) }}
-          placeholder={t('sessions.recent.search')}
-          aria-label={t('sessions.recent.search')}
-        />
-      </div>
-      {filtered.length === 0 ? (
-        <p className="damping-overview-card-empty">{t('sessions.recent.noMatches')}</p>
-      ) : (
-        <>
-          <ul className="damping-sessions-recent-list">
-            {visible.map(session => (
-              <li key={session.id} className="damping-sessions-recent-row">
-                <button
-                  type="button"
-                  className="damping-sessions-row-trigger damping-sessions-recent-trigger"
-                  aria-expanded={expandedId === session.id}
-                  aria-label={`${t('sessions.detail.open')}: ${session.title ?? t('overview.sessions.untitled')}`}
-                  onClick={() => { onToggle(session.id) }}
-                >
-                  <span className="damping-sessions-recent-main">
-                    <span
-                      className="damping-sessions-recent-title"
-                      title={session.title ?? t('overview.sessions.untitled')}
-                    >
-                      {session.title ?? t('overview.sessions.untitled')}
-                    </span>
-                    <span className="damping-sessions-recent-sub">
-                      {session.workspace ?? t('overview.sessions.workspaceFallback')}
-                      {' · '}
-                      {primaryModel(session, t)}
-                      {' · '}
-                      {formatDateTime(session.lastUsedAt)}
-                    </span>
-                  </span>
-                  <span className="damping-sessions-recent-values">
-                    <span className="damping-sessions-recent-tokens">{formatTokenCount(session.tokens)} Token</span>
-                    <span className="damping-sessions-recent-sub">
-                      {t('overview.sessions.calls', { count: formatCount(session.calls) })}
-                      {' · '}
-                      {t('sessions.recent.toolCalls', { count: formatCount(session.toolCalls) })}
-                      {typeof session.estimatedCost === 'number' && ` · ${formatCny(session.estimatedCost)}`}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {visible.length < filtered.length && (
-            <div className="damping-requests-load-more">
-              <button
-                type="button"
-                className="damping-requests-more"
-                onClick={() => { setVisibleCount(previous => previous + 10) }}
-              >
-                {t('requests.list.showMore')} ({formatCount(filtered.length - visible.length)})
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
 export function SessionsView({
   t,
   active = true,
+  insights,
 }: {
   readonly t: Translate
   readonly active?: boolean
+  readonly insights?: ContextRuntime
 }): ReactNode {
   const [request, setRequest] = useState<RequestState>({
     range: OVERVIEW_DEFAULT_RANGE,
@@ -789,6 +687,10 @@ export function SessionsView({
     autoRefreshMs: OVERVIEW_AUTO_REFRESH_MS,
     load: (signal, refresh) => requestSessionsSnapshot(request.range, { refresh, signal }),
   })
+
+  useEffect(() => {
+    if (snapshot !== null) invalidate('overview')
+  }, [snapshot])
 
   const chooseRange = (range: OverviewRangeId): void => {
     setRequest(previous => {
@@ -900,7 +802,6 @@ export function SessionsView({
                     <SessionsShape snapshot={snapshot} t={t} />
                     <SessionsTop snapshot={snapshot} t={t} expandedId={expandedId} onToggle={toggleSession} />
                   </div>
-                  <SessionsRecent snapshot={snapshot} t={t} expandedId={expandedId} onToggle={toggleSession} />
                   <DataDialog
                     open={expandedId !== null && selectedSession !== null}
                     onClose={() => { setExpandedId(null) }}
@@ -914,6 +815,7 @@ export function SessionsView({
               )}
             </>
           )}
+          {insights !== undefined && snapshot !== null && <insights.InsightsSessions busy={loading} />}
         </div>
       </section>
     </>
