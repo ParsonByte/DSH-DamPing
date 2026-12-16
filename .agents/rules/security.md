@@ -21,6 +21,53 @@ that handles identity, credentials, secrets, or authorization decisions.
   - Media responses are authenticated, same-origin, `nosniff`, carry a sandboxing CSP
     (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), and use revision-keyed immutable
     caching. Metadata responses are `no-store`.
+- DamPing also has one read-only overview surface:
+  - The exact same-origin `GET`/`HEAD` route `/api/dsh-damping/overview` is registered with the
+    default `required` admission. Its only inputs are the validated `range` enum
+    (`today`, `24h`, `7d`, `30d`, `all`) and the optional `refresh=1` flag; responses are
+    `no-store` JSON. It adds no auth code, public route, or CORS broadening.
+  - The Host aggregates only token counts, model ids and display names, session titles, the
+    workspace basename derived from cwd, timestamps, and call counts from DSH `sessionQuery`
+    and `llm` services. Never return full cwd paths, raw session event bodies, credentials, or
+    arbitrary log text. Per-session read failures collapse into a skipped count; Host logs keep
+    only generic errors and never include session identifiers.
+  - Overview names and titles are untrusted display data and are rendered as React text only.
+    The route serves no media, accepts no request body, and must stay read-only.
+- DamPing also has one read-only request-log aggregate surface:
+  - The exact same-origin `GET`/`HEAD` route `/api/dsh-damping/requests` uses the default
+    `required` admission. Its only inputs are the validated `range` enum and optional
+    `refresh=1`; responses are `no-store` JSON. It adds no auth code, public route, or CORS
+    broadening.
+  - The Host returns only derived request telemetry from `assistant/message` usage plus optional
+    `step/start` and stream timestamps: times, token counts, cache rates, duration, time to first
+    chunk, tokens-per-second, session title/id, workspace basename, and model ids/display names.
+    It never returns raw event bodies, assistant text, stream contents, reasoning, tool
+    arguments, full cwd paths, or credentials. At most the newest 200 request rows are returned;
+    the UI labels that limit. Host logs stay generic and never include session identifiers.
+  - Session titles and model labels on this surface are untrusted display data, rendered as
+    React text only. The route accepts no request body and must stay read-only.
+- DamPing also has one read-only session aggregate surface:
+  - The exact same-origin `GET`/`HEAD` route `/api/dsh-damping/sessions` uses the default
+    `required` admission. Its only inputs are the validated `range` enum and optional
+    `refresh=1`; responses are `no-store` JSON. It adds no auth code, public route, or CORS
+    broadening.
+  - The Host returns derived per-session usage, project/workspace labels, model labels,
+    `tool/call` names with call counts, local weekday×hour aggregates, session-shape bins, and
+    session distributions. Tool names are capped display labels; no tool arguments, message
+    text, stream contents, full cwd paths, or credentials are returned. Host logs stay generic
+    and never include session identifiers.
+  - Session titles, project names, tool names, and model labels are untrusted display data
+    rendered as React text only. The route accepts no request body and must stay read-only.
+- DamPing also has one read-only context-window surface:
+  - The exact same-origin `GET`/`HEAD` route `/api/dsh-damping/context` uses the default
+    `required` admission. Its inputs are the validated optional `session` id (matched only
+    against session ids already enumerated by `sessionQuery`, never a path) and `refresh=1`;
+    responses are `no-store` JSON. Unknown selected sessions return 404 without details.
+  - The Host returns the selected session's context window and latest usage totals, cache hit
+    rate, text-length-derived category estimates, grouped tool-result counts, per-turn
+    estimates, and request timeline totals. It never returns system prompt text, tool
+    arguments, message bodies, or raw tool results; only lengths, counts, ids, and labels leave
+    the Host. Titles, tool names, and labels remain untrusted React text.
 - Model selection is delegated to DSH's public Client services. DamPing never reads credentials,
   calls provider APIs, collects analytics, or writes session logs.
 

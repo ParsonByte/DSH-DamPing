@@ -1,7 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { BACKGROUND_META_ROUTE, BACKGROUND_ROUTE } from './core/background.js'
+import { OVERVIEW_ROUTE } from './core/overview.js'
+import { REQUESTS_ROUTE } from './core/requests.js'
+import { SESSIONS_ROUTE } from './core/sessions.js'
+import { CONTEXT_ROUTE } from './core/context.js'
 import { handleBackgroundMetaRequest, handleBackgroundRequest } from './host/background-http.js'
 import { BackgroundStore, resolveBackgroundDataDir } from './host/background-store.js'
+import { handleOverviewRequest } from './host/overview-http.js'
+import { OverviewService, type OverviewCatalog, type OverviewSource } from './host/overview.js'
+import { handleRequestsRequest } from './host/requests-http.js'
+import { handleSessionsRequest } from './host/sessions-http.js'
+import { handleContextRequest } from './host/context-http.js'
 
 export const name = 'DamPing'
 
@@ -22,10 +31,16 @@ interface HostScope {
 }
 
 export interface HostContext extends HostScope {
-  inject(
-    dependencies: string[],
-    callback: (scope: HostScope & { webServer: BackgroundWebServer }) => void,
+  inject<K extends keyof HostServices>(
+    dependencies: readonly K[],
+    callback: (scope: HostScope & Pick<HostServices, K>) => void,
   ): void
+}
+
+export interface HostServices {
+  readonly webServer: BackgroundWebServer
+  readonly sessionQuery: OverviewSource
+  readonly llm: OverviewCatalog
 }
 
 export function apply(ctx: HostContext): void {
@@ -45,6 +60,40 @@ export function apply(ctx: HostContext): void {
       path: BACKGROUND_META_ROUTE,
       auth: 'required',
       handler: (req, res) => handleBackgroundMetaRequest(req, res, store, { log }),
+    }))
+  })
+  ctx.inject(['webServer', 'sessionQuery', 'llm'], (scope) => {
+    const log = scope.logger === undefined
+      ? undefined
+      : (error: Error) => { scope.logger?.warn(error) }
+    const overview = new OverviewService({
+      listSessions: (signal) => scope.sessionQuery.listSessions(signal),
+      observeSession: (sessionId, options) => scope.sessionQuery.observeSession(sessionId, options),
+      catalog: scope.llm,
+    })
+    scope.effect(() => scope.webServer.register({
+      kind: 'exact',
+      path: OVERVIEW_ROUTE,
+      auth: 'required',
+      handler: (req, res) => handleOverviewRequest(req, res, overview, { log }),
+    }))
+    scope.effect(() => scope.webServer.register({
+      kind: 'exact',
+      path: REQUESTS_ROUTE,
+      auth: 'required',
+      handler: (req, res) => handleRequestsRequest(req, res, overview, { log }),
+    }))
+    scope.effect(() => scope.webServer.register({
+      kind: 'exact',
+      path: SESSIONS_ROUTE,
+      auth: 'required',
+      handler: (req, res) => handleSessionsRequest(req, res, overview, { log }),
+    }))
+    scope.effect(() => scope.webServer.register({
+      kind: 'exact',
+      path: CONTEXT_ROUTE,
+      auth: 'required',
+      handler: (req, res) => handleContextRequest(req, res, overview, { log }),
     }))
   })
 }
