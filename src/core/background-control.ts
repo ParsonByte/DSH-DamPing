@@ -17,20 +17,24 @@ export type { BackgroundErrorCode, BackgroundFormat, BackgroundMetadata } from '
 export const BACKGROUND_THEME_SOURCE = 'dsh-damping:background'
 export const BACKGROUND_REQUEST_TIMEOUT_MS = 60_000
 export const BACKGROUND_SCRIM_PERCENT = Object.freeze({ light: 72, dark: 68 })
+export const BACKGROUND_SURFACE_PERCENT = Object.freeze({ base: 35, sidebarFill: 34, sidebarTint: 46, menu: 88 })
 
 export const BACKGROUND_THEME_OVERRIDES: Readonly<Record<string, ThemeTokenModes>> = Object.freeze({
-  '--dsw-alias-bg-base': Object.freeze({ light: 'transparent', dark: 'transparent' }),
+  '--dsw-alias-bg-base': Object.freeze({
+    light: `color-mix(in srgb, var(--dsw-static-neutral-bluish-00) ${BACKGROUND_SURFACE_PERCENT.base}%, transparent)`,
+    dark: `color-mix(in srgb, var(--dsw-static-neutral-bluish-950) ${BACKGROUND_SURFACE_PERCENT.base}%, transparent)`,
+  }),
   '--dsw-specific-sidebar-fill': Object.freeze({
-    light: 'color-mix(in srgb, var(--dsw-static-neutral-bluish-50) 34%, transparent)',
-    dark: 'color-mix(in srgb, var(--dsw-static-neutral-bluish-900) 34%, transparent)',
+    light: `color-mix(in srgb, var(--dsw-static-neutral-bluish-50) ${BACKGROUND_SURFACE_PERCENT.sidebarFill}%, transparent)`,
+    dark: `color-mix(in srgb, var(--dsw-static-neutral-bluish-900) ${BACKGROUND_SURFACE_PERCENT.sidebarFill}%, transparent)`,
   }),
   '--dsw-specific-sidebar-tint': Object.freeze({
-    light: 'color-mix(in srgb, var(--dsw-static-neutral-bluish-50) 46%, transparent)',
-    dark: 'color-mix(in srgb, var(--dsw-static-neutral-bluish-900) 46%, transparent)',
+    light: `color-mix(in srgb, var(--dsw-static-neutral-bluish-50) ${BACKGROUND_SURFACE_PERCENT.sidebarTint}%, transparent)`,
+    dark: `color-mix(in srgb, var(--dsw-static-neutral-bluish-900) ${BACKGROUND_SURFACE_PERCENT.sidebarTint}%, transparent)`,
   }),
   '--dsw-menu-surface-fill': Object.freeze({
-    light: 'color-mix(in srgb, var(--dsw-static-neutral-bluish-50) 88%, transparent)',
-    dark: 'color-mix(in srgb, var(--dsw-static-neutral-bluish-850) 88%, transparent)',
+    light: `color-mix(in srgb, var(--dsw-static-neutral-bluish-50) ${BACKGROUND_SURFACE_PERCENT.menu}%, transparent)`,
+    dark: `color-mix(in srgb, var(--dsw-static-neutral-bluish-850) ${BACKGROUND_SURFACE_PERCENT.menu}%, transparent)`,
   }),
   '--dsw-alias-label-secondary': Object.freeze({
     light: 'var(--dsw-static-neutral-bluish-800)',

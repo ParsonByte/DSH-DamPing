@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SLIDER_INSET, SLIDER_KNOB_SIZE, SLIDER_TRACK_HEIGHT } from '../src/core/model-control'
-import { BACKGROUND_SCRIM_PERCENT, BACKGROUND_THEME_OVERRIDES } from '../src/core/background-control'
+import { BACKGROUND_SCRIM_PERCENT, BACKGROUND_SURFACE_PERCENT, BACKGROUND_THEME_OVERRIDES } from '../src/core/background-control'
 import { STYLES } from '../src/styles/styles'
 
 test('slider CSS uses the reference track and knob geometry', () => {
@@ -159,6 +159,19 @@ test('background scrim and label overrides keep primary, secondary, and tertiary
   assert.ok(secondary !== undefined && tertiary !== undefined)
   assert.ok(STYLES.includes(`${BACKGROUND_SCRIM_PERCENT.light}%`))
   assert.ok(STYLES.includes(`${BACKGROUND_SCRIM_PERCENT.dark}%`))
+  const mainSurface = BACKGROUND_THEME_OVERRIDES['--dsw-alias-bg-base']
+  assert.ok(mainSurface !== undefined)
+  for (const mode of ['light', 'dark'] as const) {
+    assert.match(mainSurface[mode], new RegExp(`^color-mix\\(in srgb, var\\(--dsw-static-neutral-bluish-.*\\) ${BACKGROUND_SURFACE_PERCENT.base}%, transparent\\)$`))
+    const visible = (1 - BACKGROUND_SCRIM_PERCENT[mode] / 100) * (1 - BACKGROUND_SURFACE_PERCENT.base / 100)
+    assert.ok(visible >= 0.11, `${mode} main surface keeps the background visible`)
+    assert.ok(visible <= 0.22, `${mode} main surface keeps the background from washing out text`)
+  }
+  assert.equal(BACKGROUND_SURFACE_PERCENT.sidebarFill, 34, 'the sidebar keeps its original background translucency')
+  assert.equal(BACKGROUND_SURFACE_PERCENT.sidebarTint, 46)
+  assert.equal(BACKGROUND_SURFACE_PERCENT.menu, 88)
+  assert.equal(BACKGROUND_SCRIM_PERCENT.light, 72, 'the original scrim keeps the background clearly visible')
+  assert.equal(BACKGROUND_SCRIM_PERCENT.dark, 68)
 
   const cases = [
     {
