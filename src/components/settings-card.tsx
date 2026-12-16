@@ -307,6 +307,61 @@ function PreferenceRows(props: { t: Translate; state: SettingsState; set?: Setti
           onCommit={(text) => { set?.('promptSuffix', text) }}
         />
       </Group>
+      <Group title={t('settings.group.autoCompact')}>
+        <p className="damping-context-settings-note">{t('settings.autoCompactHint')}</p>
+        <PrefRow
+          label={t('settings.autoCompactTurnEnd')}
+          value={state.autoCompactTurnEnd}
+          disabled={disabled}
+          options={[
+            { id: 'on', label: t('settings.autoCompactOn') },
+            { id: 'off', label: t('settings.autoCompactOff') },
+          ]}
+          onPick={(id) => { set?.('autoCompactTurnEnd', id) }}
+        />
+        <PrefRow
+          label={t('settings.autoCompactIdle')}
+          value={state.autoCompactIdleThreshold}
+          disabled={disabled}
+          options={[
+            { id: 'off', label: t('settings.autoCompactOff') },
+            { id: '90', label: t('settings.autoCompactIdle90') },
+            { id: '85', label: t('settings.autoCompactIdle85') },
+            { id: '80', label: t('settings.autoCompactIdle80') },
+          ]}
+          onPick={(id) => { set?.('autoCompactIdleThreshold', id) }}
+        />
+        <PrefRow
+          label={t('settings.autoCompactWarning')}
+          value={state.autoCompactWarning}
+          disabled={disabled}
+          options={[
+            { id: 'on', label: t('settings.autoCompactOn') },
+            { id: 'off', label: t('settings.autoCompactOff') },
+          ]}
+          onPick={(id) => { set?.('autoCompactWarning', id) }}
+        />
+        <PrefRow
+          label={t('settings.structuredCompaction')}
+          value={state.structuredCompaction}
+          disabled={disabled}
+          options={[
+            { id: 'on', label: t('settings.autoCompactOn') },
+            { id: 'off', label: t('settings.autoCompactOff') },
+          ]}
+          onPick={(id) => { set?.('structuredCompaction', id) }}
+        />
+        <PrefRow
+          label={t('settings.protectConstraints')}
+          value={state.protectConstraints}
+          disabled={disabled}
+          options={[
+            { id: 'on', label: t('settings.autoCompactOn') },
+            { id: 'off', label: t('settings.autoCompactOff') },
+          ]}
+          onPick={(id) => { set?.('protectConstraints', id) }}
+        />
+      </Group>
     </>
   )
 }

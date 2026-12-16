@@ -1,4 +1,4 @@
-import type { BalanceSource, DefaultDeltaBase, DefaultFileSort, DefaultGranularity, DefaultOverviewRange, DefaultPlacement, DefaultTimelineMetric, DefaultToolSort, DefaultTimelineMode, FleetTab, InsightsEntry, OverviewAutoSteps, SessionPanelCard, SettingsField } from '../core/context-types'
+import type { BalanceSource, DefaultDeltaBase, DefaultFileSort, DefaultGranularity, DefaultOverviewRange, DefaultPlacement, DefaultTimelineMetric, DefaultToolSort, DefaultTimelineMode, FleetTab, IdleCompactionThreshold, InsightsEntry, OverviewAutoSteps, SessionPanelCard, SettingsField, ToggleOnOff } from '../core/context-types'
 
 export type { DefaultDeltaBase, DefaultFileSort, DefaultToolSort, SettingsField } from '../core/context-types'
 
@@ -32,6 +32,11 @@ export interface SettingsState {
   fleetTab: FleetTab
   sessionPanelCard: SessionPanelCard
   balanceSource: BalanceSource
+  autoCompactTurnEnd: ToggleOnOff
+  autoCompactIdleThreshold: IdleCompactionThreshold
+  autoCompactWarning: ToggleOnOff
+  structuredCompaction: ToggleOnOff
+  protectConstraints: ToggleOnOff
   promptPrefix: string
   promptSuffix: string
   writable: boolean
@@ -70,6 +75,11 @@ type Prefs = {
   fleetTab?: FleetTab
   sessionPanelCard?: SessionPanelCard
   balanceSource?: BalanceSource
+  autoCompactTurnEnd?: ToggleOnOff
+  autoCompactIdleThreshold?: IdleCompactionThreshold
+  autoCompactWarning?: ToggleOnOff
+  structuredCompaction?: ToggleOnOff
+  protectConstraints?: ToggleOnOff
   promptPrefix?: string
   promptSuffix?: string
 }
@@ -93,13 +103,18 @@ function prefsOf(value: unknown): Prefs {
     ...(v.fleetTab === 'show' || v.fleetTab === 'hide' ? { fleetTab: v.fleetTab } : {}),
     ...(v.sessionPanelCard === 'show' || v.sessionPanelCard === 'hide' ? { sessionPanelCard: v.sessionPanelCard } : {}),
     ...(v.balanceSource === 'account' || v.balanceSource === 'api' ? { balanceSource: v.balanceSource } : {}),
+    ...(v.autoCompactTurnEnd === 'on' || v.autoCompactTurnEnd === 'off' ? { autoCompactTurnEnd: v.autoCompactTurnEnd } : {}),
+    ...(v.autoCompactIdleThreshold === 'off' || v.autoCompactIdleThreshold === '90' || v.autoCompactIdleThreshold === '85' || v.autoCompactIdleThreshold === '80' ? { autoCompactIdleThreshold: v.autoCompactIdleThreshold } : {}),
+    ...(v.autoCompactWarning === 'on' || v.autoCompactWarning === 'off' ? { autoCompactWarning: v.autoCompactWarning } : {}),
+    ...(v.structuredCompaction === 'on' || v.structuredCompaction === 'off' ? { structuredCompaction: v.structuredCompaction } : {}),
+    ...(v.protectConstraints === 'on' || v.protectConstraints === 'off' ? { protectConstraints: v.protectConstraints } : {}),
     ...(typeof v.promptPrefix === 'string' ? { promptPrefix: v.promptPrefix } : {}),
     ...(typeof v.promptSuffix === 'string' ? { promptSuffix: v.promptSuffix } : {}),
   }
 }
 
 export function createContextSettings(): ContextSettings {
-  let state: SettingsState = { status: 'loading', placement: 'all', granularity: 'step', mode: 'total', metric: 'duration', deltaBase: 'step', toolSort: 'count', fileSort: 'lines', insightsEntry: 'show', overviewAutoSteps: '100', overviewRange: '30d', fleetTab: 'show', sessionPanelCard: 'show', balanceSource: 'account', promptPrefix: '', promptSuffix: '', writable: false }
+  let state: SettingsState = { status: 'loading', placement: 'all', granularity: 'step', mode: 'total', metric: 'duration', deltaBase: 'step', toolSort: 'count', fileSort: 'lines', insightsEntry: 'show', overviewAutoSteps: '100', overviewRange: '30d', fleetTab: 'show', sessionPanelCard: 'show', balanceSource: 'account', autoCompactTurnEnd: 'on', autoCompactIdleThreshold: '90', autoCompactWarning: 'on', structuredCompaction: 'on', protectConstraints: 'on', promptPrefix: '', promptSuffix: '', writable: false }
   let scope: SettingsScopeLike | undefined
   const listeners = new Set<() => void>()
   const unchanged = (a: SettingsState, b: SettingsState): boolean =>
@@ -132,6 +147,11 @@ export function createContextSettings(): ContextSettings {
       fleetTab: prefs.fleetTab ?? (raw?.fleetTab === undefined ? state.fleetTab : 'show'),
       sessionPanelCard: prefs.sessionPanelCard ?? (raw?.sessionPanelCard === undefined ? state.sessionPanelCard : 'show'),
       balanceSource: prefs.balanceSource ?? state.balanceSource,
+      autoCompactTurnEnd: prefs.autoCompactTurnEnd ?? (raw?.autoCompactTurnEnd === undefined ? state.autoCompactTurnEnd : 'on'),
+      autoCompactIdleThreshold: prefs.autoCompactIdleThreshold ?? (raw?.autoCompactIdleThreshold === undefined ? state.autoCompactIdleThreshold : '90'),
+      autoCompactWarning: prefs.autoCompactWarning ?? (raw?.autoCompactWarning === undefined ? state.autoCompactWarning : 'on'),
+      structuredCompaction: prefs.structuredCompaction ?? (raw?.structuredCompaction === undefined ? state.structuredCompaction : 'on'),
+      protectConstraints: prefs.protectConstraints ?? (raw?.protectConstraints === undefined ? state.protectConstraints : 'on'),
       promptPrefix: prefs.promptPrefix ?? (raw?.promptPrefix === undefined ? state.promptPrefix : ''),
       promptSuffix: prefs.promptSuffix ?? (raw?.promptSuffix === undefined ? state.promptSuffix : ''),
       writable: snap.writable,
