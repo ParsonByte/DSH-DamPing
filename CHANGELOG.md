@@ -28,7 +28,6 @@ DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGEL
 
 ### 其他变更
 
-- 上下文按现有 `src/host`、`src/core`、`src/client`、`src/components`、`src/hook`、`src/i18n`、`src/styles` 分层，不新增顶层 `context` 目录；全部样式合并进单一 `src/styles/styles.ts`，全部文案合并进单一 `src/i18n/messages.ts`。
 - 用本地 `src/components/ui-kit.tsx` 替换 DSH UI primitives 运行时导入；客户端打包 `diff`，运行时依赖为 `zod` 与 `@deepseek-ai/schemastery`，并加入 `@deepseek-ai/dsh-session`、`@deepseek-ai/dsh-session-projection` 开发依赖。
 - 自动化测试 **212 项** 全部通过，覆盖上下文折叠、Host 路由与分页、上下文洞察、四页组件交互、团队事件、会话面板、偏好卡片、弹窗与真实 SlotCore 契约；`npm run verify` 同时校验类型、Host / Client 构建与语法。
 

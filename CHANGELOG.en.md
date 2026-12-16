@@ -28,7 +28,6 @@ Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANG
 
 ### Chores
 
-- Context follows the existing `src/host`, `src/core`, `src/client`, `src/components`, `src/hook`, `src/i18n`, and `src/styles` layers instead of adding a top-level `context` directory. All styles live in the single `src/styles/styles.ts` and all copy in the single `src/i18n/messages.ts`.
 - Replaced runtime imports of DSH UI primitives with the local `src/components/ui-kit.tsx`; `diff` is bundled into the Client. Runtime dependencies are `zod` and `@deepseek-ai/schemastery`; `@deepseek-ai/dsh-session` and `@deepseek-ai/dsh-session-projection` are added as dev dependencies.
 - **212 tests** pass, covering context folding, Host routes and paging, context insights, four-page interactions, team events, the session panel, the preferences card, the modal and the real SlotCore contract. `npm run verify` also runs type checking, Host/Client builds and syntax checks.
 
