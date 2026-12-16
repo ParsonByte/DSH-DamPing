@@ -28,6 +28,7 @@
 </p>
 
 <p align="center">
+  <a href="#快速开始">快速开始</a> ·
   <a href="#它是什么">它是什么</a> ·
   <a href="#核心能力">核心能力</a> ·
   <a href="#星澜工作台">星澜工作台</a> ·
@@ -36,13 +37,34 @@
   <a href="#开发">开发</a>
 </p>
 
+## 快速开始
+
+**环境要求**：DSH `0.3.0-rc.2`（声明范围 `^0.3.0-rc.2`）；本地构建需要 Node.js 24+ 与 npm。
+
+**安装**
+
+1. 在 DSH 的 **插件** 页面选择 **添加插件**，输入包名 `dsh-damping` 安装并启用；也可以直接选择本仓库目录，或让 Agent 通过 `plugin_manager` 的 `install_bundle` 安装。
+2. 命令行方式：`dsh plugin --profile <profile> add dsh-damping`。本仓库当前以本地链接方式安装到 `desktop` profile。
+
+**开始使用**
+
+- 在输入框底部打开模型面板，切换模型、拖动或键盘调节推理档位，并可开启「智能体团队协作」。
+- 在输入框输入文字后点击模型选择器右侧的 ✨ **优化提示词**按钮：可以附带图片；优化结果以打字效果替换草稿，确认后点击原发送按钮，或使用回退按钮恢复原文。
+- 在 **设置 → 通用设置 → 常规 → 背景** 选择或移除自定义静态 / 动态背景。
+- 从左侧 **星澜** 打开概览、请求、会话、上下文工作台；会话顶部有「上下文」「团队」标签页，右侧边栏也有「上下文」面板。
+- 在 **Plugins → dsh-damping → Configuration** 调整入口、视图、自动压缩与系统提示词偏好；修改即时生效。
+
+完整功能说明见下文，开发与验证命令见「开发」章节。
+
 ## 它是什么
 
 DamPing（星澜）不只是一条推理滑条，而是围绕 DeepSeek Harness 日常界面的一层增强：让高频控制更顺手，让用量与上下文可回看，也让界面更像你自己的。
 
-它覆盖 DSH 的六个高频入口：
+它覆盖 DSH 的多个高频入口：
 
 - **输入框的模型席位。** Codex 风格模型面板，在一个入口里完成模型切换、推理档位调整和智能体团队控制；档位、名称、模型与提供方全部来自 DSH 目录快照，不维护本地档位表。
+- **提示词优化。** 输入框中的圆形 ✨ 按钮使用当前会话模型优化草稿，支持带图理解、打字机预览、确认发送与一键回退，不自动发送消息。
+- **自动上下文压缩增强。** 基于 DSH 官方压缩服务与 token 计量，提供回合结束预检、空闲兜底、工具结果轻量剪枝、结构化摘要校验、滑动窗口、约束保护与历史 / 笔记恢复。
 - **设置里的自定义背景。** 在 **设置 → 通用设置 → 常规** 加入「背景」行，支持静态图片与动态素材，由当前 Host 持久保存并通过带鉴权的同源接口提供。
 - **侧边栏的星澜工作台。** 在左侧面板列表「更多」下方加入「星澜」入口与浮层菜单，进入 **概览 / 请求 / 会话 / 上下文** 四个分区。
 - **会话内的上下文与团队工作台。** 会话视图顶部新增「上下文」「团队」标签页；右侧边栏新增「上下文」标签；会话面板提供可折叠的「星澜」卡片；助手回复行动作行提供上下文跳转。
@@ -56,6 +78,8 @@ DamPing（星澜）不只是一条推理滑条，而是围绕 DeepSeek Harness �
 | 模块 | 在哪里 | 你能做什么 |
 | --- | --- | --- |
 | 模型与推理 | 输入框底部 → 模型面板 | 切换与搜索模型，拖动或键盘调节推理强度，恢复默认档位。 |
+| 提示词优化 | 模型选择器右侧的圆形 ✨ 按钮 | 用当前会话模型优化草稿；可参考草稿图片，逐字预览，确认后发送或回退原文。 |
+| 自动压缩增强 | 自动触发 / `compress_context` / 自动压缩偏好 | 接近阈值前预警，回合结束预检与空闲兜底；结构化摘要校验、约束保护、滑动窗口与历史检索。 |
 | 智能体团队协作 | 模型面板右上角 / 输入框左侧 | 一键开启；关闭前经过风险确认；在输入框查看开启状态。 |
 | 自定义背景 | 设置 → 通用设置 → 常规 → 背景 | 选择静态或动态素材、解码预览、应用、更换与移除持久化背景。 |
 | 星澜菜单 | 左侧全局面板列表 → 星澜 | 打开浮层菜单，在概览、请求、会话、上下文四个分区之间切换。 |
@@ -139,6 +163,12 @@ DamPing（星澜）不只是一条推理滑条，而是围绕 DeepSeek Harness �
 - **由轻到重的策略管道。** 回合结束 / 空闲兜底在调用摘要前，若官方 `ctx.toolResultPruner` 存在，会先执行 `pruneSession` 并重新计量；若剪枝已把占用降至阈值以下，就不发起摘要调用，否则再调用官方压缩引擎。`turn-stopping` 与 `compress_context` 使用按 turn 边界选择的窗口，默认保留最近 2 个用户轮次，避免把最近消息组全部摘要掉；其余范围校验、工具调用 / 结果配对、系统提示与工具定义排除、摘要非空且必须变小的校验、锁与持久化都由官方压缩后端负责。
 - **保护、恢复与退避。** 从真实用户消息提取原话约束并通过独立 system prompt section 原样重注入（可关闭）；`search_session_history` 可搜索完整持久日志（含已被压缩隐藏的消息、工具调用/结果与摘要），`write_handoff_note` / `read_handoff_notes` 保存并重注入持久交接笔记；`new_context` 通过官方 `sessionController.create` 新建同工作区会话并复制交接笔记（返回新会话 id，需在界面打开）。当回合路径或 `compress_context` 的官方摘要事务失败时，按保留下来的 turn 边界窗口以 DSH 合法 `user/message` replacement 做硬截断兜底，只移除最旧消息组并保留搜索历史。空闲兜底按会话要求上下文至少再增长 2% 窗口（不少于 1024 tokens）才会再次尝试；连续失败按 1 分钟起指数退避，最高 15 分钟；忙碌或已取消的尝试直接跳过。若官方压缩后端显式配置 `auto: false`（仅手动压缩），自动触发会暂停。
 
+### 提示词优化
+
+- 输入框发送按钮前（模型选择器右侧的 `conversation.input.activity` 槽位）新增独立的圆形 ✨ 图标按钮，与原生发送/停止按钮分开排列，不修改官方发送/停止按钮的尺寸、圆角、间距或点击逻辑。正常状态完全复用官方发送按钮的蓝色 token `--dsw-alias-button-info-fill`、悬停 `--dsw-alias-button-info-hover`、白色图标 `--dsw-alias-label-on-color`，同为 32px 正圆、相同圆角与原生工具栏间距/对齐，不使用自定义渐变或描边。仅在优化中状态，按钮显示 2px 半透明白色边框并以 1.8 秒缓入缓出循环明暗呼吸；优化完成、失败或回退后恢复正常无边框状态，`prefers-reduced-motion` 下停止呼吸动画。点击后读取当前草稿，通过同源鉴权路由从当前会话选择的模型请求优化，不发送消息、不覆盖其它草稿。
+- Host 用 `dsh-damping` 路由 `/api/dsh-damping/prompt/optimize` 校验 `sessionId` 与草稿（上限 12000 字符），从活动 Agent 的当前模型读取 provider/model/effort，经官方 `ctx.llm.stream` 调用（purpose `damping-prompt-optimize`，45 秒超时），返回不超过 12000 字符的优化文本。请求不持久化正文、不写会话日志、不记录提示词或模型输出。Client 从当前草稿的 `attachmentIds` 中经官方 `conversation.resolveDraftAttachments` / `serializeDraftAttachments` 解析图片，只把图片（PNG/JPEG/WebP/GIF，最多 8 张、base64 合计不超过 24 MiB）连同草稿一起发送；Host 用官方 `ctx.attachments.admitPromptContent` 校验、规范化并引用附件，再作为多模态内容交给当前模型。系统指令禁止描述附件本身、文件名、尺寸、分辨率或截图质量，要求模型结合用户目标，把图片中相关的图标/界面元素（形状、细节、颜色、层级、间距、状态、目标效果等）转化成专业、自然口语化、AI 可直接执行的修改指令；图片由 DSH 官方附件服务持久化，文字提示词与模型输出仍不落盘。
+- 优化结果通过打字效果逐步替换输入框草稿（`prefers-reduced-motion` 下直接替换），预览期间显示回退按钮，可一键恢复原始草稿；用户可在确认后点击原有发送按钮发送，或继续编辑。优化等待期间手动编辑草稿不会被覆盖；失败时保留原文并显示本地化错误。空白草稿、锁定或提交中的输入框不触发优化。
+
 ### 折叠、历史与回放
 
 - Host 使用同一套按事件形状驱动的 fold 读取会话日志，并通过 `sessionProjections` 注册 `dampingContextTimeline`、`dampingContextHeaders`、`dampingContextActivity` 三个投影。
@@ -171,7 +201,7 @@ npm run verify
 ## 数据、费用与隐私
 
 - **本地处理，压缩委托官方。** 用量聚合、上下文投影与历史回放都读取当前 DSH Host 的会话日志；插件自身数据仅保存在 `$DSH_HOME/data/dsh-damping/` 下（背景素材、以会话哈希命名的交接笔记、缓存）。自动压缩增强仅在 Host 通过 DSH 公开的 `ctx.compaction` / `ctx.toolResultPruner` 服务委托官方后端处理：工具结果剪枝、压缩事件与摘要的写入、锁、保留策略和溢出恢复都由官方后端负责；DamPing 没有自己的压缩写入路由，也不直接修改会话日志。它不访问账户余额、平台 token 或外部计费接口，不上传会话内容、提示词、工具参数、工具结果、完整 cwd 或凭证。
-- **只读 Host 路由。** 概览、请求、会话、上下文有 `/api/dsh-damping/overview`、`/requests`、`/sessions`、`/context` 四个同源鉴权聚合接口；背景素材通过 `/api/dsh-damping/background` 与 `/meta` 提供。上下文数据面在 `/api/dsh-damping/context/*` 下提供 detail、delta、facts、history、heads、commands、snapshot、overview、fleet、skills、attachment、backfill 等只读同源路由，全部依赖 DSH 的实时连接准入与来源校验，不自行添加认证或授权逻辑；自动压缩没有客户端 HTTP 触发入口。
+- **Host 路由边界。** 概览、请求、会话、上下文有 `/api/dsh-damping/overview`、`/requests`、`/sessions`、`/context` 四个同源只读接口；背景素材通过 `/api/dsh-damping/background` 与 `/meta` 提供。上下文数据面在 `/api/dsh-damping/context/*` 下提供 detail、delta、facts、history、heads、commands、snapshot、overview、fleet、skills、attachment、backfill 等只读同源路由。新增的 `/api/dsh-damping/prompt/optimize` 是同源鉴权 POST：仅接收当前草稿与会话 id，转发到该会话当前模型生成优化文本并返回内存结果，不落盘、不写会话日志；全部路由依赖 DSH 的实时连接准入与来源校验，不自行添加认证或授权逻辑；自动压缩没有客户端 HTTP 触发入口。
 - **估算费用。** 费用是根据会话日志里的 Token 用量、模型名称与请求时刻计算的**本地估算**，不读取任何 DeepSeek 账单。估算使用 `src/core/pricing.ts` 中的公开单价时期与北京时间峰谷窗口（09:00–12:00、14:00–18:00；2026-08-17 起峰谷价，2026-09-10 起 Flash 新价与工作日峰时，2026-09-14 起 v4-pro 按 Flash 承接价，未识别模型按 Pro 保守估算），缓存写入按未命中输入价计算。折扣、赠金、官方账单与配额以 DeepSeek 为准；页面所有费用均标注「估算」。
 - **上下文口径。** 上下文窗口来自记录的 `request/context`，已用 / 剩余 Token 与缓存命中率来自最新 `assistant/message` 输入；组成占比为按日志文本长度归一化的**估算**。上下文树图对占比不足 6% 的小块隐藏文字标签，细节保留在悬停提示与分类表中。
 
@@ -187,7 +217,7 @@ npm run verify
 `npm run verify` 依次执行：
 
 - `npm run typecheck`：TypeScript 严格类型检查（Host、Client 与测试）。
-- `npm test`：Node 测试运行器 + `tsx` + `jsdom`，**244 项测试**覆盖模型目录与档位推导、滑块几何、指针与键盘交互、GSAP 动效清理、ECharts 渲染与主题、团队协作投影与确认弹窗、背景格式与元数据、Host 存储与同源路由、上下文折叠 / 洞察 / 入口注册、自动压缩策略与偏好卡片，以及真实 SlotCore 契约。
+- `npm test`：Node 测试运行器 + `tsx` + `jsdom`，**257 项测试**覆盖模型目录与档位推导、滑块几何、指针与键盘交互、GSAP 动效清理、ECharts 渲染与主题、团队协作投影与确认弹窗、背景格式与元数据、Host 存储与同源路由、上下文折叠 / 洞察 / 入口注册、自动压缩策略与偏好卡片、提示词优化交互与带图路由，以及真实 SlotCore 契约。
 - `npm run build`：`npm run clean` 后由 `tsc` 编译 Host，`esbuild` 打包 Client，写入 DSH 的 `window.__ModuleLoader__.load` 包装。
 - `node --check dist/index.js` 与 `node --check dist/client.js` 检查最终入口语法。
 

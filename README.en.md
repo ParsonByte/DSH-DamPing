@@ -28,6 +28,7 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start">Quick start</a> ·
   <a href="#what-it-is">What it is</a> ·
   <a href="#core-capabilities">Core capabilities</a> ·
   <a href="#the-star-workspace">Star workspace</a> ·
@@ -36,13 +37,34 @@
   <a href="#development">Development</a>
 </p>
 
+## Quick start
+
+**Requirements:** DSH `0.3.0-rc.2` (declared range `^0.3.0-rc.2`); local builds need Node.js 24+ and npm.
+
+**Install**
+
+1. In DSH open **Plugins → Add plugin**, enter `dsh-damping`, and install/enable it. You can also select this repository directory directly or install it through `plugin_manager`'s `install_bundle`.
+2. CLI: `dsh plugin --profile <profile> add dsh-damping`. This checkout is currently linked into the `desktop` profile.
+
+**Get started**
+
+- Open the model panel at the bottom of the composer to switch models, drag or use the keyboard to change reasoning effort, and enable/disable **Agent teamwork**.
+- Type a prompt and click the circular ✨ **Optimize prompt** button next to the model selector. Images in the draft are included; the optimized draft is revealed with a typewriter effect, then you can send it with the original send button or revert to the original.
+- Under **Settings → General Settings → General → Background**, choose or remove a custom static or animated background.
+- Open the **星澜** sidebar workspace for Overview, Requests, Sessions, and Context; conversation views also have **Context** and **Team** tabs, and the right sidebar has a **Context** panel.
+- Adjust entry, view, auto-compaction, and system-prompt preferences under **Plugins → dsh-damping → Configuration**; changes apply immediately.
+
+Full feature details follow below; development and verification commands are in the Development section.
+
 ## What it is
 
 DamPing (星澜) is more than a reasoning slider: it is a layer of enhancements around the everyday DeepSeek Harness interface. It makes frequent controls more comfortable, usage and context reviewable, and the interface more personal.
 
-It covers six high-frequency DSH entry points:
+It covers several high-frequency DSH entry points:
 
 - **The model seat in the composer.** A Codex-style model panel that combines model switching, reasoning effort, and agent teamwork controls in one place. Effort levels, names, models, and providers come from DSH directory snapshots; there is no local effort table.
+- **Prompt optimization.** The round ✨ button in the composer optimizes the draft with the current session model, with image-aware input, typewriter preview, confirmation via the original send button, and one-click revert. It never sends automatically.
+- **Enhanced automatic context compaction.** Built on DSH's official compaction services and token metering: turn-end precheck, idle fallback, lightweight tool-result pruning, structured summary validation, sliding-window preservation, constraint protection, and history/notes recovery.
 - **Custom backgrounds in Settings.** A Background row under **Settings → General Settings → General** for static images and animated media, persisted by the current Host and served through authenticated same-origin routes.
 - **The 星澜 sidebar workspace.** A 星澜 entry below More in the sidebar opens a floating menu for **Overview / Requests / Sessions / Context**.
 - **Context and Team workbenches in conversations.** Context and Team tabs at the top of the conversation views, a Context tab in the right sidebar, a collapsible 星澜 card in the session panel, and a context jump action on assistant replies.
@@ -56,6 +78,8 @@ Every extension uses public DSH contracts: theme tokens for styling, directory s
 | Module | Where | What you can do |
 | --- | --- | --- |
 | Models & reasoning | Composer → model panel | Switch and search models, drag or use keys to set reasoning effort, and restore the model default. |
+| Prompt optimization | Round ✨ button beside the model selector | Improve the draft with the session model; attach images, preview progressively, then send with the original button or revert. |
+| Enhanced automatic compaction | Automatic triggers / `compress_context` / auto-compaction preferences | Warn before the threshold, precheck at turn end and fall back at idle; structured summary validation, constraint protection, sliding windows, and history search. |
 | Agent teamwork | Top-right of the model panel / left of composer | Enable in one click; confirm before disabling; see enabled status in the composer. |
 | Custom background | Settings → General Settings → General → Background | Choose static or dynamic media, preview, apply, replace, and remove a persistent background. |
 | 星澜 menu | Sidebar panel list → 星澜 | Open the floating menu and switch between Overview, Requests, Sessions, and Context. |
@@ -139,6 +163,12 @@ Every extension uses public DSH contracts: theme tokens for styling, directory s
 - **Light-to-heavy pipeline and sliding window.** Turn-end and idle fallback paths run official `toolResultPruner.pruneSession` first when available and remeasure; below-threshold pressure stops before summarization. The turn-end and `compress_context` paths choose a turn-boundary window that preserves the last two user turns by default; range validation, tool call/result pairing, system prompt/tool exclusion, shrinking/non-empty summary checks, locking, and persistence remain owned by the official compaction backend.
 - **Protection, recovery, and backoff.** Verbatim constraints from real user messages are re-injected through a separate system prompt section (can be disabled); `search_session_history` searches the complete durable log (including compacted-away messages, tool calls/results, and summaries); `write_handoff_note` / `read_handoff_notes` persist and re-inject handoff notes; `new_context` creates a fresh same-workspace session through official `sessionController.create` and copies the notes (returns the new session id to open). When a turn-path or `compress_context` official summary transaction fails, a DSH-valid `user/message` replacement hard-truncates only the oldest preserved-window groups while leaving history searchable. Idle fallback requires ≥2% growth (minimum 1024 tokens), backs off exponentially from 1 minute to 15 minutes on failures, and skips busy/cancelled attempts. Automatic triggers pause when the official backend sets `auto: false`.
 
+### Prompt optimization
+
+- A standalone circular ✨ icon button sits before the send button (the `conversation.input.activity` slot right of the model selector), kept separate from the native send/stop control; the official send/stop button's size, radius, gap, and click logic are never modified. In the normal state the button reuses the native primary button tokens exactly: `--dsw-alias-button-info-fill` for blue, `--dsw-alias-button-info-hover` on hover, and `--dsw-alias-label-on-color` for the white icon, with the same 32 px circle, radius, native toolbar gap, and alignment, with no custom gradient or outline. Only while optimizing, the button shows a 2 px translucent white border that slowly breathes brighter and dimmer on a 1.8-second ease-in-out loop; after completion, failure, or revert it returns to the normal borderless state, and the breathing animation is disabled under `prefers-reduced-motion`. Clicking it reads the current draft and asks the current session's selected model for an improved version without sending a message or replacing another composer's draft.
+- The authenticated same-origin route `/api/dsh-damping/prompt/optimize` validates `sessionId` and the prompt (12,000-character limit), reads provider/model/effort from the active Agent, and calls official `ctx.llm.stream` (purpose `damping-prompt-optimize`, 45-second timeout). It returns at most 12,000 characters and never persists bodies, writes session logs, or records prompts/model output. On the Client, the current draft's `attachmentIds` are resolved through official `conversation.resolveDraftAttachments` / `serializeDraftAttachments`; only images (PNG/JPEG/WebP/GIF, at most 8, total base64 ≤ 24 MiB) are sent with the draft. The Host validates and references them through official `ctx.attachments.admitPromptContent` and sends multimodal content to the current model. The system instruction forbids describing the attachment itself, filenames, dimensions, resolution, or screenshot quality; it requires combining the user's goal with the relevant icon/UI elements in the image (shape, details, color, hierarchy, spacing, state, target effect) and turning them into professional, natural, conversational instructions that an AI can execute directly. Images are stored by DSH's official attachment service while prompt text and generated output remain unpersisted.
+- The result replaces the draft with a typewriter reveal (instant under `prefers-reduced-motion`); a revert button restores the original draft, while the existing send button confirms sending. Manual edits made while optimization is pending are never overwritten; failures keep the original draft and show localized feedback. Empty drafts, locked composers, and submitting composers cannot trigger optimization.
+
 ### Folding, history, and replay
 
 - The Host reads session logs with one event-shape-driven fold and registers three `sessionProjections` units: `dampingContextTimeline`, `dampingContextHeaders`, and `dampingContextActivity`.
@@ -171,7 +201,7 @@ Then run `plugin_manager`'s `set_plugin` with target `include:damping` and `enab
 ## Data, cost, and privacy
 
 - **Local processing, official compaction.** Usage aggregation, context projections and history replay read session logs from the current DSH Host. Plugin-owned data lives only under `$DSH_HOME/data/dsh-damping/` (background media, session-hash-named handoff notes, caches). The automatic-compaction enhancement delegates only through DSH's public Host `ctx.compaction` / `ctx.toolResultPruner` services: the official backend owns tool-result pruning, compaction events and summary writes, locks, retention policy, and overflow recovery. DamPing adds no compaction write route and does not edit session logs directly. It never reads account balances, platform tokens or external billing APIs, and never uploads session content, prompts, tool arguments, tool results, full cwd paths or credentials.
-- **Read-only Host routes.** Overview, requests, sessions and context expose four authenticated same-origin aggregate routes: `/api/dsh-damping/overview`, `/requests`, `/sessions`, and `/context`. Background media is served through `/api/dsh-damping/background` and `/meta`. The context data plane provides read-only same-origin routes under `/api/dsh-damping/context/*` for detail, delta, facts, history, heads, commands, snapshot, overview, fleet, skills, attachment, and backfill. All rely on DSH's live connection admission and source checks and add no auth logic of their own; automatic compaction adds no client HTTP trigger.
+- **Host route boundary.** Overview, requests, sessions and context expose four authenticated same-origin read-only routes: `/api/dsh-damping/overview`, `/requests`, `/sessions`, and `/context`. Background media is served through `/api/dsh-damping/background` and `/meta`, and the context data plane provides read-only routes under `/api/dsh-damping/context/*`. The authenticated same-origin POST `/api/dsh-damping/prompt/optimize` accepts only a session id and current draft, forwards them to that session's selected model, and returns the optimized text in memory without persisting it or writing session logs. All routes rely on DSH's live connection admission and source checks and add no auth logic of their own; automatic compaction adds no client HTTP trigger.
 - **Estimated cost.** Cost is a **local estimate** computed from token usage, model names and request times in session logs; it never reads any DeepSeek bill. Estimates use the public pricing eras and Beijing peak windows in `src/core/pricing.ts` (09:00–12:00 and 14:00–18:00; peak/off-peak from 2026-08-17, new Flash rates and weekday peak hours from 2026-09-10, v4-pro billed at Flash rates from 2026-09-14, unrecognized models conservatively priced as Pro), with cache writes charged at the input-miss rate. Discounts, grants, official bills and quota always follow DeepSeek; every cost in the UI is labelled an estimate.
 - **Context basis.** The window comes from recorded `request/context` events; used / remaining tokens and cache hit rate come from the latest `assistant/message` input. Composition percentages are **estimates** normalized from logged text lengths. The context treemap hides text labels on leaves under 6% of used tokens; details remain in tooltips and the category table.
 
@@ -187,7 +217,7 @@ npm run verify
 `npm run verify` runs:
 
 - `npm run typecheck`: strict TypeScript checking for Host, Client, and tests.
-- `npm test`: Node's test runner with `tsx` and `jsdom`; **244 tests** cover model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme colors, teamwork projections and confirmation, background formats and metadata, Host storage and same-origin routes, context folding / insights / surface registration, automatic compaction policy and the preferences card, and the real SlotCore contract.
+- `npm test`: Node's test runner with `tsx` and `jsdom`; **257 tests** cover model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme colors, teamwork projections and confirmation, background formats and metadata, Host storage and same-origin routes, context folding / insights / surface registration, automatic compaction policy and the preferences card, prompt optimization UI and image-aware route behavior, and the real SlotCore contract.
 - `npm run build`: `npm run clean`, then `tsc` compiles the Host and `esbuild` bundles the Client in DSH's `window.__ModuleLoader__.load` wrapper.
 - `node --check dist/index.js` and `node --check dist/client.js` check final entry syntax.
 
