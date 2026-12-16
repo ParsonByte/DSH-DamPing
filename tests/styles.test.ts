@@ -320,3 +320,17 @@ test('overlay motion and navigation focus states are explicit', () => {
   assert.match(STYLES, /\.damping-background-slide \{[^}]*position: absolute/)
   assert.match(STYLES, /\.damping-background-slide\[data-pending\] \{[^}]*opacity: 0/)
 })
+
+test('the minimized btw pill keeps an opaque solid background on hover and focus', () => {
+  const base = STYLES.match(/\.damping-btw-minimized \{[^}]*\}/)?.[0] ?? ''
+  assert.match(base, /background: var\(--dsw-alias-bg-layer-1, #ffffff\)/)
+  const state = STYLES.match(/\.damping-btw-minimized:hover,[^{]*\{[^}]*\}/)?.[0] ?? ''
+  assert.match(state, /background: color-mix\(in srgb, var\(--dsw-alias-bg-layer-1, #ffffff\) 94%, var\(--dsw-alias-label-primary, #15171b\) 6%\)/)
+  assert.doesNotMatch(state, /interactive-bg-hover|transparent|opacity|backdrop-filter/)
+  assert.match(STYLES, /\.damping-btw-minimized:focus-visible \{[^}]*outline: 2px solid/)
+})
+
+test('the btw window hides the goal bar inherited from the main session', () => {
+  assert.match(STYLES, /\.damping-btw-window \[data-goal-bar\] \{ display: none; \}/)
+  assert.doesNotMatch(STYLES, /^\s*\[data-goal-bar\]\s*\{/m, 'the main conversation goal bar must stay visible')
+})

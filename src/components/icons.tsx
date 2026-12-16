@@ -102,6 +102,14 @@ export function CloseIcon({ className }: IconProps) {
   )
 }
 
+export function MinimizeIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 8h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function SearchIcon({ className }: IconProps) {
   return (
     <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -127,6 +135,16 @@ export function TeamIcon({ className, ref }: IconProps) {
       <circle cx="6" cy="5.4" r="2.1" stroke="currentColor" strokeWidth="1.4" />
       <path d="M2.1 12.7c.4-2.2 1.9-3.4 3.9-3.4s3.5 1.2 3.9 3.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       <path d="M10.1 3.8a2 2 0 0 1 0 3.3M11.6 9.7c1.1.4 1.8 1.4 2 2.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function BtwIcon({ className, size = 16 }: IconProps & { size?: number }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 3.2h10a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-1.4 1.4H7.1L4.3 13v-1.8H3a1.4 1.4 0 0 1-1.4-1.4V4.6A1.4 1.4 0 0 1 3 3.2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M5.9 6.1a2.1 2.1 0 1 1 3.3 1.8c-.7.5-1.1.8-1.1 1.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="8.1" cy="10.3" r="0.7" fill="currentColor" />
     </svg>
   )
 }

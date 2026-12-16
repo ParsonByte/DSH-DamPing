@@ -8,6 +8,7 @@ import { watchSidebarContextTab } from './context-sidebar'
 import { watchPlacement } from './context-placement'
 import { watchGate } from './context-toggle-gate'
 import { registerContextCommand } from './context-command'
+import type { BtwCommandController } from './btw-command'
 import { modalStoreOf } from './context-modal-store'
 import { watchDesktopFiles } from './context-dsh-faces'
 import { watchHistoryFaces } from './context-history-page'
@@ -79,7 +80,7 @@ function styled(render: (props: Record<string, unknown>) => ReactElement | null)
   }
 }
 
-export function applyContextClient(raw: unknown): ContextRuntime {
+export function applyContextClient(raw: unknown, btw?: BtwCommandController): ContextRuntime {
   const ctx = raw as unknown as ClientCtx
   const t = ctx.locale.bind(NS)
   const kit = makeViewKit(t, ctx.locale)
@@ -156,7 +157,7 @@ export function applyContextClient(raw: unknown): ContextRuntime {
     () => [installSection()],
   ), 'dsh-damping: session panel card')
 
-  registerContextCommand(ctx, kit)
+  registerContextCommand(ctx, kit, btw)
   const ContextModal = makeContextModal(ctx, kit, settings)
   const ModalSurface = styled(props => h(ContextModal, props as never))
   ctx.slots.inject('conversation.input.overlay', () =>

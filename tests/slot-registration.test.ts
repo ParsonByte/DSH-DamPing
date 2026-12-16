@@ -325,7 +325,9 @@ test('the client plugin registers the background settings row and overlay layer'
   const settingsFace = settings.options.inject()
   assert.equal(typeof (settingsFace['background'] as { apply?: unknown } | undefined)?.apply, 'function')
 
-  const layer = captured.registrations.find(entry => entry.options.name === 'shell.overlay')
+  const layer = captured.registrations.find(entry =>
+    entry.options.name === 'shell.overlay'
+    && (entry.options as { id?: string }).id === 'damping-background')
   assert.ok(layer, 'apply registered the background overlay layer')
   if (layer.options.name !== 'shell.overlay') throw new Error('unexpected registration')
   assert.equal(layer.options.id, 'damping-background')
@@ -333,4 +335,21 @@ test('the client plugin registers the background settings row and overlay layer'
   const layerFace = layer.options.inject()
   assert.equal(layerFace['background'], settingsFace['background'])
   assert.equal(layerFace['theme'], captured.theme)
+
+  const btwWindow = captured.registrations.find(entry =>
+    (entry.options as { name?: string; id?: string }).name === 'shell.overlay'
+    && (entry.options as { id?: string }).id === 'damping-btw-window')
+  assert.ok(btwWindow, 'apply registered the btw floating overlay window')
+  const windowOptions = btwWindow.options as unknown as Record<string, unknown>
+  assert.equal(typeof btwWindow.component, 'function')
+  assert.deepEqual(windowOptions['children'], { 'damping-btw.conversation': { kind: 'single', scope: 'session' } })
+  const windowInjected = (windowOptions['inject'] as () => Record<string, unknown>)()
+  assert.equal(typeof windowInjected['minimize'], 'function')
+  assert.equal(typeof windowInjected['clear'], 'function')
+  const btwConversation = captured.registrations.find(entry =>
+    (entry.options as { name?: string }).name === 'damping-btw.conversation')
+  assert.ok(btwConversation, 'apply registered the embedded btw conversation slot')
+  assert.equal(typeof btwConversation.component, 'function')
+  assert.equal(captured.registrations.some(entry =>
+    (entry.options as { name?: string }).name === 'sidebar.right.pane.tab'), false)
 })

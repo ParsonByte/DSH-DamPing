@@ -105,7 +105,8 @@ test('the client registers the /damping command source and the context modal ove
   assert.equal(source.trigger, '/')
   assert.equal(source.name, 'damping')
   const candidates = await source.candidates?.({ sessionId: 'session-2' }, { query: 'dam', position: 'leading', signal: new AbortController().signal })
-  assert.equal(candidates?.length, 1)
+  assert.equal(candidates?.length, 2)
+  assert.equal((candidates?.[1] as { name?: string } | undefined)?.name, 'damping btw')
   assert.equal((candidates?.[0] as { name?: string } | undefined)?.name, 'damping')
   const candidate = candidates?.[0] as { label?: string; section?: string; icon?: unknown } | undefined
   assert.equal(candidate?.label, '星澜')
@@ -113,7 +114,7 @@ test('the client registers the /damping command source and the context modal ove
   assert.equal(typeof candidate?.icon, 'function')
   assert.deepEqual(await source.candidates?.({ sessionId: 'session-2' }, { query: 'zz', position: 'leading', signal: new AbortController().signal }), [])
   assert.deepEqual(await source.candidates?.({ sessionId: 'session-2' }, { query: '', position: 'trailing', signal: new AbortController().signal }), [])
-  const handled = source.onPick?.({ session: { sessionId: 'session-3' }, span: { start: 0, end: 8, draftRev: 1 } })
+  const handled = source.onPick?.({ candidate: { name: 'damping' }, session: { sessionId: 'session-3' }, span: { start: 0, end: 8, draftRev: 1 } })
   assert.equal(handled, 'handled')
   assert.equal(modalStoreOf('session-3').getSnapshot(), true)
   const matched = await source.matchEnter?.({ sessionId: 'session-4' }, '/damping')

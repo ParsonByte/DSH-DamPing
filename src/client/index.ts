@@ -15,6 +15,9 @@ import {
 import { ModelSelector } from '../components/selector'
 import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from '../core/types'
 import { applyContextClient } from '../client/context-register'
+import { createBtwNativeController } from './btw-native'
+import { registerBtwNative } from './register-btw'
+import type { ClientCtx } from './context-services'
 
 const NS = 'damping'
 
@@ -55,7 +58,9 @@ export function apply(ctx: DshClientContext): void {
     if (shortcuts === undefined || typeof shortcuts.register !== 'function') return
     scope.effect(() => registerPromptOptimizeShortcut(shortcuts, t, promptOptimizeCommand))
   })
-  const contextRuntime = applyContextClient(ctx)
+  const btwController = createBtwNativeController()
+  const contextRuntime = applyContextClient(ctx, btwController)
+  registerBtwNative(ctx as unknown as ClientCtx, t, btwController)
   ctx.effect(() => {
     void background.load()
     return () => { background.dispose() }

@@ -113,7 +113,7 @@ export type ClientCtx = Context & {
   slots: SlotsService
 }
 
-interface TriggerCandidate {
+export interface TriggerCandidate {
   name: string
   label?: string
   section?: string
@@ -127,7 +127,7 @@ export interface TokenSpan {
   draftRev: number
 }
 
-interface TriggerPick {
+export interface TriggerPick {
   candidate: TriggerCandidate
   session: { sessionId: string }
   position: string
@@ -135,7 +135,23 @@ interface TriggerPick {
   span: TokenSpan
 }
 
-type SourcePickOutcome = 'handled' | undefined
+export interface SubmitEnvelope {
+  readonly attachments: number
+}
+
+export interface TriggerCommandClaim {
+  readonly name: string
+  readonly token: string
+  readonly hint?: string
+  readonly attachments?: boolean
+  submit(
+    args: string,
+    actx: unknown,
+    attachments: readonly unknown[],
+  ): Promise<{ readonly kind: 'success' | 'error'; readonly text?: string }>
+}
+
+export type SourcePickOutcome = 'handled' | { readonly claim: TriggerCommandClaim } | undefined
 
 export interface InputTriggersFace {
   registerSource(src: {
@@ -151,6 +167,7 @@ export interface InputTriggersFace {
       session: { sessionId: string },
       line: string,
       signal: AbortSignal,
+      envelope: SubmitEnvelope,
     ): Promise<SourcePickOutcome>
   }): () => void
 }
