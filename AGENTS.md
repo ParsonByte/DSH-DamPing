@@ -24,8 +24,7 @@ directory.
   compaction backend and, when `tools` and `systemPrompt` are available, registers the
   `compress_context` tool and the `dsh-damping:compaction-warning` dynamic context. No
   compaction HTTP route is added; the supervisor is driven only by Host events and Config.
-- DamPing has five narrow HTTP surfaces plus one authenticated prompt-optimization POST:
-  the custom background routes and the read-only
+- DamPing has a narrow set of authenticated HTTP surfaces: the custom background routes and the read-only
   overview, request-log, session, and context-window aggregate routes. The context data
   plane adds authenticated POST routes under `/api/dsh-damping/context/*` (detail, delta, facts,
   history, heads, commands, snapshot, overview, fleet, skills, attachment, backfill) served
@@ -33,9 +32,15 @@ directory.
   optimizer adds POST `/api/dsh-damping/prompt/optimize`, accepting a session id, a bounded
   draft, and optional bounded image inputs (admitted through official `ctx.attachments`) and
   returning text from the session's own selected model via official `ctx.llm.stream` without
-  persisting prompt text or generated output. It has no
-  database, telemetry, or analytics. It never adds authentication or authorization logic and
-  relies on DSH's live Peer and source checks. Do not broaden these surfaces ahead of a
+  persisting prompt text or generated output. The `/damping btw` side-question feature adds no
+  HTTP route: the Client forks an `origin: 'side'` child Session through DSH's public
+  `sessions.fork`, shows it in a plugin-owned floating overlay window (draggable/resizable
+  header and corner; embeds official `conversation.content`), and sends the question through
+  the official session prompt. Host
+  policy removes inherited tools from every `origin: 'side'` Agent and denies residual side
+  tool calls. It has no database, telemetry, or analytics. It never adds authentication or
+  authorization logic and relies on DSH's live Peer and source checks. Do not broaden these
+  surfaces ahead of a
   concrete need. When one is introduced, record its design in this file and add the matching
   security rule first.
 - Do not rebuild the earlier skeleton or any older implementation from memory. The current
@@ -91,7 +96,11 @@ directory.
   `/api/dsh-damping/background` and `/api/dsh-damping/background/meta`. This keeps the asset
   across Desktop's random loopback port changes and across browsers connected to the same Host.
 - The background layer is rendered through `useDocumentPortal` into its own fixed, z-index -1
-  subtree at the document body. It never reads or edits another plugin's DOM. The main DSH
+  subtree at the document body. It never reads or edits another plugin's DOM. DSH marks
+  `body > [data-document-portal] > *` as `-webkit-app-region: no-drag` on macOS and Electron
+  computes drag regions by geometry rather than stacking, so keep the background layer and
+  all descendants at `-webkit-app-region: initial !important`; otherwise the full-viewport
+  portal subtracts the main window's native titlebar drag row even with `pointer-events: none`. The main DSH
   canvas is made translucent only through `ctx.theme.overrideTokens`; the override layer is
   installed only after the selected media has loaded and is kept while a replacement or
   removal fades out. Replacements preload before crossfading; removal fades out before the
@@ -311,6 +320,63 @@ directory.
   attachment itself (filename/dimensions/resolution/screenshot quality) and instructs the model
   to turn relevant image elements into professional, natural, conversational instructions an AI
   can execute directly from the user's goal.
+  `/damping btw` side questions (alias `/btw`) reuse DSH's native Chat inside a plugin-owned
+  floating overlay window and add no plugin HTTP route. On the Client,
+  `src/client/btw-native.ts` owns the native side-session controller: it serializes starts per
+  main Session, maps each main Session to one reused side child, creates a child through public
+  `ctx.sessions.fork({ sessionId, origin: 'side' })`, seeds the initial question through a
+  retained child Session's official `prompt([{ type: 'text', text }], 'queue')`, and stores an
+  in-memory `BtwWindowSnapshot` (`ownerSessionId`, `childId`, `minimized`) per main Session. The
+  overlay follows the on-screen Session via `sidebarRight.mounted`; attaching also migrates and
+  closes legacy Sidebar-hosted `damping-btw` tabs so no obsolete pane lingers.
+  `src/client/register-btw.ts` registers the resource provider (retaining only the addressed
+  child with the `conversation` facet and folding inherited history while mounted), a
+  `damping-btw.conversation` session-scoped slot, and two root `shell.overlay` entries:
+  `damping-btw-window` (which declares a session-scoped `damping-btw.conversation` child) and
+  `damping-btw-minimized` (the bottom-right restore pill). Do not register a
+  `sidebar.right.pane.tab` or `sidebarRightTabs` kind anymore; the plugin owns only the window
+  frame, never the Chat UI. `src/components/btw-tab.tsx` renders the window layer and embeds the
+  official `conversation.content` factory in its `embedded` Chat view through
+  `renderSlot('conversation.session', { view: 'chat' })`. The header is drag-movable and the
+  bottom-right corner is resizable; a native window capture-phase `pointerdown` listener starts
+  header/resize gestures before React's delegated events, and the active gesture listens on
+  `window` in the capture phase for `pointermove` / `pointerup` / `pointercancel`
+  (window-level listeners, not header-only) while still setting pointer capture. Keep the background layer's `pointer-events: none` on the
+  layer and every descendant so background media, scrims, and portals never intercept the drag
+  area; `usePresence` plus a `useLayoutEffect` GSAP timeline fades/rises the window on open or
+  restore, fades/shrinks it toward the restore pill on minimize, and fades it out on
+  clear-and-close before unmount; honor `useReducedMotion()` and kill tweens on cleanup; the initial rectangle is roomy and right-centred
+  (`defaultBtwWindowRect`). Its only header controls are a horizontal-line **Minimize** icon and
+  an **× Clear-and-close** icon. Minimize hides the window without touching the
+  right Sidebar and shows a bottom-right “旁问” restore pill; clicking the pill restores the same
+  side child. Clear-and-close is serialized with starts for the same main Session, removes the
+  window state and child mapping immediately so the window truly closes, then stops/archives
+  the old child through `uiWorkspace.archiveSession(old, { stopActivity: true })` when available
+  (otherwise cancel); the next start forks a fresh child. Minimize focuses the main
+  Session's composer through `conversation.input.for(binding.ctx).focus()` with a blur fallback.
+  The window's failed resource state offers a remounting Retry and its `none` state reports
+  unavailable. A forked side Session inherits the main Session's `goal` projection, so DSH's
+  GoalDock (`conversation.input.dock`) would show its goal bar above the side-question composer;
+  keep `.damping-btw-window [data-goal-bar] { display: none; }` scoped to our window and never
+  hide the main conversation's bar. `src/client/btw-command.ts` supplies the `damping btw` candidate, line parser,
+  `CommandClaim`, and menu-pick claim; `src/client/context-command.ts` exposes both the
+  `/damping` and `damping btw` candidates from the same `damping` (`星澜`) source at order 1 so
+  they share one `星澜` section. Typing `/damping btw <question>` (menu alias `damping btw`) or
+  the `/btw <question>` alias returns a `CommandClaim` whose token matches the typed prefix;
+  picking the row returns a claim that turns the token into DSH's composer command chip, so the
+  question is entered in DSH's own composer. `src/core/btw.ts` holds the shared command
+  constants. Side children are real DSH sessions hidden from the left list by `origin: 'side'`;
+  DSH owns their logs and layout, and the main Session log, context, model, and preset are never
+  modified. Both the usage aggregates (`OverviewService.readAll`) and the insight corpus scan
+  (`scanEntriesOf`) must exclude `origin: 'side'` children: side forks inherit the main history,
+  so including them duplicates the main Session as a project-session card and double-counts
+  tokens and cost.
+  `src/host/btw-side-policy.ts` applies read-only Host policy to every `origin: 'side'` Agent:
+  for existing and created agents it calls `agent.ctx.tools.restrict({ allow: [] })`, registers
+  a root `tools.guard` that denies residual side-agent tool calls with `DAMPING_BTW_READ_ONLY`,
+  and adds a read-only `dsh-damping:btw-side-policy` system prompt section. All copy is
+  localized in `src/i18n/messages.ts` and the toolbar styles in `src/styles/styles.ts` use only
+  DSH theme tokens.
 - The context data plane uses the existing layers, not a separate top-level directory. Host fold/projection/route modules live in `src/host/` (entry
   `src/host/context-host.ts`; its insight overview router is `src/host/insight-overview.ts`);
   shared wire contracts, estimates, the price book and helpers live in `src/core/`
@@ -405,6 +471,9 @@ layers (see the table below).
 | `src/host/handoff-notes.ts` | Hashed-session handoff note persistence under the plugin data directory |
 | `src/host/compaction-hard-truncate.ts` | Last-resort DSH surface-replacement hard truncation fallback |
 | `src/host/prompt-optimize.ts`, `src/core/prompt-optimize.ts` | Authenticated prompt optimization Host route, official `llm.stream` call, limits and message contract |
+| `src/host/btw-side-policy.ts` | Host read-only policy for `origin: 'side'` Agents: tool restriction/guard and prompt section |
+| `src/client/btw-native.ts`, `src/client/register-btw.ts`, `src/components/btw-tab.tsx` | Native side-conversation controller, resource provider, and plugin-owned floating window (drag/resize; header Minimize/Clear) embedding official `conversation.content` |
+| `src/client/btw-command.ts`, `src/core/btw.ts` | `/damping btw` (and `/btw` alias) slash-menu candidate, claim parsing, and shared command constants |
 | `src/client/prompt-optimize.ts`, `src/client/prompt-optimize-shortcuts.ts`, `src/components/prompt-optimize-button.tsx` | Client prompt-optimization fetch/error mapping, editable DSH shortcut registration/action dispatch, and composer activity button with pause/resume typewriter, revert and failure states |
 | `src/host/insight-overview.ts` | Pre-aggregated overview/fleet/heads routes over the folded corpus |
 | `src/core/context-types.ts` | Shared context/fleet wire contracts; `price-book.ts` holds the models.dev cost book |
@@ -588,6 +657,14 @@ npm run verify
      Context panel; exercise range switching, the heatmap day filter, and the context browser.
   6. Exercise the `/damping` slash command modal, the session panel Context card, an assistant
      reply's context jump button, and the dsh-damping preferences card under Plugins.
+  7. Exercise `/damping btw <question>` (and the `/btw` alias) plus the slash-menu
+     `旁问 damping btw` entry: confirm the plugin's floating window embeds DSH's native Chat
+     page and composer at a right-centred default rect, dragging and corner-resizing work, the
+     header has horizontal-line Minimize and × Clear-and-close icons, incoming streaming works, Minimize
+     closes the window without docking/collapsing the Sidebar and shows the “旁问” restore pill
+     at the bottom-right, clicking that pill restores the window, Clear and close archives the side
+     child and closes the window (no new window), no tools are offered or executed, and the main transcript,
+     context, model, and preset stay unchanged.
 
 - Do not treat a smoke test, bundle install, or slot registration as proof of the user-visible
   result. Record which checks and themes were actually verified.

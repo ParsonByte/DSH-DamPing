@@ -69,11 +69,12 @@ that handles identity, credentials, secrets, or authorization decisions.
     arguments, message bodies, or raw tool results; only lengths, counts, ids, and labels leave
     the Host. Titles, tool names, and labels remain untrusted React text.
 - Model selection is delegated to DSH's public Client services. DamPing never reads provider
-  credentials, calls provider APIs directly, collects analytics, or writes session logs
-  directly (prompt optimization delegates only to official Host `ctx.llm.stream`). Its only
-  Session-mutating path is the Host auto-compaction supervisor delegating to DSH's public
-  `ctx.compaction` service; the official compaction backend owns the summary, events, locks, and
-  persistence.
+  credentials, calls provider APIs directly, collects analytics, or writes main-session logs
+  directly (prompt optimization delegates only to official Host `ctx.llm.stream`; side questions
+  delegate only to DSH's public side-session fork, session prompt, and native conversation UI).
+  Its only Host-side Session-mutating path is the auto-compaction supervisor delegating to
+  DSH's public `ctx.compaction` service; the official compaction backend owns the summary,
+  events, locks, and persistence.
 
 - DamPing also has a Host-only proactive compaction supervisor:
   - It adds no HTTP route, accepts no Client-supplied session id, range, prompt, or model, and is
@@ -160,6 +161,46 @@ that handles identity, credentials, secrets, or authorization decisions.
     returned text through official `inputActions.setDraft`, keeps the original draft intact on
     failure, aborts pending requests on unmount, ignores stale responses, and never overwrites
     manual edits or attachment changes made while optimization is pending.
+  - `/damping btw` side questions add no plugin HTTP route and no plugin-owned persistence.
+    The Client asks official `ctx.sessions.fork` for an `origin: 'side'` child Session of the
+    current main Session (DSH records `parentSession`, copies the conversation, hides it from
+    the left list, and owns its storage). The controller keeps an in-memory window snapshot per
+    main Session and shows a plugin-owned floating overlay window; the window embeds the plugin
+    resource `dsh-resource://damping-btw/session/<childId>` through `useResource`. The resource
+    provider retains only that addressed child with the `conversation` facet, keeps inherited
+    history folded while mounted, and releases it when the window unmounts. The window embeds
+    the official `conversation.content` factory with the Chat view and `conversation.session`
+    slot; never build a plugin input, message renderer, or transcript from session text. The
+    plugin owns only the window frame (drag header, bottom-right resize, header icons); it no
+    longer registers or uses a right-Sidebar tab, and attach closes legacy `damping-btw`
+    Sidebar tabs during migration.
+    - The client controller maps a main Session to its existing side child for reuse and never
+      accepts provider, model, reasoning effort, tools, file paths, or credentials from the
+      Client. The initial question is sent only through the child Session's official
+      `Session.prompt([{type:'text', text}], 'queue')`. Slash-menu picks return a DSH
+      `CommandClaim` so DSH's composer collects the question in its native input before that
+      submit. The `/damping btw` candidate shares the existing `damping` slash source and
+      `星澜` section with `/damping`; `/btw` is accepted only as an alias.
+    - The Host applies a read-only policy to every `origin: 'side'` Agent: on creation it
+      calls the agent-scope `tools.restrict({ allow: [] })` to remove all inherited tools, and
+      a monotonic `tools.guard` denies any residual tool call from a side Agent with
+      `DAMPING_BTW_READ_ONLY`. A dedicated system-prompt section states the read-only rule.
+      The child Agent may answer through its normal model route and is persisted by DSH as a
+      side conversation; it must never modify the main Session, main Session surfaces, main
+      context, model, preset, or tools. Never log or upload side question or answer text.
+    - **Minimize** is the header's horizontal-line icon button. It only marks the in-memory
+      window snapshot minimized and hides the window; it must not open, dock, collapse, or
+      otherwise alter the DSH right Sidebar. A root `shell.overlay` “旁问” restore pill next to
+      the bottom-right right-Sidebar entry restores the same side child; the state is keyed to
+      `sidebarRight.mounted` and contains no question/answer text. It focuses the main Session
+      composer through `conversation.input.for(binding.ctx).focus()` with a blur fallback.
+      **Clear and close** is the header's × icon button: it removes the window snapshot and child
+      mapping immediately so the window truly closes, then stops/archives the old child through
+      official `uiWorkspace.archiveSession(..., { stopActivity: true })` when available
+      (otherwise it calls the official session cancel). The next `/damping btw` forks a fresh
+      side child. The window's initial rect is roomy and
+      right-centered in memory; no route, disk write, or persisted question/answer store belongs
+      to this flow.
   - Host-owned external catalogues stay server-side: the models.dev price book and npm version
     lookup are fetched by the Host with a TTL and persisted under
     `$DSH_HOME/storages/dsh-damping/`; the browser never receives the price table. The
