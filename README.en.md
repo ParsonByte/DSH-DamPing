@@ -1,27 +1,26 @@
 <p align="center">
-  <img src="icon.svg" alt="DamPing icon: two stacked blue-violet rounded panes with a wave line" width="88" height="88">
+  <img src="icon.svg" alt="星澜 icon: two blue-violet rounded windows with a wave" width="88" height="88">
 </p>
 
 <h1 align="center">DamPing · 星澜</h1>
 
 <p align="center">
-  <strong>Make DSH work better — and feel more like yours.</strong>
+  <strong>Make DSH smoother — and more yours.</strong>
 </p>
 
 <p align="center">
-  DamPing is a UI and interaction upgrade for DeepSeek Harness.<br>
-  It brings model selection, a Codex-style reasoning slider, agent teamwork, persistent static or dynamic custom backgrounds, and the ECharts-powered DamPing usage workbench into one focused, polished experience.
+  DamPing (星澜) is a UI, interaction, and local-insight plugin for DeepSeek Harness. It brings model and reasoning controls, agent teamwork, persistent custom backgrounds, the 星澜 usage workspace, and a replayable context / team workbench together in one restrained, theme-aware experience.
 </p>
 
 <p align="center">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green.svg">
   <img alt="DSH 0.3.0-rc.2" src="https://img.shields.io/badge/DSH-0.3.0--rc.2-5b6ef5.svg">
   <img alt="Node.js 24+" src="https://img.shields.io/badge/Node.js-24%2B-339933.svg">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-7.0-3178C6.svg">
+  <img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7.0-3178C6.svg">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg">
   <img alt="GSAP 3.15" src="https://img.shields.io/badge/GSAP-3.15-88CE02.svg">
   <img alt="ECharts 6" src="https://img.shields.io/badge/ECharts-6-5470C6.svg">
-  <img alt="Runtime dependencies: none" src="https://img.shields.io/badge/runtime_deps-none-brightgreen.svg">
+  <img alt="Runtime dependencies: zod and schemastery" src="https://img.shields.io/badge/runtime_deps-zod_%2B_schemastery-3178C6.svg">
 </p>
 
 <p align="center">
@@ -29,159 +28,163 @@
 </p>
 
 <p align="center">
-  <a href="#what-is-damping">What it is</a> ·
+  <a href="#what-it-is">What it is</a> ·
   <a href="#core-capabilities">Core capabilities</a> ·
-  <a href="#install-and-reload">Install &amp; reload</a> ·
-  <a href="#usage">Usage</a> ·
-  <a href="#development">Development</a> ·
-  <a href="CHANGELOG.en.md">Changelog</a>
+  <a href="#the-star-workspace">Star workspace</a> ·
+  <a href="#context-and-team">Context &amp; Team</a> ·
+  <a href="#install-and-reload">Install</a> ·
+  <a href="#development">Development</a>
 </p>
 
-## What is DamPing
+## What it is
 
-DamPing is more than a reasoning slider. It is a focused enhancement layer for the everyday DeepSeek Harness interface: making frequent controls quicker to reach while letting the workspace feel more like your own.
+DamPing (星澜) is more than a reasoning slider: it is a layer of enhancements around the everyday DeepSeek Harness interface. It makes frequent controls more comfortable, usage and context reviewable, and the interface more personal.
 
-It works across several high-traffic surfaces in DSH:
+It covers six high-frequency DSH entry points:
 
-- **The model seat in the composer.** A Codex-style panel replaces the ordinary model menu and gathers model switching, reasoning effort, and agent teamwork in one place. Effort levels, names, models, and providers all come from DSH's directory snapshot—there is no local effort table and nothing is written for a capability the model did not publish.
-- **Custom backgrounds in Settings.** A **Background** row in **Settings → General Settings → General** turns static images and dynamic media into a persistent DSH background, stored by the current Host and served over an authenticated same-origin endpoint.
-- **The DamPing menu in the sidebar.** A global **星澜** (DamPing) entry with a linear monochrome mark sits below **More**. Activating it opens a floating submenu in DSH's menu material with four icon-and-text entries—**Overview**, **Requests**, **Sessions**, and **Context**—that switch the corresponding section of the DamPing main panel.
-- **The DamPing usage workbench.** The sidebar's **星澜** menu exposes Overview, Requests, Sessions, and Context: **Overview** shows token usage, cache hits, estimated cost, period deltas, trends, Token mix, and period insights; **Requests** lists request details, model speeds and cost, plus 53-week daily usage; **Sessions** analyzes projects, models, tool usage, time-of-day patterns, and session shapes, with session profiles in a dialog; **Context** shows the context window, cache, a live hierarchical composition treemap, and a timeline with switchable metrics. Everything comes from local session records, and cost is a local estimate.
+- **The model seat in the composer.** A Codex-style model panel that combines model switching, reasoning effort, and agent teamwork controls in one place. Effort levels, names, models, and providers come from DSH directory snapshots; there is no local effort table.
+- **Custom backgrounds in Settings.** A Background row under **Settings → General Settings → General** for static images and animated media, persisted by the current Host and served through authenticated same-origin routes.
+- **The 星澜 sidebar workspace.** A 星澜 entry below More in the sidebar opens a floating menu for **Overview / Requests / Sessions / Context**.
+- **Context and Team workbenches in conversations.** Context and Team tabs at the top of the conversation views, a Context tab in the right sidebar, a collapsible 星澜 card in the session panel, and a context jump action on assistant replies.
+- **The `/damping` modal.** Type `/damping` or pick 星澜 damping from the `/` menu to open a centered current-composition and context-browser modal.
+- **Plugin preferences.** Under **Plugins → dsh-damping → Configuration** you can change panel placement, insight visibility, default views, sorting, balance source, and system-prompt prefix/suffix. Changes persist through DSH Config / `configForms` and apply immediately.
 
-Every extension stays on DSH's public contracts: theming uses host tokens, model capabilities come from the directory snapshot, background assets live in their own data directory, and usage statistics are aggregated read-only in the Host process. DamPing never accesses account balances, platform tokens, or external billing APIs, and never uploads session content. DamPing shadows `conversation.input.model` at `priority: -1` without redeclaring its child slots, so extensions other plugins append to the official menu do not appear while DamPing owns the seat; disabling or uninstalling restores the official selector and extensions automatically.
-
-It targets DSH `0.3.0-rc.2`; the npm package name is `dsh-damping`, the English product name is **DamPing**, and the Simplified Chinese UI displays it as **星澜**.
-
-The icon stacks two blue-violet rounded panes to express 层澜 ("layered waves"): the pale back pane reads as a replaceable custom background, while the stronger front pane carries a white flowing wave and an interface stroke, like a carefully arranged DSH panel. It keeps the original blue-violet palette while expanding DamPing from a single reasoning slider into a multi-layer upgrade for the DSH interface.
+Every extension uses public DSH contracts: theme tokens for styling, directory snapshots for model capabilities, a dedicated data directory for backgrounds, and read-only aggregation of local session logs on the Host. DamPing never reads account balances, platform tokens, or external billing APIs, and never uploads conversation content. Its model selector shadows `conversation.input.model` at `priority: -1` without redeclaring the official child slots; disabling or removing the plugin restores the official selector automatically. Targets DSH `0.3.0-rc.2`. npm package: `dsh-damping`; Chinese product name: **星澜**; English product name: **DamPing**.
 
 ## Core capabilities
 
-| Area | Where | What you can do |
+| Module | Where | What you can do |
 | --- | --- | --- |
-| Models and reasoning | Composer → model panel | Switch and search models, adjust reasoning effort by drag or keyboard, and reset to the model default. |
-| Agent teamwork | Model panel top-right / composer left | Turn teamwork on in one click, disable it behind a risk acknowledgement, and see its active status in the composer. |
-| Custom background | Settings → General Settings → General → Background | Choose, preview, apply, replace, and remove a persistent static or dynamic background. |
-| DamPing menu | Global panel list → 星澜 | Open the floating submenu and switch between Overview, Requests, Sessions, and Context. |
-| Overview | 星澜 → Overview | See tokens, cache, and estimated cost; compare with the previous period; switch Token / Cost / Calls trends; explore the Token mix donut, period insights, models used, and recent sessions. |
-| Requests | 星澜 → Requests | Explore request / token / cost KPIs, a three-metric trend, model speeds and cost, the 53-week heatmap, and searchable request details. |
-| Sessions | 星澜 → Sessions | Analyze session metrics, project and model distributions, tool usage and cost, the time-of-day heatmap, and session shapes; open a session profile dialog from any row. |
-| Context | 星澜 → Context | Explore the context window, cache and estimated cost, a live hierarchical treemap, categorized items, and a Context / Output / Cache hit rate timeline. |
-| Native feel and accessibility | Across all of the above | Follow DSH light/dark themes, use the keyboard, keep focus predictable, and respect reduced motion. |
+| Models & reasoning | Composer → model panel | Switch and search models, drag or use keys to set reasoning effort, and restore the model default. |
+| Agent teamwork | Top-right of the model panel / left of composer | Enable in one click; confirm before disabling; see enabled status in the composer. |
+| Custom background | Settings → General Settings → General → Background | Choose static or dynamic media, preview, apply, replace, and remove a persistent background. |
+| 星澜 menu | Sidebar panel list → 星澜 | Open the floating menu and switch between Overview, Requests, Sessions, and Context. |
+| 星澜 workspace | 星澜 → Overview / Requests / Sessions / Context | Explore token usage, cost estimates, trends, model speed, heatmaps, session profiles, context treemaps and timelines; four pages embed context insight cards. |
+| Context & Team | Conversation tabs / right sidebar / `/damping` / session panel / assistant action | Inspect context composition, diffs, history, files and commands; view agent network, collaboration timeline and tasks; open context beside chat or in a modal. |
+| Preferences | Plugins → dsh-damping → Configuration | Configure context entry placement, Team tab, session card, insight visibility, default range / granularity / metric, sorting, and system-prompt prefix/suffix. |
+| Native feel & accessibility | All surfaces | Follows DSH light/dark themes; keyboard operable; predictable focus and dialogs; respects reduced motion. |
 
 ### Models and reasoning control
 
-- A reasoning slider that feels alive: a 20px track, 28px white knob, and 10px inset. Click, drag, or use `←` / `→` / `↑` / `↓`, `Home`, and `End`; dragging previews live, releasing snaps and commits.
-- The fill gradient moves from a blue-cyan start through the current effort level, with a blue-violet peak layered on at the top level. Twenty-two deterministic stardust particles travel inside the filled layer behind the knob; their density and speed grow with effort.
-- Models are grouped by provider with names, badges, and a checked current row. More than four models reveals a search field that supports arrow keys, `Home` / `End`, and `Enter`.
-- Loading, empty catalogs, partial provider failures, directory failures, empty search results, and missing reasoning metadata each have their own state, explanation, and retry path. The reset button restores the current model's default effort.
+- A breathing blue-violet reasoning slider: 20px track, 28px white knob, 10px inset geometry; supports click, drag, and `←` / `→` / `↑` / `↓`, `Home`, `End`; snaps and commits on release.
+- The fill gradient runs from bright blue-cyan at the lowest level toward blue-violet at the highest; 22 deterministic particles travel only inside the filled layer behind the knob, growing in density and speed with effort.
+- The model list groups by provider and shows names, badges and the current selection. Search appears when there are more than 4 models, with Arrow keys, `Home` / `End`, and `Enter`.
+- Loading, empty directory, partial provider failure, directory failure, no search results, and missing reasoning metadata each have distinct states, explanations and retry actions. Reset restores the current model's default effort.
+- Model selection, effort and team state come from DSH session projections and directory services. The plugin stores no selection state of its own and never invents capabilities the model did not publish.
 
 ### Agent teamwork
 
-- The round teamwork button at the top-right of the model panel reads the standard `agentTeam` session projection and saves through `remote.agentTeams.setEnabled`. When teamwork is off, one click enables it; when it is on, another click opens the disable confirmation.
-- The disable confirmation mirrors DSH's official risk confirmation with local markup and official theme tokens: warning icon, explanation, required acknowledgement checkbox, and primary action. It cannot be confirmed before "I understand these risks and want to continue" is checked.
-- The dialog supports `Escape`, mask click, and cancel, traps and restores focus, locks while saving, and keeps failures inline. The button changes state only after the projection updates. While enabled, a standalone static "Teamwork" status label and icon appear in the left composer tool row.
+- The round teamwork button at the top-right of the model panel reads the standard `agentTeam` session projection and saves through `remote.agentTeams.setEnabled`. When off, one click enables it; when on, clicking again opens the disable confirmation.
+- The confirmation mirrors DSH's official risk dialog: warning icon, explanation, required acknowledgement checkbox and primary action, all built from local markup and official theme tokens. Disabling stays unavailable until “I understand these risks and want to continue” is checked.
+- The dialog supports `Escape`, mask click and Cancel, traps and restores focus, locks while saving, and shows failures inline. The button changes only after the projection updates. While enabled, a static “Agent teamwork” label and icon appear to the left of the composer.
 
 ### Custom DSH background
 
-- Supports static `PNG / JPEG / WebP / AVIF / BMP / SVG / ICO` and dynamic `GIF / APNG / animated WebP / MP4 / WebM`. Formats come from actual file bytes rather than file extensions, and the limit is 25 MB per file.
-- Ultra-wide and low-resolution media scale to cover and center-crop the window; dynamic media loops. Under `prefers-reduced-motion`, dynamic backgrounds pause and the default DSH surface returns.
-- The picker accepts a dropped or selected local file and waits for a decoded preview before **Apply background** unlocks. You can replace the background or confirm before removing it. Pending saves can be cancelled and time out after 60 seconds; preview and save failures stay inline and never silently overwrite the current background.
-- The current DSH Host stores the active asset under `$DSH_HOME/data/dsh-damping/background` and serves it over an authenticated same-origin route. It survives page reloads and restarts and is shared by browsers connected to that Host. Media travels only between the local Host and the current page and is never uploaded remotely.
-- While a background is active, the interface reveals it through DSH theme token overrides. Scrim and label tokens are contrast-tested against pure-black/pure-white extremes so text stays readable in both themes.
+- Static `PNG / JPEG / WebP / AVIF / BMP / SVG / ICO` and animated `GIF / APNG / animated WebP / MP4 / WebM` are supported. Formats are detected from actual bytes rather than extensions; each file is limited to 25 MB.
+- Wide or low-resolution media covers the window and is center-cropped; animated media loops. With “Reduce motion” enabled, animation pauses and the default DSH interface returns.
+- The picker supports drag-and-drop or local file selection, shows a decoded preview before **Apply background**, and supports Replace, confirmed Remove, Cancel-while-saving, and a 60-second timeout. Preview and save failures appear in place.
+- The current DSH Host stores the background under `$DSH_HOME/data/dsh-damping/background` and serves it through authenticated same-origin routes. It survives reloads and restarts and is shared by browsers connected to the same Host. Media travels only between the local Host and the current page.
+- While a background is active, the interface reveals it through DSH theme tokens. Scrim and label tokens are contrast-checked against pure-black / pure-white extremes so light and dark themes stay legible.
 
 ### Native feel and accessibility
 
-- Panels use DSH menu material, label tokens, and CSS anchor positioning; copy follows DSH between Simplified Chinese and English.
-- The slider uses `role="slider"`, `aria-valuetext`, `aria-disabled`, `aria-busy`, and a visible focus ring. `Escape` backs out one layer at a time, and dialogs and panels return focus to their trigger.
-- Non-chart orchestrated motion runs on GSAP core: slider and fill position, press feedback, stardust, peak fade, trigger chevron, panel transitions, teamwork confirmation, background picker, and data-dialog entrance. Charts are rendered by ECharts 6—trend bar charts, usage heatmaps, session distributions and shape, the Token mix donut, the context treemap, and the request timeline. They read DSH theme tokens, repaint when the theme changes, merge data updates smoothly, skip unchanged refreshes without replaying entrance animations, and disable transitions under `prefers-reduced-motion`; data tables remain available in accessible dialogs.
-- While loading, the trigger chevron stays in place and a fine ring lights around it. Failed, interrupted, or closed operations never leave stale previews or a fabricated saved state.
+- Surfaces use DSH menu materials, label tokens and CSS anchor positioning. Copy follows the DSH Simplified Chinese / English setting.
+- Sliders use `role="slider"`, `aria-valuetext`, `aria-disabled`, `aria-busy` and visible focus rings. `Escape` steps back through layers, and dialogs and panels return focus to their trigger.
+- GSAP core drives non-chart choreography; ECharts 6 renders charts on demand, reads DSH theme tokens, repaints on theme changes, merges animated data updates, and skips animation when an unchanged refresh has the same option signature. Under `prefers-reduced-motion`, transitions stop while data tables remain available in accessible dialogs.
+- While loading, the trigger arrow stays in place with a thin ring around it. Failed requests, interrupted selections, or closing during a selection never leave stale previews or fake saved state.
+
+## The 星澜 workspace
+
+### Sidebar entry and Overview
+
+- A 星澜 entry with a line-style monochrome icon sits below **More** in the sidebar panel list. It opens a floating menu in the same material as DSH menus, with **Overview / Requests / Sessions / Context** entries and icons.
+- **Overview** shows total tokens, input/output, cache reads and hit rate, sessions, calls, and **estimated cost**, with period-over-period deltas where comparable. **Token usage trend** switches between Tokens, Cost, and Calls. The **Token mix** donut breaks down uncached input, cache reads, cache writes, and output. **Period insights** summarizes the top model, busiest session, cache savings, and average cost per call. Models used and recent sessions follow.
+- Five ranges are supported: Today / 24 hours / 7 days / 30 days / All, with manual refresh and background refresh every 15 seconds. ECharts renders trend bars with tooltips for period, tokens, calls and estimated cost; data tables open in centered dialogs.
+- Visited sections stay mounted, preserving range, filters, expansion and scroll position. Range switches or failed refreshes keep the last data; background failures show a retryable non-blocking alert. Silent refresh pauses while the pointer or keyboard focus rests in content, or while the section is hidden.
+
+### Requests and Sessions
+
+- **Requests:** six cards show request count, tokens, cache hit rate, output speed, average duration, and estimated cost. Trends switch among Tokens / Cost / Requests. **Model speed** summarizes output speed, first-token latency, average duration and estimated cost. The **usage heatmap** covers the last 53 weeks for tokens or requests and opens a 371-day table. Request details support search, model filtering, 40-row show-more batches, and a latest-200 limit; on narrow containers rows become labelled card grids.
+- **Sessions:** cards show session count with median / p90 per-session tokens, tokens, cache reads, active time, projects, and estimated cost. **Projects & models**, **Tool usage / By time of day**, and **Session shape** use ECharts and stay mounted when tabs switch. **Top sessions** and **Project sessions** cards open a **Session profile** dialog with token/call/tool/cache/duration/cost stats, token breakdown, and model shares.
+- Request duration, first-token latency and speed are derived from `assistant/message`, `step/start` and stream timestamps; missing timing data renders as “—”. DSH session logs contain no official bills, failures or retry status, and the pages never fabricate them.
+
+### Context insight cards embedded in the four pages
+
+- **Overview** includes a native **Activity** card: a fluid 26-week calendar heatmap that fills the card width, aligns month and weekday labels, and shows the covered range and active days in the footer.
+- **Sessions** embeds **Skills loaded** and **Commands run** tallies (first 6 rows plus a remaining count) and searchable, sortable, groupable **Project sessions** cards. Project sessions list all top-level sessions by workspace project (subagent usage folds into its parent and is not shown as separate rows) and do not follow the page usage range.
+- **Context** embeds a per-session **Token Stats** billing-composition donut for system prompt, tool definitions, user messages, injected context, skill injection, tool calls, reasoning and answers.
+- These cards use native 星澜 card styling with no separate heading, range bar, or divider. They render only after the page snapshot exists, show a synchronized busy state while the page or insights refresh, and refetch when page auto-refresh invalidates the overview source.
+
+## Context and Team
+
+### Conversation tabs and the right sidebar
+
+- The conversation views gain two top tabs: **Context** and **Team**.
+  - **Context:** session stats, token stats, timing stats, current context, a per-request timeline, context browser (expandable prompts, messages, reasoning, tool arguments and results, system-prompt sections and diffs), context events, file activity, and command runs.
+  - **Team:** agent network, cross-agent collaboration timeline, collaboration tasks, and event inspection, with a native stats bar for running agents, messages, and related numbers.
+- **Right sidebar Context panel:** choose Context in the right sidebar tab guide to open the same context panel beside chat. It shares its data source with the conversation view and can switch placement as needed.
+- **Session panel 星澜 card:** collapsible, showing current context usage, a percentage pill, delta / timeline steps, and a four-column tool / command / skill / sub-agent summary for quick review during a session.
+
+### Command, modal, and reply jump
+
+- Type `/damping` or choose it from the `/` menu to open a centered command modal that reuses the current context composition and context browser. The title is 星澜; it uses the brand's multi-hue category palette and consistent rounded cards.
+- Each assistant reply's action row has a context jump button that opens the context side panel or Context tab at the matching step.
+- All data tables and detail dialogs share the same accessible interaction: `role="dialog"`, `aria-modal="true"`, mask / close button / `Escape` dismissal, a Tab focus trap, and focus restoration on close; content scrolls inside the dialog without shifting the page.
+
+### Folding, history, and replay
+
+- The Host reads session logs with one event-shape-driven fold and registers three `sessionProjections` units: `dampingContextTimeline`, `dampingContextHeaders`, and `dampingContextActivity`.
+- Compaction, pruning and replacement events archive removed context nodes and keep each request's historical composition. Complete historical requests, events, surface nodes, archives, file operations, commands and spans are backfilled on demand from durable logs through paged detail / history / delta / facts routes.
+- Context data is read-only and never writes to logs. After the first successful load the selected session stays pinned, so the 8-second background refresh never jumps to another session. Switching sessions or refresh failures keep the previous data with the displayed scope labelled and allow retry.
+- All surfaces use DamPing's own plain CSS and local UI components (`src/components/ui-kit.tsx`); styles live in the single `src/styles/styles.ts`, and copy in the single `src/i18n/messages.ts`. There is no Tailwind and no runtime import of DSH UI primitives.
+
+### Preferences
+
+The **Plugins → dsh-damping → Configuration** card provides these preferences, persisted through DSH Config / `configForms` and applied immediately:
+
+- **Entry:** context panel placement (all / tabs only / sidebar only / hide), context insights visibility, Team tab visibility, session panel 星澜 card visibility.
+- **View:** default overview range, timeline granularity (step / turn), display mode (total / delta), right-axis metric (duration / speed / cache hit rate / off), auto-overview steps (100 / 200 / 300 / off), context browser diff baseline (step / turn), tool-definition sorting, file-activity sorting, context-insight balance source.
+- **Prompt:** system-prompt prefix and suffix, joined at the very start / end of every session's system prompt for all agents (subagents included); edits apply from the next turn.
 
 ## Install and reload
 
-In DSH open **Plugins** → **Add plugin**, enter the package name `dsh-damping`, and install it from npm. You can also pick this directory directly or ask an Agent to install it through `plugin_manager`'s `install_bundle`. Once installed, DamPing appears under **Installed plugins** on the **Plugins** page. From the CLI: `dsh plugin --profile <profile> add dsh-damping`.
+In DSH's **Plugins** page choose **Add plugin** and enter `dsh-damping` to install and enable it from npm; alternatively select this directory directly or let an agent install it through `plugin_manager`'s `install_bundle`. CLI: `dsh plugin --profile <profile> add dsh-damping`.
 
-This plugin is linked into the current `desktop` profile from this checkout. After changing source, rebuild first:
+The plugin is linked into the current `desktop` profile from this checkout. After changing source, build and verify:
 
 ```sh
 npm ci
 npm run verify
 ```
 
-Then ask an Agent to call `plugin_manager`'s `set_plugin` with target `include:damping` and `enabled: true`, which recomposes the running DSH and loads the fresh Client bundle. If the UI does not update immediately, follow DSH's prompt to restart.
+Then run `plugin_manager`'s `set_plugin` with target `include:damping` and `enabled: true` so the running DSH recomposes and loads the new Client bundle. If it does not take effect immediately, restart as DSH suggests.
 
-## Usage
+## Data, cost, and privacy
 
-### Models and reasoning
-
-1. Click the model selector at the bottom of the composer (current model name, reasoning effort, and chevron) to open the model panel.
-2. Drag or click the slider, or use the arrow keys, `Home`, and `End`, to choose a reasoning effort; each change is committed to the current session and applies to the next request.
-3. Click the effort title / model name at the top to open the model list; choosing a model returns to the reasoning panel.
-4. Click the reset button on the left to restore the current model's default effort.
-5. Click the teamwork icon at the top right to enable agent teamwork directly. Click it again while it is on to open the disable confirmation, then check "I understand these risks and want to continue" and click **Disable**, or cancel / press `Escape` / click the mask to keep teamwork on.
-6. Press `Escape`: in the model list it returns to the reasoning panel; in the disable confirmation it closes only the dialog; in the reasoning panel it closes and returns to the trigger. Clicking outside also closes it.
-
-### Custom background
-
-1. Open **Settings → General Settings → General** and find **Background** in the default preferences group.
-2. Select **Choose background**, then drop a local file into the picker or select **Choose file** to use the system file dialog. The picker detects static or dynamic media and shows a decoded preview before applying.
-3. Select **Apply background**. Use **Change background** to replace it, or select **Remove** and confirm to restore DSH's default background. While saving, select **Cancel** or press `Escape` to abort the upload.
-
-Supported formats: static PNG / JPEG / WebP / AVIF / BMP / SVG / ICO and dynamic GIF / APNG / animated WebP / MP4 / WebM. The limit is 25 MB per file. The current DSH Host owns the background and shares it with browsers connected to that Host; media travels only between the local Host and the current page and is never uploaded remotely.
-
-### DamPing menu
-
-1. Select **星澜**, directly below **More** in the sidebar, to open the floating submenu.
-2. Choose **Overview**, **Requests**, **Sessions**, or **Context** to open that section of the DamPing main panel; select **星澜** again to switch to another section.
-
-### Overview
-
-**Overview** summarizes token usage from local session history. The top cards show total tokens, input/output, cache reads and hit rate, sessions with recorded usage, call count, and **estimated cost**, with a previous-period delta where comparable. **Token usage trend** switches among Tokens, Cost, and Calls; the **Token mix** donut compares uncached input, cache read, cache write, and output; **Period insights** highlights the top model, top session, cache savings, and average cost per call. Models used (with estimated cost) and recent sessions follow; recent sessions show five rows by default with show-more pagination.
-
-Switch between **Today**, **24 hours**, **7 days**, **30 days**, and **All**, or select **Refresh** to re-read the current session history; while the page is visible it also refreshes silently every 15 seconds. Range changes and failed refreshes keep the last snapshot instead of collapsing the page; silent refresh pauses while the pointer or focus rests in the content, and switching sections preserves the chosen range and filters. Trend bars are rendered with ECharts; hovering a bar shows its time period, tokens, call count, and estimated cost, and **View data by period** opens its table in a centered dialog without pushing the page. The data is aggregated on the local DSH Host through its authenticated same-origin route; nothing is uploaded, and provider accounts, balances, bills, or quota data are never read.
-
-### Requests
-
-**Requests** expands each model call into filterable details. Six cards summarize request count, tokens, cache hit rate, output speed, average duration, and estimated cost. **Request trend** switches between Tokens, Cost, and Requests; request details follow, with search, model filtering, and 40-row show-more batches; **Model speed** lists each model's output speed, first-token time, average duration, and estimated cost; **Usage heatmap** shows daily usage over the last 53 weeks, switches between Tokens and Requests, shows estimated daily cost in its tooltip, and opens its 371-day table in a centered dialog from **View data by date**. Chart and heatmap data tables include estimated cost when present.
-
-Request details can be searched by session, model, or provider and filtered by model, and include a **Cost (est.)** column. Each expansion shows 40 rows, while the Host returns only the latest 200 requests in the selected range; totals and charts cover every request. At wide widths the log uses a fixed nine-column layout; below a 1020px container each row becomes a labelled card grid without horizontal scrolling. The page supports Today / 24 hours / 7 days / 30 days / All, manual refresh, background refresh every 15 seconds, and keeps the old snapshot when refresh fails. Duration, first-token latency, and speed are derived from `assistant/message` `step/start` and stream timestamps, and render as “—” when those timestamps are missing. Cost is a local estimate; DSH session records do not include official bills, failures, or retry status, so the page does not fabricate them.
-
-### Sessions
-
-**Sessions** summarizes usage per conversation. Six cards show the session count with median and p90 per-session tokens, total tokens, cache reads, active time, projects, and estimated cost. A **Projects & models** card switches between project and model token-share bars; **Tool usage** and **By time of day** share a tabbed analysis card. Tool usage counts `tool/call` names, calls, and sessions from session logs and adds a stacked summary; By time of day is a 7×24 heatmap of local-time weekday×hour calls whose **View data by hour** dialog shows all 24 columns (00–23). Switching tabs keeps both charts mounted.
-
-**Session shape** shows the distribution of messages or tool calls per session as a bar chart; **Top session** lists the three sessions with the most tokens; **Recent sessions** can be searched by session, project, or model and expands in batches of 10. Clicking any top or recent session row opens a centered **Session profile** dialog with token/call/tool/cache/duration/cost stats, token breakdown, and model share bars; no card grows or breaks column alignment. Tool and hourly data tables also open in dialogs. The page supports five time ranges, manual refresh, and automatic refresh every 15 seconds. Projects, models, tools, and hourly activity are derived from local session events; skill-call and official billing fields do not exist in session logs and are never fabricated.
-
-### Context
-
-**Context** shows the selected session's context window. The Host reads the window size from the recorded `request/context` event and derives used context, remaining space, and prompt cache hit rate from the latest `assistant/message` input including cache. A session selector switches between sessions with a recorded context window; after the first successful load the selected session is pinned, so background refreshes never switch it, and selecting the displayed session also pins it.
-
-**Composition** estimates the shares of system prompt, tool definitions, tool results, and conversation content from logged text lengths and normalizes them to the latest request's context total; the page labels this as estimated and only uses lengths—prompt text, tool arguments, and tool result bodies are never displayed. The map is an ECharts **hierarchical treemap** (disk-usage style): tool results expand by tool name and conversation content expands by turn, with category colors and saturation-shaded levels; free remaining space no longer dominates the map and is shown in the scope note and data table instead. Leaves under 6% of used tokens hide their labels, keeping detail in tooltips and the category table. **Contents** can be filtered by category and is sorted by estimated tokens. The window card also shows the session's estimated cost plus approximate cache-read and uncached tokens derived from the latest request's hit rate. **Requests in this session** shows the latest 200 requests on a timeline with time/value axes and a labelled latest point; it switches among Context, Output, and Cache hit rate, its summary follows the selected metric, and the tooltip shows estimated cost. Category and request data tables open in centered dialogs. A **Live** pill marks the page's 8-second forced refresh; tiles animate smoothly as new requests arrive, and background refresh pauses while the pointer or focus rests in the content. Sessions without a recorded context window are not offered in the selector.
-
-Every data dialog shares the same accessible behavior: `role="dialog"`, `aria-modal="true"`, mask/close-button dismissal, `Escape` to close, a Tab focus trap, and focus restoration on close; content scrolls inside the dialog, so the page never shifts or breaks column alignment.
-
-### Cost estimates and data scope
-
-Cost is a **local estimate** computed only from token usage, model names, and request time in session logs; no account, balance, or billing API is accessed. Estimates use the public DeepSeek pricing eras and peak windows in `src/core/pricing.ts` (Beijing 09:00–12:00 and 14:00–18:00; peak/off-peak from 2026-08-17, new Flash rates and weekday-only peaks from 2026-09-10, v4-pro billed at Flash rates from 2026-09-14, unrecognized models conservatively priced as Pro). Cache writes are charged at the input-miss rate. Discounts, grants, official bills, and quota always follow DeepSeek; every cost in the UI is labeled as an estimate. This plugin remains local, read-only, and credential-free.
+- **Local and read-only.** Usage aggregation, context projections and history replay all read session logs from the current DSH Host. Besides background media stored under `$DSH_HOME/data/dsh-damping/background`, the plugin writes no session logs and keeps no persistent database of its own. It never reads account balances, platform tokens or external billing APIs, and never uploads session content, prompts, tool arguments, tool results, full cwd paths or credentials.
+- **Read-only Host routes.** Overview, requests, sessions and context expose four authenticated same-origin aggregate routes: `/api/dsh-damping/overview`, `/requests`, `/sessions`, and `/context`. Background media is served through `/api/dsh-damping/background` and `/meta`. The context data plane provides read-only same-origin routes under `/api/dsh-damping/context/*` for detail, delta, facts, history, heads, commands, snapshot, overview, fleet, skills, attachment, and backfill. All rely on DSH's live connection admission and source checks and add no auth logic of their own.
+- **Estimated cost.** Cost is a **local estimate** computed from token usage, model names and request times in session logs; it never reads any DeepSeek bill. Estimates use the public pricing eras and Beijing peak windows in `src/core/pricing.ts` (09:00–12:00 and 14:00–18:00; peak/off-peak from 2026-08-17, new Flash rates and weekday peak hours from 2026-09-10, v4-pro billed at Flash rates from 2026-09-14, unrecognized models conservatively priced as Pro), with cache writes charged at the input-miss rate. Discounts, grants, official bills and quota always follow DeepSeek; every cost in the UI is labelled an estimate.
+- **Context basis.** The window comes from recorded `request/context` events; used / remaining tokens and cache hit rate come from the latest `assistant/message` input. Composition percentages are **estimates** normalized from logged text lengths. The context treemap hides text labels on leaves under 6% of used tokens; details remain in tooltips and the category table.
 
 ## Development
 
-Requires Node.js 24+. Dependencies are locked by `package.json` and `package-lock.json`. Run the full check before handing off:
+Requires Node.js 24+. Dependencies are locked by `package.json` and `package-lock.json`:
 
 ```sh
 npm ci
 npm run verify
 ```
 
-`npm run verify` runs, in order:
+`npm run verify` runs:
 
-- `npm run typecheck`: strict TypeScript checking for the Host, Client, and tests.
-- `npm test`: Node's test runner with `tsx` and `jsdom`, covering model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme colors, teamwork projections and confirmation, background formats and metadata, Host storage and same-origin routes, background settings and theme token contrast, and the real SlotCore contract.
-- `npm run build`: `tsc` compiles the Host entry, then `esbuild` bundles the Client with the DSH `window.__ModuleLoader__.load` wrapper.
-- `node --check dist/index.js` and `node --check dist/client.js` verify the final Host and Client entry syntax.
+- `npm run typecheck`: strict TypeScript checking for Host, Client, and tests.
+- `npm test`: Node's test runner with `tsx` and `jsdom`; **212 tests** cover model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme colors, teamwork projections and confirmation, background formats and metadata, Host storage and same-origin routes, context folding / insights / surface registration, and the real SlotCore contract.
+- `npm run build`: `npm run clean`, then `tsc` compiles the Host and `esbuild` bundles the Client in DSH's `window.__ModuleLoader__.load` wrapper.
+- `node --check dist/index.js` and `node --check dist/client.js` check final entry syntax.
 
-Source is organized under `src/`: `components/` holds React UI (such as `background.tsx`, `selector.tsx`, `reasoning-slider.tsx`, and `echart.tsx`), `core/` combines shared contracts/pricing with pure client controls (such as `overview.ts`, `pricing.ts`, `background-control.ts`, `model-control.ts`, `echarts.ts`, `chart-theme.ts`, and `types.ts`), `hook/use-reduced-motion.ts` is the shared hook, `client/index.ts` is the browser entry, `i18n/messages.ts` holds bilingual copy, `styles/styles.ts` holds the stylesheet string, `host/` holds Host aggregation and authenticated routes, and `index.ts` is the Host entry. Read [AGENTS.md](AGENTS.md) and [`.agents/rules`](.agents/rules) before changing code. Live verification is separate from the automated suite; restore the background, model effort, teamwork, and appearance settings afterward, and confirm the official selector returns when the plugin is disabled.
+Source is organized under `src/`: `components/` holds React UI (context and team views, browser, modals, and local UI components); `core/` holds shared contracts, pricing, pure client controls, and context folding / estimation logic; `hook/` holds shared hooks; `client/` holds the browser entry plus context stores and controllers; `i18n/messages.ts` holds the single merged Chinese/English dictionary; `styles/styles.ts` holds the single CSS string; `host/` holds Host aggregation, folding, persistence and authenticated routes; `index.ts` is the Host entry. Read [AGENTS.md](AGENTS.md) and [`.agents/rules`](.agents/rules) before changing code. Live verification is separate from the automated suite; afterward restore the background, model effort, teamwork and appearance settings, and confirm the official selector returns when the plugin is disabled.
 
-Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml): bump `package.json`, add the matching sections to both changelogs, and push to `main`; the workflow verifies, publishes to npm, packs the tarball, and creates the `v*` tag with bilingual GitHub Release notes. See [`.github/RELEASING.md`](.github/RELEASING.md) for the one-time npm first-publish and Trusted Publishing setup.
+Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml): bump `package.json`, complete both changelogs, and push to `main`. The workflow verifies, publishes to npm, packs the tarball, and creates the `v*` tag with bilingual GitHub Release notes. See [`.github/RELEASING.md`](.github/RELEASING.md) for the one-time npm first-publish and Trusted Publishing setup.
 
 ## Changelog
 

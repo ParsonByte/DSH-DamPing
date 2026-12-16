@@ -21,12 +21,14 @@ directory.
   background and the read-only usage aggregates through DSH's authenticated web-server carrier;
   product UI remains in the Client.
 - DamPing has five narrow HTTP surfaces: the custom background routes and the read-only
-  overview, request-log, session, and context-window aggregate routes. It has no database, telemetry, or
-  analytics. It
-  never adds authentication or authorization logic: the Host routes use `webServer.register`
-  with the default `required` admission and rely on DSH's live Peer and source checks. Do not
-  broaden these surfaces ahead of a concrete need. When one is introduced, record its design in
-  this file and add the matching security rule first.
+  overview, request-log, session, and context-window aggregate routes. The context data
+  plane adds authenticated POST routes under `/api/dsh-damping/context/*` (detail, delta, facts,
+  history, heads, commands, snapshot, overview, fleet, skills, attachment, backfill) served
+  through DSH's `connection.fetch.register` carrier with its default admission. It has no
+  database, telemetry, or analytics. It never adds authentication or authorization logic and
+  relies on DSH's live Peer and source checks. Do not broaden these surfaces ahead of a
+  concrete need. When one is introduced, record its design in this file and add the matching
+  security rule first.
 - Do not rebuild the earlier skeleton or any older implementation from memory. The current
   files are the source of truth.
 
@@ -204,6 +206,45 @@ directory.
   rate, with estimated cost in its tooltip. Costs remain estimates; no provider account or
   quota data is read.
 
+- The context data plane uses the existing layers, not a separate top-level directory. Host fold/projection/route modules live in `src/host/` (entry
+  `src/host/context-host.ts`; its insight overview router is `src/host/insight-overview.ts`);
+  shared wire contracts, estimates, the price book and helpers live in `src/core/`
+  (`context-types.ts`, `price-book.ts`, ...); client stores/controllers use `context-*.ts` in
+  `src/client/`; React views live in `src/components/` (kebab-case, e.g. `context-view.tsx`,
+  `context-panel.tsx`, `context-modal.tsx`, `fleet-view.tsx`, `ui-kit.tsx`); hooks live in
+  `src/hook/`; all copy is consolidated in the single `src/i18n/messages.ts` — one merged
+  `zh` dictionary and one merged `en` dictionary, no separate language files or namespaces;
+  all styles are consolidated in the single `src/styles/styles.ts` (the context CSS is
+  appended to `STYLES`).
+  `src/index.ts` activates the Host half through `ctx.inject(['sessionProjections'], ...)` and
+  exports the schemastery `Config` schema.
+- The context surfaces are all wired: conversation views Context (`damping-context`) and Team
+  (`damping-team`) in `conversation.view`; the right sidebar Context panel via the optional
+  `sidebarRightTabs` service and `sidebar.right.pane.tab` / `.title`; the `/damping` slash
+  command (`inputTriggers.registerSource`) and its `conversation.input.overlay` modal; the
+  session panel Context card (`conversation.session.panel.section`); the assistant reply jump
+  button (`conversation.chat.assistant-actions`, id `context-jump`); the preferences card
+  (`plugins.bundle.config` key `dsh-damping`, attached to `configForms` namespace
+  `damping`). `defaultPlacement`, `fleetTab`, `sessionPanelCard`, and `insightsEntry`
+  settings gate their mounts; `promptPrefix` / `promptSuffix` are applied Host-side by
+  `src/host/prompt-injection.ts`. The insight cards are native 星澜 cards without a separate
+  section header, divider, or range picker: 概览 gets a fluid 26-week activity heatmap with
+  aligned month/weekday labels and a range/active-days footer, 会话 gets skill and
+  command tallies (no title icons, capped at the first six rows) plus the filterable
+  **项目会话** cards, and 上下文 gets
+  the billing token composition donut scoped to the selected session (`OverviewScope.sessionId`).
+  The session insight list counts top-level sessions only (subagent usage is folded into its
+  parent) and groups them by the workspace project; its all-time scope is independent of the
+  page usage range.
+  Each 星澜 page invalidates the overview data source when its snapshot refreshes so insights
+  refetch together with manual and automatic refresh; insight cards render only after the page
+  snapshot exists and show a shared busy status while the page or insight request is pending.
+- Context UI uses plain CSS inside the single `src/styles/styles.ts` with `damping-context-*`,
+  `damping-context-u-*`, and `damping-ui-*` classes; its final theme block maps the chrome onto
+  DamPing's card/control language (14px cards, 0.5px borders, 12px minimum text, same DSH
+  tokens). DSH UI primitives are replaced by local `src/components/ui-kit.tsx`; no Tailwind,
+  standalone CSS modules, or DSH client UI import remains.
+
 ## Stack
 
 - Node.js 24+; the verified build environment is Node 26.15.0 with npm 11.21.3. DSH Desktop
@@ -219,15 +260,20 @@ directory.
   reduced motion, and keep an accessible table/summary for chart data.
 - npm only. `package.json` and `package-lock.json` are the single dependency-management
   location; do not add another lockfile or a second package manager.
-- Runtime npm dependencies stay empty. Type-only and development packages follow
-  `.agents/rules/dependencies.md`.
+- Runtime dependencies are `zod` (`^4.6.7`, the DSH session projection unit schemas) and
+  `@deepseek-ai/schemastery` (the exported Host plugin `Config` schema). `@deepseek-ai/dsh-session`
+  and `@deepseek-ai/dsh-session-projection` are pinned devDependencies (type-only; the session
+  package is also a peer for runtime version detection), while `diff` is bundled into the
+  Client for prompt diffs. `simple-icons` was removed. Type-only and development packages
+  follow `.agents/rules/dependencies.md`.
 
 ## Layout
 
 Source is organized under `src/` as: `components/` for React UI, `core/` for wire contracts,
 pricing, and pure client controls/chart helpers, `hook/` for shared hooks, `client/` for the
 browser entry, `i18n/` for copy, `styles/` for the stylesheet string, `host/` for Host routes
-and aggregation, and `index.ts` for the Host entry.
+and aggregation, and `index.ts` for the Host entry. The context modules live in these same
+layers (see the table below).
 
 | Path | Role |
 | --- | --- |
@@ -245,6 +291,16 @@ and aggregation, and `index.ts` for the Host entry.
 | `src/host/sessions-http.ts` | Authenticated read-only sessions aggregate JSON route |
 | `src/host/context-http.ts` | Authenticated read-only context-window JSON route with optional session id |
 | `src/client/index.ts` | Client plugin registration and locale dictionary setup |
+| `src/host/context-host.ts` | Context/fleet Host data plane entry: projection units, routes, caches, backfill |
+| `src/host/insight-overview.ts` | Pre-aggregated overview/fleet/heads routes over the folded corpus |
+| `src/core/context-types.ts` | Shared context/fleet wire contracts; `price-book.ts` holds the models.dev cost book |
+| `src/client/context-register.tsx` | Client integration for Context/Team tabs, sidebar panel, `/damping` modal, panel card, reply jump, settings card, insights |
+| `src/client/context-*.ts` | Client stores/controllers (detail/timeline/history/fleet/overview sources, settings, view kit) |
+| `src/components/context-view.tsx` | Conversation Context dashboard (stats, timeline, browser, events, files, commands) |
+| `src/components/fleet-view.tsx` | Conversation Team dashboard (agent network, collaboration pulse, tasks, event inspector) |
+| `src/components/context-panel.tsx`, `context-modal.tsx`, `context-jump.tsx`, `context-insights-panels.tsx`, `settings-card.tsx` | Session panel Context card, `/damping` modal body, reply jump button, 星澜 insight sections, plugin preferences card |
+| `src/components/ui-kit.tsx` | Local replacements for DSH UI primitives and inline SVG icons |
+| `src/client/context-api-routes.ts` | Browser-relative `/api/dsh-damping/context/*` route constants |
 | `src/core/background-control.ts` | Background selection store, validation, persistence calls, and theme override map |
 | `src/core/model-control.ts` | Pure model/effort derivation, labels, palettes, slider math |
 | `src/core/panel-sections.ts` | Global panel id, sidebar order, and the four secondary section label keys |
@@ -282,8 +338,8 @@ and aggregation, and `index.ts` for the Host entry.
 | `src/hook/use-reduced-motion.ts` | Shared `useReducedMotion` media-query hook for GSAP effects |
 | `src/hook/use-snapshot-view.ts` | Shared snapshot loading, last-good retention, hold-to-pause refresh, and error state |
 | `src/hook/use-presence.ts` | Shared overlay exit-presence timer |
-| `src/i18n/messages.ts` | Client-side zh/en copy |
-| `src/styles/styles.ts` | Scoped stylesheet string |
+| `src/i18n/messages.ts` | Single copy file: merged `zh` / `en` dictionaries only |
+| `src/styles/styles.ts` | Single stylesheet string: DamPing base styles + merged context styles and unification theme |
 | `scripts/build-client.mjs` | esbuild + DSH module-loader wrapper |
 | `scripts/release-notes.mjs` | Bilingual GitHub Release notes renderer used by CI and releases |
 | `tests/` | Logic, DOM interaction, and SlotCore contract tests |
@@ -409,6 +465,10 @@ npm run verify
      Home/End, switch models, cancel, retry a failure, and check light and dark themes. Restore
      any user state changed during testing.
   4. Disable/uninstall DamPing and confirm the official selector returns; re-enable when done.
+  5. Open the 星澜 four sections, the conversation 上下文 / 团队 views, and the right sidebar
+     Context panel; exercise range switching, the heatmap day filter, and the context browser.
+  6. Exercise the `/damping` slash command modal, the session panel Context card, an assistant
+     reply's context jump button, and the dsh-damping preferences card under Plugins.
 
 - Do not treat a smoke test, bundle install, or slot registration as proof of the user-visible
   result. Record which checks and themes were actually verified.
