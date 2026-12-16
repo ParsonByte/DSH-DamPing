@@ -167,3 +167,21 @@ export function PauseIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+export function SparklesIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M6.65 1.25c.4 2.5 1.65 3.75 4.15 4.15-2.5.4-3.75 1.65-4.15 4.15-.4-2.5-1.65-3.75-4.15-4.15 2.5-.4 3.75-1.65 4.15-4.15Z" fill="currentColor" />
+      <path d="M11.9 7.85c.22 1.35.9 2.03 2.25 2.25-1.35.22-2.03.9-2.25 2.25-.22-1.35-.9-2.03-2.25-2.25 1.35-.22 2.03-.9 2.25-2.25Z" fill="currentColor" />
+      <path d="M3.5 9.15c.17 1.05.7 1.58 1.75 1.75-1.05.17-1.58.7-1.75 1.75-.17-1.05-.7-1.58-1.75-1.75 1.05-.17 1.58-.7 1.75-1.75Z" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function UndoIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M5.3 3.3 2.5 6l2.8 2.7M2.8 6h6.3a3.9 3.9 0 0 1 0 7.8H7.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}

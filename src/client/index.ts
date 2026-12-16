@@ -6,6 +6,7 @@ import { createPanelService } from '../core/panel-state'
 import { AgentTeamComposerStatus } from '../components/agent-team'
 import { BackgroundSettingsRow, BackgroundSurface } from '../components/background'
 import { PanelNavTrigger, PanelPage } from '../components/panel'
+import { PromptOptimizeButton } from '../components/prompt-optimize-button'
 import { ModelSelector } from '../components/selector'
 import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from '../core/types'
 import { applyContextClient } from '../client/context-register'
@@ -16,6 +17,24 @@ export const inject = ['slots', 'modelDirectories', 'sessions', 'locale', 'theme
 
 export function apply(ctx: DshClientContext): void {
   let teamRemote: DshRemoteScope['remote']['agentTeams'] | null = null
+  interface ConversationPromptAttachments {
+    resolveDraftAttachments?(ids: readonly string[]): readonly { kind?: unknown; id?: unknown }[]
+    serializeDraftAttachments?(ids: readonly string[]): Promise<{ attachments?: readonly unknown[] }>
+  }
+  const serializePromptImages = async (ids: readonly string[]): Promise<readonly unknown[]> => {
+    const get = (ctx as unknown as { get?(name: string): unknown }).get
+    const conversation = typeof get === 'function' ? get.call(ctx, 'conversation') as ConversationPromptAttachments | undefined : undefined
+    if (conversation === undefined || typeof conversation.resolveDraftAttachments !== 'function'
+      || typeof conversation.serializeDraftAttachments !== 'function') {
+      throw new Error('conversation attachment service is unavailable')
+    }
+    const imageIds = conversation.resolveDraftAttachments(ids)
+      .filter(attachment => attachment?.kind === 'image' && typeof attachment.id === 'string')
+      .map(attachment => attachment.id as string)
+    if (imageIds.length === 0) return []
+    const result = await conversation.serializeDraftAttachments(imageIds)
+    return Array.isArray(result?.attachments) ? result.attachments : []
+  }
   const background = createBackgroundService()
   const panel = createPanelService()
   ctx.inject?.(['remote', 'remote.agentTeams'], (scope) => {
@@ -62,6 +81,17 @@ export function apply(ctx: DshClientContext): void {
     id: 'damping-team',
     locale: NS,
   }, AgentTeamComposerStatus))
+  ctx.slots.inject('conversation.input.activity', () => {
+    try {
+      return ctx.slots.register({
+        name: 'conversation.input.activity',
+        locale: NS,
+        inject: () => ({ serializePromptImages }),
+      }, PromptOptimizeButton)
+    } catch {
+      return () => {}
+    }
+  })
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item',
     id: 'damping-background',

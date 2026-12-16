@@ -106,6 +106,12 @@ export interface TeamStatusSlotRegistration {
   locale: string
 }
 
+export interface PromptActivitySlotRegistration {
+  name: 'conversation.input.activity'
+  locale: string
+  inject?: () => Record<string, unknown>
+}
+
 export interface GeneralItemSlotRegistration {
   name: 'settings.general.item'
   id: string
@@ -140,6 +146,7 @@ export interface PanelNavSlotRegistration {
 export type ClientSlotRegistration =
   | ModelSlotRegistration
   | TeamStatusSlotRegistration
+  | PromptActivitySlotRegistration
   | GeneralItemSlotRegistration
   | BackgroundLayerSlotRegistration
   | PanelPageSlotRegistration

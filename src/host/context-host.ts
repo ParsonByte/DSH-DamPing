@@ -23,6 +23,7 @@ import { watchOverviewRoute } from './insight-overview.js'
 import { watchPromptInjection } from './prompt-injection.js'
 import { watchProactiveCompaction } from './proactive-compaction.js'
 import { watchCompactionProtection } from './compaction-protection.js'
+import { watchPromptOptimize } from './prompt-optimize.js'
 import { watchStepIdentity } from './step-identity.js'
 import { watchSkillCatalog } from './skills.js'
 import { watchSnapshotRoute } from './snapshot-route.js'
@@ -102,6 +103,7 @@ export function applyContextHost(ctx: Context, config: Config = {}): void {
   watchPromptInjection(ctx, config)
   watchProactiveCompaction(ctx, config)
   watchCompactionProtection(ctx, config)
+  watchPromptOptimize(ctx)
 }
 
 export { startFoldWorkerChannel }
