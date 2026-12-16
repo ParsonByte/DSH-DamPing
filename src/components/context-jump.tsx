@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type ReactElement } from 'react'
+import { ContextIcon } from './icons'
 import { Tooltip } from './ui-kit'
 import { conversationNodesOf, seatKeyOf, type ClientCtx, type ConversationNodeLike, type UseChatLike } from '../client/context-services'
 import { activateViewTab, openContextSidebar, requestContextFocus } from '../client/context-view-focus'
@@ -24,15 +25,6 @@ function seqOfMessageId(nodes: readonly ConversationNodeLike[] | undefined, mess
   return null
 }
 
-function JumpIcon(): ReactElement {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" className="damping-context-u-fill-none" aria-hidden="true">
-      <rect x="2" y="3" width="12" height="2" rx="1" className="damping-context-u-fill-current" />
-      <rect x="2" y="7" width="8.5" height="2" rx="1" className="damping-context-u-fill-current" />
-      <rect x="2" y="11" width="5.5" height="2" rx="1" className="damping-context-u-fill-current" />
-    </svg>
-  )
-}
 
 export function makeContextJumpButton(
   ctx: ClientCtx,
@@ -62,7 +54,7 @@ export function makeContextJumpButton(
     return (
       <Tooltip label={t('jump.title')} side="bottom">
         <button type="button" className="damping-context-jump damping-context-u-hover-bg-hover damping-context-u-hover-text-secondary" aria-label={t('jump.title')} onClick={jump}>
-          <JumpIcon />
+          <ContextIcon />
         </button>
       </Tooltip>
     )
