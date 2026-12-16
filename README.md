@@ -131,11 +131,19 @@ DamPing（星澜）不只是一条推理滑条，而是围绕 DeepSeek Harness �
 - 每条助手回复的操作行提供上下文跳转按钮，可打开上下文侧面面板或上下文标签页并定位到对应步骤。
 - 所有数据表格与详情弹窗使用同一套无障碍交互：`role="dialog"`、`aria-modal="true"`、遮罩 / 关闭按钮 / `Escape` 关闭、Tab 焦点陷阱与关闭后焦点归还；弹窗内部滚动，不推动页面主体。
 
+### 自动压缩增强
+
+- **统一计量与多条件触发。** Host 用官方 `ctx.tokenMeter`（消息、工具 schema 与固定材料统一计量）评估占用。`agent/turn-stopping` 时调用官方 `compactIfNeeded(agent, 'pressure', signal)` 预检，官方阈值、保留尾段与工具结果剪枝全部沿用；会话进入空闲且占用达到所选阈值（90% 默认 / 85% / 80% / 关闭）时，通过官方 `compactNow` 在 `runMaintenance` 中兜底压缩。官方已有的溢出恢复与 `/compact` 命令继续生效。
+- **缓冲预警与 Agent 主动压缩。** 占用达到触发阈值前 10 个百分点时，通过独立的 `dsh-damping:compaction-warning` 动态上下文提醒 Agent 可主动压缩（可在偏好中关闭）。工具服务可用时注册无参数 `compress_context` 工具：Agent 调用后优先按 turn 边界立即调用官方 `compactRegion` 完成滑动窗口压缩，条件不足或忙碌时再调度到空闲时调用官方 `compactNow`；即使自动触发关闭或官方处于 `auto: false` 仅手动模式也可使用。
+- **结构化摘要与验证回退。** 通过官方 `llm/stream` 瀑布为 `purpose: 'compaction'` 的摘要请求追加 `task_overview / current_state / important_discoveries / next_steps / context_to_preserve` 字段协议；结构校验会拒绝工具调用、无文字输出或缺失字段，随后再发起一次 `purpose: 'compaction-probe'` 的语义复核（PASS/FAIL）检查摘要是否忠实覆盖进展、决策、约束、事实与下一步，官方 FinishReason 仍会拒绝截断输出。摘要被拒时通过官方 `compaction/summary-error` 先做工具结果轻量剪枝并请求官方重试；无法恢复时保留已裁剪结果、不提交虚假摘要。
+- **由轻到重的策略管道。** 回合结束 / 空闲兜底在调用摘要前，若官方 `ctx.toolResultPruner` 存在，会先执行 `pruneSession` 并重新计量；若剪枝已把占用降至阈值以下，就不发起摘要调用，否则再调用官方压缩引擎。`turn-stopping` 与 `compress_context` 使用按 turn 边界选择的窗口，默认保留最近 2 个用户轮次，避免把最近消息组全部摘要掉；其余范围校验、工具调用 / 结果配对、系统提示与工具定义排除、摘要非空且必须变小的校验、锁与持久化都由官方压缩后端负责。
+- **保护、恢复与退避。** 从真实用户消息提取原话约束并通过独立 system prompt section 原样重注入（可关闭）；`search_session_history` 可搜索完整持久日志（含已被压缩隐藏的消息、工具调用/结果与摘要），`write_handoff_note` / `read_handoff_notes` 保存并重注入持久交接笔记；`new_context` 通过官方 `sessionController.create` 新建同工作区会话并复制交接笔记（返回新会话 id，需在界面打开）。当回合路径或 `compress_context` 的官方摘要事务失败时，按保留下来的 turn 边界窗口以 DSH 合法 `user/message` replacement 做硬截断兜底，只移除最旧消息组并保留搜索历史。空闲兜底按会话要求上下文至少再增长 2% 窗口（不少于 1024 tokens）才会再次尝试；连续失败按 1 分钟起指数退避，最高 15 分钟；忙碌或已取消的尝试直接跳过。若官方压缩后端显式配置 `auto: false`（仅手动压缩），自动触发会暂停。
+
 ### 折叠、历史与回放
 
 - Host 使用同一套按事件形状驱动的 fold 读取会话日志，并通过 `sessionProjections` 注册 `dampingContextTimeline`、`dampingContextHeaders`、`dampingContextActivity` 三个投影。
 - 压缩（compaction）、剪枝与替换事件会归档被移除的上下文节点，并保留逐请求的历史组成；完整历史请求、事件、surface 节点、存档、文件操作、命令与 span 由按需分页的 detail / history / delta / facts 路由从持久日志回填。
-- 上下文数据只读、不写入日志；上下文首次成功加载后固定当前会话，之后的 8 秒后台刷新不会自动跳到其他会话。切换会话或刷新失败时保留旧数据并标明仍在显示的范围，可重试。
+- 上下文数据面保持只读，所有相关 HTTP 路由都不写入日志；自动压缩增强仅通过 Host 的官方压缩服务委托执行。上下文首次成功加载后固定当前会话，之后的 8 秒后台刷新不会自动跳到其他会话。切换会话或刷新失败时保留旧数据并标明仍在显示的范围，可重试。
 - 所有界面使用 DamPing 自有的纯 CSS 与本地 UI 组件（`src/components/ui-kit.tsx`），样式集中在单一 `src/styles/styles.ts`，文案集中在单一 `src/i18n/messages.ts`，不依赖 Tailwind，也不在运行时导入 DSH UI primitives。
 
 ### 偏好设置
@@ -144,6 +152,7 @@ DamPing（星澜）不只是一条推理滑条，而是围绕 DeepSeek Harness �
 
 - **入口**：上下文面板入口（全部 / 仅标签页 / 仅侧边栏 / 隐藏）、上下文洞察显隐、团队标签页显示、会话面板「星澜」卡片显示。
 - **视图**：默认概览范围、时间线粒度（步 / 轮）、展示方式（全量 / 增量）、右轴指标（耗时 / 速度 / 缓存命中率 / 关闭）、自动总览步数（100 / 200 / 300 / 关闭）、上下文浏览器对比基线（步 / 轮）、工具定义排序、文件活动排序、上下文洞察余额来源。
+- **自动压缩**：回合结束预检（开启 / 关闭）；空闲兜底压缩阈值（90% / 85% / 80% / 关闭）；缓冲预警、结构化摘要开关；用户约束直达通道开关。
 - **提示词**：系统提示词前缀与后缀；会拼接在所有会话系统提示词最前 / 最后，对所有代理（含子代理）生效，修改从下一轮对话开始应用。
 
 ## 安装与重载
@@ -161,8 +170,8 @@ npm run verify
 
 ## 数据、费用与隐私
 
-- **本地只读。** 用量聚合、上下文投影与历史回放都读取当前 DSH Host 的会话日志；除背景素材存放在 `$DSH_HOME/data/dsh-damping/background` 外，插件不写入会话日志，也不维护自己的持久数据库。它不访问账户余额、平台 token 或外部计费接口，不上传会话内容、提示词、工具参数、工具结果、完整 cwd 或凭证。
-- **只读 Host 路由。** 概览、请求、会话、上下文有 `/api/dsh-damping/overview`、`/requests`、`/sessions`、`/context` 四个同源鉴权聚合接口；背景素材通过 `/api/dsh-damping/background` 与 `/meta` 提供。上下文数据面在 `/api/dsh-damping/context/*` 下提供 detail、delta、facts、history、heads、commands、snapshot、overview、fleet、skills、attachment、backfill 等只读同源路由，全部依赖 DSH 的实时连接准入与来源校验，不自行添加认证或授权逻辑。
+- **本地处理，压缩委托官方。** 用量聚合、上下文投影与历史回放都读取当前 DSH Host 的会话日志；插件自身数据仅保存在 `$DSH_HOME/data/dsh-damping/` 下（背景素材、以会话哈希命名的交接笔记、缓存）。自动压缩增强仅在 Host 通过 DSH 公开的 `ctx.compaction` / `ctx.toolResultPruner` 服务委托官方后端处理：工具结果剪枝、压缩事件与摘要的写入、锁、保留策略和溢出恢复都由官方后端负责；DamPing 没有自己的压缩写入路由，也不直接修改会话日志。它不访问账户余额、平台 token 或外部计费接口，不上传会话内容、提示词、工具参数、工具结果、完整 cwd 或凭证。
+- **只读 Host 路由。** 概览、请求、会话、上下文有 `/api/dsh-damping/overview`、`/requests`、`/sessions`、`/context` 四个同源鉴权聚合接口；背景素材通过 `/api/dsh-damping/background` 与 `/meta` 提供。上下文数据面在 `/api/dsh-damping/context/*` 下提供 detail、delta、facts、history、heads、commands、snapshot、overview、fleet、skills、attachment、backfill 等只读同源路由，全部依赖 DSH 的实时连接准入与来源校验，不自行添加认证或授权逻辑；自动压缩没有客户端 HTTP 触发入口。
 - **估算费用。** 费用是根据会话日志里的 Token 用量、模型名称与请求时刻计算的**本地估算**，不读取任何 DeepSeek 账单。估算使用 `src/core/pricing.ts` 中的公开单价时期与北京时间峰谷窗口（09:00–12:00、14:00–18:00；2026-08-17 起峰谷价，2026-09-10 起 Flash 新价与工作日峰时，2026-09-14 起 v4-pro 按 Flash 承接价，未识别模型按 Pro 保守估算），缓存写入按未命中输入价计算。折扣、赠金、官方账单与配额以 DeepSeek 为准；页面所有费用均标注「估算」。
 - **上下文口径。** 上下文窗口来自记录的 `request/context`，已用 / 剩余 Token 与缓存命中率来自最新 `assistant/message` 输入；组成占比为按日志文本长度归一化的**估算**。上下文树图对占比不足 6% 的小块隐藏文字标签，细节保留在悬停提示与分类表中。
 
@@ -178,7 +187,7 @@ npm run verify
 `npm run verify` 依次执行：
 
 - `npm run typecheck`：TypeScript 严格类型检查（Host、Client 与测试）。
-- `npm test`：Node 测试运行器 + `tsx` + `jsdom`，**212 项测试**覆盖模型目录与档位推导、滑块几何、指针与键盘交互、GSAP 动效清理、ECharts 渲染与主题、团队协作投影与确认弹窗、背景格式与元数据、Host 存储与同源路由、上下文折叠 / 洞察 / 入口注册，以及真实 SlotCore 契约。
+- `npm test`：Node 测试运行器 + `tsx` + `jsdom`，**244 项测试**覆盖模型目录与档位推导、滑块几何、指针与键盘交互、GSAP 动效清理、ECharts 渲染与主题、团队协作投影与确认弹窗、背景格式与元数据、Host 存储与同源路由、上下文折叠 / 洞察 / 入口注册、自动压缩策略与偏好卡片，以及真实 SlotCore 契约。
 - `npm run build`：`npm run clean` 后由 `tsc` 编译 Host，`esbuild` 打包 Client，写入 DSH 的 `window.__ModuleLoader__.load` 包装。
 - `node --check dist/index.js` 与 `node --check dist/client.js` 检查最终入口语法。
 

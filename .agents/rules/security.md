@@ -69,7 +69,53 @@ that handles identity, credentials, secrets, or authorization decisions.
     arguments, message bodies, or raw tool results; only lengths, counts, ids, and labels leave
     the Host. Titles, tool names, and labels remain untrusted React text.
 - Model selection is delegated to DSH's public Client services. DamPing never reads credentials,
-  calls provider APIs, collects analytics, or writes session logs.
+  calls provider APIs, collects analytics, or writes session logs directly. Its only
+  Session-mutating path is the Host auto-compaction supervisor delegating to DSH's public
+  `ctx.compaction` service; the official compaction backend owns the summary, events, locks, and
+  persistence.
+
+- DamPing also has a Host-only proactive compaction supervisor:
+  - It adds no HTTP route, accepts no Client-supplied session id, range, prompt, or model, and is
+    driven only by live DSH `agent/turn-stopping` / `agent/status` events plus validated Host
+    Config fields (`autoCompactTurnEnd`, `autoCompactIdleThreshold`, `autoCompactWarning`). Its
+    model-facing additions are a no-argument `compress_context` tool and the fixed-text
+    `dsh-damping:compaction-warning` dynamic system context, registered only when public
+    `tools` / `systemPrompt` services exist. All existing HTTP surfaces remain read-only; never
+    add a compaction endpoint or let client input choose a range.
+  - It never summarizes context, selects a private range, or mutates a Session itself. It calls
+    only the official `ctx.compaction.compactIfNeeded(agent, 'pressure', signal)` at turn stop
+    and `ctx.compaction.compactNow(agent, signal)` on an idle status, using `ctx.tokenMeter`
+    measurements. Those services live in each Agent's preset group, so it resolves them through
+    the public `agentPresets.serviceFor(agent, 'compaction' | 'toolResultPruner')` API rather
+    than reading the Host root; it never supplies its own compaction implementation. It also
+    optionally calls the resolved official `pruneSession` for lightweight pruning before idle
+    summarization. The official backend owns the compaction lock, selection, model call,
+    checkpoint persistence, and overflow recovery.
+  - Triggering is gated by live Config: turn-end precheck defaults on; idle fallback thresholds
+    are `90` (default), `85`, `80`, or `off`; the fixed-text warning context defaults on and the
+    agent tool only records a WeakSet flag for the calling agent's own session. Unexpected tool
+    arguments and missing agents fail inside the tool; external Clients cannot call it directly.
+    Per-session growth and failure backoff prevent repeated attempts; expected busy/cancelled
+    attempts are skipped without error logs. Logs contain generic operation and error-code text
+    only: never session ids, prompt text, summaries, model output, or credentials. The warning
+    context never includes session content or token values; it reads only token-meter ratios.
+  - `compaction-protection.ts` may inspect only the calling session's own data: a `llm/stream`
+    wrapper adds the static structured-summary contract to `purpose: 'compaction'` calls and
+    validates them (including an official `ctx.llm.stream` semantic probe carrying only the
+    conversation already in that compaction call plus the candidate summary), a
+    `compaction/summary-error` listener delegates to official services, and
+    `search_session_history` searches only the calling Agent's own session log. Handoff notes
+    are session-scoped plugin data under `$DSH_HOME/data/dsh-damping/handoff-notes` with
+    SHA-256 filenames, never path components from session ids; note content is untrusted model
+    text rendered into system prompts, not HTML, and no HTTP route exposes it. Constraint text
+    is extracted only from real `user/message` events and reintroduced as a dedicated system
+    prompt section; never log or upload it. New prompt sections/tools keep the existing tool
+    policy pipeline and must not accept client-supplied session ids or file paths.
+  - The hard-truncation fallback (`compaction-hard-truncate.ts`) may only replace the selected
+    oldest window with a fixed synthetic checkpoint user message and cite exactly the shadowed
+    surface seqs; it never removes the durable log and must keep recent turns intact. Its
+    `new_context` tool calls only official `sessionController.create` with the current session's
+    cwd and copies only that session's own notes to the returned new session id.
 
 - DamPing also carries the context/fleet data plane under `/api/dsh-damping/context/*`:
   - These POST routes are registered on DSH's `connection.fetch.register` carrier with its

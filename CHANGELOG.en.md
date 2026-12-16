@@ -2,6 +2,22 @@
 
 Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANGELOG.md).
 
+## [Unreleased]
+
+### New Features
+
+- **Enhanced automatic context compaction:** the Host adds a supervisor over DSH's official `ctx.compaction` and `ctx.tokenMeter`. It runs the official `compactIfNeeded('pressure')` precheck before a turn closes; when an idle session reaches the selected threshold, it first runs the official `toolResultPruner.pruneSession` lightweight pass and remeasures, then calls official `compactNow` inside a maintenance task only when pressure remains above the threshold, preserving the official thresholds, retained tail, locks, and overflow recovery.
+- **Multiple triggers and buffer warning:** a separate `dsh-damping:compaction-warning` context alerts the agent ten percentage points before the trigger. A no-argument `compress_context` tool schedules compaction at idle and works even when automatic modes are off or the official backend is in `auto: false` manual-only mode.
+- **Structured summaries, constraints, and fallback:** official `llm/stream` compaction calls carry five structured fields and a probe that rejects tool calls/empty/missing sections; `compaction/summary-error` falls back to tool-result pruning and an official retry. Verbatim user constraints are extracted and re-injected through a separate system prompt channel.
+- **Sliding window, history, and notes:** `compress_context` and turn paths retain the latest two user turns by turn boundary; new `search_session_history`, `write_handoff_note`, and `read_handoff_notes` tools plus hashed-session persistent notes.
+- **Anti-thrash guards:** idle fallback requires at least 2% of the context window (minimum 1024 tokens) of further growth; failures back off exponentially from 1 minute to 15 minutes; busy or cancelled compactions are skipped.
+- **Auto-compaction preferences:** Plugins → dsh-damping → Configuration gains an **Auto Compaction** group with a turn-end precheck switch, idle fallback threshold (90% / 85% / 80% / off), and buffer warning switch, applied live.
+- Respects the official compaction backend's manual-only `auto: false` setting.
+
+### Chores
+
+- Automated tests grow to **244**, adding coverage for the compaction policy, structured summary guards, semantic probe, constraint protection, history search, handoff notes, sliding windows, hard truncation, tool-result pruning, buffer warning, the `compress_context` tool, the Host supervisor, config validation, and the preferences card.
+
 ## [0.1.3] - 2026-12-16
 
 ### New Features
