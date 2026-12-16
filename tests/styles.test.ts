@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { SLIDER_INSET, SLIDER_KNOB_SIZE, SLIDER_TRACK_HEIGHT } from '../src/client/core/model-control'
-import { BACKGROUND_SCRIM_PERCENT, BACKGROUND_THEME_OVERRIDES } from '../src/client/core/background-control'
-import { STYLES } from '../src/client/styles/styles'
+import { SLIDER_INSET, SLIDER_KNOB_SIZE, SLIDER_TRACK_HEIGHT } from '../src/core/model-control'
+import { BACKGROUND_SCRIM_PERCENT, BACKGROUND_THEME_OVERRIDES } from '../src/core/background-control'
+import { STYLES } from '../src/styles/styles'
 
 test('slider CSS uses the reference track and knob geometry', () => {
   assert.equal(SLIDER_TRACK_HEIGHT, 20)
@@ -181,4 +181,89 @@ test('background scrim and label overrides keep primary, secondary, and tertiary
     assert.ok(contrast(tokenColor(secondary[variant.theme]), surface) >= 4.5, `${variant.theme} secondary contrast`)
     assert.ok(contrast(tokenColor(tertiary[variant.theme]), surface) >= 4.5, `${variant.theme} tertiary contrast`)
   }
+})
+
+test('the panel page styles its floating submenu with host tokens and anchor placement', () => {
+  assert.match(STYLES, /\.damping-panel \{[^}]*height: 100%[^}]*container-type: inline-size/)
+  assert.match(STYLES, /\.damping-panel-header \{[^}]*var\(--dsh-frame-top-clearance, 0px\)/)
+  assert.match(STYLES, /\.damping-nav-anchor \{[^}]*position: absolute[^}]*anchor-name: var\(--damping-panel-anchor\)/)
+  assert.match(STYLES, /\.damping-nav-menu \{[^}]*position-anchor: var\(--damping-panel-anchor\)/)
+  assert.match(STYLES, /\.damping-nav-menu-material \{[^}]*var\(--dsw-menu-surface-fill[,)][^}]*var\(--dsw-menu-backdrop-filter[,)]/)
+  assert.match(STYLES, /\.damping-nav-menu-backing \{[^}]*display: none/)
+  assert.match(STYLES, /html\[data-platform='darwin'\] \.damping-nav-menu-backing \{[^}]*anchor-size\(width/)
+  assert.match(STYLES, /\.damping-nav-menu-item \{[^}]*min-height: 34px[^}]*padding: 6px 8px/)
+  assert.match(STYLES, /\.damping-nav-menu-item:focus-visible \{[^}]*var\(--dsw-alias-interactive-bg-hover/)
+  assert.match(STYLES, /@position-try --damping-nav-menu-above/)
+})
+
+test('overview page styles cards, bars, rows, and reduced motion with host tokens', () => {
+  assert.match(STYLES, /\.damping-overview \{[^}]*display: flex[^}]*flex-direction: column/)
+  assert.match(STYLES, /\.damping-panel-header\.damping-overview-header \{[^}]*flex-wrap: wrap/)
+  assert.match(STYLES, /\.damping-overview-toolbar \{[^}]*margin-left: auto/)
+  assert.match(STYLES, /\.damping-overview-kpis \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
+  assert.match(STYLES, /\.damping-overview-bar \{[^}]*var\(--dsw-alias-state-business-primary/)
+  assert.match(STYLES, /\.damping-overview-bar \{[^}]*height: 0%/)
+  assert.doesNotMatch(STYLES.match(/\.damping-overview-bar \{[^}]*\}/)?.[0] ?? '', /opacity/u)
+  assert.match(STYLES, /\.damping-overview-bar-slot:focus-visible \{/)
+  assert.match(STYLES, /\.damping-overview-tooltip \{[^}]*position: absolute[^}]*pointer-events: none/)
+  assert.match(STYLES, /\.damping-overview-meter-fill \{[^}]*var\(--dsw-alias-state-business-primary/)
+  assert.match(STYLES, /\.damping-overview-data-summary \{[^}]*cursor: pointer/)
+  assert.match(STYLES, /\.damping-overview-table \{[^}]*border-collapse: collapse/)
+  assert.match(STYLES, /\.damping-overview-row \{[^}]*grid-template-columns: minmax\(150px, 1\.1fr\)/)
+  assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-overview-kpis \{[^}]*repeat\(2/)
+  assert.match(STYLES, /\.damping-panel,\s*\.damping-panel \* \{[^}]*animation: none !important/)
+})
+
+test('requests page styles five KPIs, segmented tabs, tables, and heatmap with host tokens', () => {
+  assert.match(STYLES, /\.damping-requests-kpis \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/)
+  assert.match(STYLES, /\.damping-requests-kpi-value--speed \{[^}]*font-size: 19px/)
+  assert.match(STYLES, /\.damping-requests-chart-tab\[aria-pressed='true'\] \{/)
+  assert.match(STYLES, /\.damping-requests-table \{[^}]*border-collapse: collapse/)
+  assert.match(STYLES, /\.damping-requests-log-table \{[^}]*table-layout: fixed/)
+  assert.match(STYLES, /\.damping-requests-col-speed \{[^}]*width: 96px/)
+  assert.match(STYLES, /\.damping-requests-table\.damping-requests-log-table th,[\s\S]*?white-space: nowrap/)
+  assert.match(STYLES, /\.damping-requests-heatmap-cell\[data-level='4'\] \{[^}]*var\(--dsw-alias-state-business-primary/)
+  assert.match(STYLES, /@container \(max-width: 860px\) \{(?:(?!@container)[\s\S])*?\.damping-requests-kpis \{[^}]*repeat\(3/)
+  assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-requests-kpis \{[^}]*repeat\(2/)
+})
+
+test('sessions page styles distributions, tools, hourly grid, shape, and recent rows with host tokens', () => {
+  assert.match(STYLES, /\.damping-sessions-activity-grid \{[^}]*grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 0\.85fr\)/)
+  assert.match(STYLES, /\.damping-sessions-dist-meter span \{[^}]*var\(--dsw-alias-state-business-primary/)
+  assert.match(STYLES, /\.damping-sessions-tool-row \{[^}]*grid-template-columns: 7px minmax\(70px, 1\.1fr\)/)
+  assert.match(STYLES, /\.damping-sessions-hourly-grid \{[^}]*min-width: 300px/)
+  assert.match(STYLES, /\.damping-sessions-shape-fill \{[^}]*var\(--dsw-alias-state-business-primary/)
+  assert.match(STYLES, /\.damping-sessions-recent-title \{[^}]*text-overflow: ellipsis/)
+  assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-sessions-activity-grid/)
+})
+
+test('context page styles window metrics, composition map, items, and timeline with host tokens', () => {
+  assert.match(STYLES, /\.damping-context-metrics \{[^}]*grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 0\.85fr\)/)
+  assert.match(STYLES, /\.damping-context-map \{[^}]*height: 180px/)
+  assert.match(STYLES, /\.damping-context-tile--toolResults,[\s\S]*?var\(--dsw-alias-state-warn-primary/)
+  assert.match(STYLES, /\.damping-context-item-row \{[^}]*grid-template-columns: 8px minmax\(100px, 1\.2fr\)/)
+  assert.match(STYLES, /\.damping-context-timeline-bar \{[^}]*var\(--dsw-alias-state-business-primary/)
+  assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-context-metrics/)
+})
+
+test('ECharts wrappers keep responsive chart canvases and chart-specific spacing', () => {
+  assert.match(STYLES, /\.damping-echart \{\s*width: 100%;\s*min-width: 0;/)
+  assert.match(STYLES, /\.damping-echart svg \{[^}]*display: block/)
+  assert.match(STYLES, /\.damping-context-map-chart \{[^}]*border-radius: 10px/)
+  assert.match(STYLES, /\.damping-sessions-tool-stack-chart \{[^}]*border-radius: 4px/)
+})
+
+test('data dialogs are centered modal surfaces with scrollable wide bodies', () => {
+  assert.match(STYLES, /\.damping-overview-data-trigger \{[^}]*cursor: pointer/)
+  assert.match(STYLES, /\.damping-data-dialog \{[^}]*width: min\(980px, 100%\)/)
+  assert.match(STYLES, /\.damping-data-dialog-body \{[^}]*min-height: 0/)
+  assert.match(STYLES, /\.damping-data-dialog \.damping-sessions-profile \{[^}]*border: 0/)
+  assert.match(STYLES, /\.damping-data-dialog \.damping-sessions-hourly-table \{[^}]*table-layout: fixed/)
+})
+
+test('session grids stretch cards to equal height and context metrics align their tracks', () => {
+  assert.match(STYLES, /\.damping-sessions-lower-grid \{[^}]*align-items: stretch/)
+  assert.match(STYLES, /\.damping-sessions-dist-card,\s*\.damping-sessions-activity-grid > \.damping-overview-card,\s*\.damping-sessions-lower-grid > \.damping-overview-card \{[^}]*height: 100%/)
+  assert.match(STYLES, /\.damping-context-usage-track \{[^}]*margin-top: 0/)
+  assert.match(STYLES, /\.damping-context-cache-value \{[^}]*min-height: 32px/)
 })

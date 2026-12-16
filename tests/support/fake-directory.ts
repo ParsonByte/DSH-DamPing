@@ -1,6 +1,6 @@
 import type {
   CatalogModel, DirectorySnapshot, DirectoryStore, ModelSelection, ProviderGroup, SelectResult,
-} from '../../src/client/core/types'
+} from '../../src/core/types'
 
 export const flashModel: CatalogModel = {
   id: 'deepseek-v4.1-flash',

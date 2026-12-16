@@ -11,7 +11,7 @@ import {
   type BackgroundFormat,
   type BackgroundKind,
   type BackgroundMotion,
-} from '../../core/background'
+} from '../core/background'
 import {
   BACKGROUND_THEME_OVERRIDES,
   BACKGROUND_THEME_SOURCE,
@@ -19,7 +19,7 @@ import {
   type BackgroundService,
 } from '../core/background-control'
 import type { ThemeServiceLike, Translate } from '../core/types'
-import { useReducedMotion } from '../hooks/use-reduced-motion'
+import { useReducedMotion } from '../hook/use-reduced-motion'
 import { STYLES } from '../styles/styles'
 import { CloseIcon, ImageIcon, PauseIcon, UploadIcon } from './icons'
 

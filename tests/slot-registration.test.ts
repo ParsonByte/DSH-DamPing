@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { apply } from '../src/client/index'
-import { zh } from '../src/client/i18n/messages'
-import type { ClientSlotRegistration, DshClientContext, DshRemoteScope, DirectoryStore, ModelSlotRegistration } from '../src/client/core/types'
+import { PANEL_ID, PANEL_ORDER } from '../src/core/panel-sections'
+import { zh } from '../src/i18n/messages'
+import type { ClientSlotRegistration, DshClientContext, DshRemoteScope, DirectoryStore, ModelSlotRegistration } from '../src/core/types'
 import { FakeDirectory } from './support/fake-directory'
 
 interface StoredEntry {
@@ -55,6 +56,7 @@ const noopComponent = () => null
 function captureRegistration(directory: FakeDirectory, subagent: { mode?: string } | undefined = undefined) {
   const effects: (() => void)[] = []
   const registrations: { options: ClientSlotRegistration; component: unknown }[] = []
+  const layoutCalls: (string | null)[] = []
   let registration: { options: ModelSlotRegistration; component: unknown } | undefined
   let dictionaries: Record<string, Record<string, string>> | undefined
   let injectCallback: ((scope: DshRemoteScope) => void) | undefined
@@ -68,7 +70,8 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
       if (typeof disposer === 'function') effects.push(disposer)
     },
     locale: {
-      register(_namespace, nextDictionaries) {
+      register(namespace, nextDictionaries) {
+        assert.equal(namespace, 'damping')
         dictionaries = nextDictionaries
         return () => {}
       },
@@ -76,8 +79,23 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
         if (typeof text === 'string') return text
         return text['zh'] ?? text['en'] ?? Object.values(text)[0] ?? ''
       },
+      bind(namespace) {
+        assert.equal(namespace, 'damping')
+        return (key, params) => {
+          let text = dictionaries?.['zh']?.[key] ?? key
+          if (params !== undefined) {
+            for (const [name, value] of Object.entries(params)) {
+              text = text.replaceAll(`{${name}}`, String(value))
+            }
+          }
+          return text
+        }
+      },
     },
     theme,
+    layout: {
+      selectPanel(panelId) { layoutCalls.push(panelId) },
+    },
     slots: {
       inject(_name, callback) { callback() },
       register(options, component) {
@@ -108,6 +126,7 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
     registration,
     registrations,
     effects,
+    layoutCalls,
     dictionaries,
     theme,
     get injectCallback() { return injectCallback },
@@ -158,6 +177,33 @@ test('the client plugin registers the teamwork status entry in the composer-left
   assert.equal(Object.hasOwn(entry.options, 'inject'), false)
   assert.equal(typeof entry.component, 'function')
   assert.equal(captured.registrations.filter(candidate => candidate.options.name === 'conversation.input.model').length, 1)
+})
+
+test('the client plugin registers the panel page and its sidebar entry', () => {
+  const captured = captureRegistration(new FakeDirectory())
+  const page = captured.registrations.find(candidate => candidate.options.name === 'main')
+  assert.ok(page, 'apply registered the main panel page')
+  if (page.options.name !== 'main') throw new Error('unexpected registration')
+  assert.equal(page.options.key, PANEL_ID)
+  assert.equal(page.options.locale, 'damping')
+  assert.equal(typeof page.component, 'function')
+  assert.equal(typeof page.options.inject, 'function')
+
+  const entry = captured.registrations.find(candidate => candidate.options.name === 'sidebar.panellist')
+  assert.ok(entry, 'apply registered the sidebar panel entry')
+  if (entry.options.name !== 'sidebar.panellist') throw new Error('unexpected registration')
+  assert.equal(entry.options.id, PANEL_ID)
+  assert.equal(entry.options.order, PANEL_ORDER)
+  assert.equal(entry.options.locale, 'damping')
+  assert.equal(entry.options.label(), zh['panel.title'])
+  assert.equal(typeof entry.component, 'function')
+  assert.equal(typeof entry.options.inject, 'function')
+  const pageFace = page.options.inject()
+  const entryFace = entry.options.inject()
+  assert.equal(pageFace['panel'], entryFace['panel'])
+  assert.equal(typeof entryFace['openPanel'], 'function')
+  ;(entryFace['openPanel'] as () => void)()
+  assert.deepEqual(captured.layoutCalls, [PANEL_ID])
 })
 
 test('the injected face reads the shared directory and respects session selectability', async () => {

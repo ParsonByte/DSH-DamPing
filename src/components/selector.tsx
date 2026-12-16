@@ -10,7 +10,7 @@ import {
   buildEffortLevels, effortIndexOf, findModelChoice, levelFraction, paletteForPosition,
   selectionErrorText, selectionForEffort, selectionForModel,
 } from '../core/model-control'
-import { useReducedMotion } from '../hooks/use-reduced-motion'
+import { useReducedMotion } from '../hook/use-reduced-motion'
 import { ReasoningSlider } from './reasoning-slider'
 import { STYLES } from '../styles/styles'
 import type {

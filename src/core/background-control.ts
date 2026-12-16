@@ -9,10 +9,10 @@ import {
   type BackgroundErrorCode,
   type BackgroundFormat,
   type BackgroundMetadata,
-} from '../../core/background'
+} from './background'
 import type { ThemeTokenModes } from './types'
 
-export type { BackgroundErrorCode, BackgroundFormat, BackgroundMetadata } from '../../core/background'
+export type { BackgroundErrorCode, BackgroundFormat, BackgroundMetadata } from './background'
 
 export const BACKGROUND_THEME_SOURCE = 'dsh-damping:background'
 export const BACKGROUND_REQUEST_TIMEOUT_MS = 60_000

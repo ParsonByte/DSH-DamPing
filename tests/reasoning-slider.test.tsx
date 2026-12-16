@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, useState } from 'react'
 import gsap from 'gsap'
-import { ReasoningSlider } from '../src/client/components/reasoning-slider'
-import { particleCountFor, particleSpeedFactor, type EffortLevel } from '../src/client/core/model-control'
+import { ReasoningSlider } from '../src/components/reasoning-slider'
+import { particleCountFor, particleSpeedFactor, type EffortLevel } from '../src/core/model-control'
 import { installDom, mount, stubMatchMedia } from './support/test-env'
 
 const removeDom = installDom()

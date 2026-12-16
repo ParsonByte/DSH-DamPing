@@ -1,11 +1,12 @@
 import { JSDOM } from 'jsdom'
 import { act, type ReactElement } from 'react'
 import type { Root } from 'react-dom/client'
-import type { Translate } from '../../src/client/core/types'
+import type { Translate } from '../../src/core/types'
 
 const domGlobals = [
   'window', 'document', 'Node', 'HTMLElement', 'HTMLButtonElement', 'HTMLInputElement',
   'HTMLDivElement', 'SVGElement', 'Event', 'MouseEvent', 'KeyboardEvent', 'FocusEvent',
+  'MutationObserver', 'ResizeObserver',
   'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame',
 ] as const
 
@@ -27,6 +28,10 @@ export function installDom(): () => void {
       removeEventListener: () => undefined,
       dispatchEvent: () => false,
     }),
+  })
+  Object.defineProperty(dom.window.HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value: () => ({ measureText: (text: string) => ({ width: String(text).length * 7 }) }),
   })
   const globals = globalThis as unknown as Record<string, unknown>
   const saved = new Map<string, unknown>()

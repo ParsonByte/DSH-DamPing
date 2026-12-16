@@ -1,23 +1,28 @@
-import { en, zh } from './i18n/messages'
-import { createBackgroundService } from './core/background-control'
-import { isModelSelectable } from './core/model-control'
-import { AgentTeamComposerStatus } from './components/agent-team'
-import { BackgroundSettingsRow, BackgroundSurface } from './components/background'
-import { ModelSelector } from './components/selector'
-import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from './core/types'
+import { en, zh } from '../i18n/messages'
+import { createBackgroundService } from '../core/background-control'
+import { isModelSelectable } from '../core/model-control'
+import { PANEL_ID, PANEL_ORDER } from '../core/panel-sections'
+import { createPanelService } from '../core/panel-state'
+import { AgentTeamComposerStatus } from '../components/agent-team'
+import { BackgroundSettingsRow, BackgroundSurface } from '../components/background'
+import { PanelNavTrigger, PanelPage } from '../components/panel'
+import { ModelSelector } from '../components/selector'
+import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from '../core/types'
 
 const NS = 'damping'
 
-export const inject = ['slots', 'modelDirectories', 'sessions', 'locale', 'theme']
+export const inject = ['slots', 'modelDirectories', 'sessions', 'locale', 'theme', 'layout']
 
 export function apply(ctx: DshClientContext): void {
   let teamRemote: DshRemoteScope['remote']['agentTeams'] | null = null
   const background = createBackgroundService()
+  const panel = createPanelService()
   ctx.inject?.(['remote', 'remote.agentTeams'], (scope) => {
     teamRemote = scope.remote.agentTeams
     scope.effect(() => () => { teamRemote = null })
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
+  const t = ctx.locale.bind(NS)
   ctx.effect(() => {
     void background.load()
     return () => { background.dispose() }
@@ -62,6 +67,23 @@ export function apply(ctx: DshClientContext): void {
     locale: NS,
     inject: () => ({ background }),
   }, BackgroundSettingsRow))
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main',
+    key: PANEL_ID,
+    locale: NS,
+    inject: () => ({ panel }),
+  }, PanelPage))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist',
+    id: PANEL_ID,
+    order: PANEL_ORDER,
+    label: () => t('panel.title'),
+    locale: NS,
+    inject: () => ({
+      panel,
+      openPanel: () => { ctx.layout.selectPanel(PANEL_ID) },
+    }),
+  }, PanelNavTrigger))
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay',
     id: 'damping-background',

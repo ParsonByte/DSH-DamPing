@@ -3,20 +3,20 @@ import { after, test } from 'node:test'
 import { act } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
-import { zh } from '../src/client/i18n/messages'
+import { zh } from '../src/i18n/messages'
 import {
   BackgroundSettingsRow,
   BackgroundSurface,
-} from '../src/client/components/background'
+} from '../src/components/background'
 import {
   BACKGROUND_THEME_OVERRIDES,
   BACKGROUND_THEME_SOURCE,
   type BackgroundResult,
   type BackgroundService,
   type BackgroundSnapshot,
-} from '../src/client/core/background-control'
+} from '../src/core/background-control'
 import type { BackgroundMetadata } from '../src/core/background'
-import type { ThemeTokenModes } from '../src/client/core/types'
+import type { ThemeTokenModes } from '../src/core/types'
 import { installDom, mount, stubMatchMedia, translator } from './support/test-env'
 
 const removeDom = installDom()

@@ -121,19 +121,41 @@ export interface BackgroundLayerSlotRegistration {
   inject: () => Record<string, unknown>
 }
 
+export interface PanelPageSlotRegistration {
+  name: 'main'
+  key: string
+  locale: string
+  inject: () => Record<string, unknown>
+}
+
+export interface PanelNavSlotRegistration {
+  name: 'sidebar.panellist'
+  id: string
+  order: number
+  label: () => string
+  locale: string
+  inject: () => Record<string, unknown>
+}
+
 export type ClientSlotRegistration =
   | ModelSlotRegistration
   | TeamStatusSlotRegistration
   | GeneralItemSlotRegistration
   | BackgroundLayerSlotRegistration
+  | PanelPageSlotRegistration
+  | PanelNavSlotRegistration
 
 export interface DshClientContext {
   effect(callback: () => void | (() => void)): void
   locale: {
     register(namespace: string, dictionaries: Record<string, Record<string, string>>): () => void
     resolveText(text: string | Record<string, string>): string
+    bind(namespace: string): Translate
   }
   theme: ThemeServiceLike
+  layout: {
+    selectPanel(panelId: string | null): void
+  }
   slots: {
     inject(name: string, callback: () => void): void
     register(options: ClientSlotRegistration, component: unknown): () => void

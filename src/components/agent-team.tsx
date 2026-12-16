@@ -4,7 +4,7 @@ import {
 } from 'react'
 import gsap from 'gsap'
 import { CheckIcon, CloseIcon, TeamIcon, WarningIcon } from './icons'
-import { useReducedMotion } from '../hooks/use-reduced-motion'
+import { useReducedMotion } from '../hook/use-reduced-motion'
 import type { Translate } from '../core/types'
 
 export interface AgentTeamView {

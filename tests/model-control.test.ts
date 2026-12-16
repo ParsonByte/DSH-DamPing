@@ -7,9 +7,9 @@ import {
   particleSpeedFactor, paletteForPosition, PEAK_PALETTE_DARK, PEAK_PALETTE_LIGHT, selectionForEffort,
   selectionForModel, selectionErrorText, SLIDER_INSET, SLIDER_KNOB_SIZE, SLIDER_TRACK_HEIGHT,
   SURFACE_DARK, SURFACE_LIGHT, TRACK_DARK, TRACK_LIGHT,
-} from '../src/client/core/model-control'
-import { en, zh } from '../src/client/i18n/messages'
-import type { CatalogModel, ModelReasoning, ProviderGroup } from '../src/client/core/types'
+} from '../src/core/model-control'
+import { en, zh } from '../src/i18n/messages'
+import type { CatalogModel, ModelReasoning, ProviderGroup } from '../src/core/types'
 import { translator } from './support/test-env'
 
 const t = translator(zh)

@@ -6,8 +6,8 @@ import {
   AgentTeamComposerStatus,
   AgentTeamDisableDialog,
   AgentTeamToggle,
-} from '../src/client/components/agent-team'
-import { zh } from '../src/client/i18n/messages'
+} from '../src/components/agent-team'
+import { zh } from '../src/i18n/messages'
 import { installDom, mount, stubMatchMedia, translator } from './support/test-env'
 
 const removeDom = installDom()

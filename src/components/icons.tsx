@@ -5,6 +5,54 @@ interface IconProps {
   ref?: Ref<SVGSVGElement>
 }
 
+export function PanelMarkIcon({ className, size = 16 }: IconProps & { size?: number }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="3 3 30 30" fill="none" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12.4 11.3a4.8 4.8 0 0 1 4.8-4.8h7.6a4.8 4.8 0 0 1 4.8 4.8v8.2a4.8 4.8 0 0 1-1.7 3.6" />
+        <rect x="6.4" y="11.3" width="21.6" height="18" rx="5" />
+        <path d="M15.3 15.2h7.8" />
+        <path d="M10.6 22.8C12.5 20.6 14.4 20.7 16.1 22.3C18.1 24.1 20 24.1 22.3 22.3C23.8 21.1 25 20.7 26.4 21" />
+      </g>
+    </svg>
+  )
+}
+
+export function OverviewIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 12.8V8.6M8 12.8V3.8M12.5 12.8V6.9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function RequestsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.4 5.6h10.7M10.4 2.9l2.7 2.7-2.7 2.7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13.6 10.4H2.9M5.6 7.7 2.9 10.4l2.7 2.7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function SessionsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.1 3h9.8a1.5 1.5 0 0 1 1.5 1.5v5.7a1.5 1.5 0 0 1-1.5 1.5H7.2l-3 2.4v-2.4H3.1a1.5 1.5 0 0 1-1.5-1.5V4.5A1.5 1.5 0 0 1 3.1 3Z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function ContextIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8 2.4 14.1 5.5 8 8.6 1.9 5.5 8 2.4Z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m1.9 8.1 6.1 3.1 6.1-3.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m1.9 10.7 6.1 3.1 6.1-3.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function ChevronDownIcon({ className, ref }: IconProps) {
   return (
     <svg ref={ref} className={className} width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">

@@ -3,7 +3,7 @@ import {
   type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject,
 } from 'react'
 import gsap from 'gsap'
-import { useReducedMotion } from '../hooks/use-reduced-motion'
+import { useReducedMotion } from '../hook/use-reduced-motion'
 import {
   buildTrailParticles, fractionFromClientX, KNOB_DARK, KNOB_LIGHT, levelFraction, nearestLevelIndex,
   PARTICLE_PALETTE, PEAK_PALETTE_DARK, PEAK_PALETTE_LIGHT, particleBaseDuration, particleCountFor,

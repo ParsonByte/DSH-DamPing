@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act } from 'react'
-import { useReducedMotion } from '../src/client/hooks/use-reduced-motion'
+import { useReducedMotion } from '../src/hook/use-reduced-motion'
 import { installDom, mount } from './support/test-env'
 
 const removeDom = installDom()

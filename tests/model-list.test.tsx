@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act } from 'react'
-import { ModelList, type ModelListProps } from '../src/client/components/model-list'
-import { zh } from '../src/client/i18n/messages'
-import type { CatalogModel, ProviderGroup } from '../src/client/core/types'
+import { ModelList, type ModelListProps } from '../src/components/model-list'
+import { zh } from '../src/i18n/messages'
+import type { CatalogModel, ProviderGroup } from '../src/core/types'
 import { installDom, mount, translator } from './support/test-env'
 
 const removeDom = installDom()
