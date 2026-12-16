@@ -200,7 +200,7 @@ test('overview page styles cards, bars, rows, and reduced motion with host token
   assert.match(STYLES, /\.damping-overview \{[^}]*display: flex[^}]*flex-direction: column/)
   assert.match(STYLES, /\.damping-panel-header\.damping-overview-header \{[^}]*flex-wrap: wrap/)
   assert.match(STYLES, /\.damping-overview-toolbar \{[^}]*margin-left: auto/)
-  assert.match(STYLES, /\.damping-overview-kpis \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
+  assert.match(STYLES, /\.damping-overview-kpis \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(150px, 1fr\)\)/)
   assert.match(STYLES, /\.damping-overview-bar \{[^}]*var\(--dsw-alias-state-business-primary/)
   assert.match(STYLES, /\.damping-overview-bar \{[^}]*height: 0%/)
   assert.doesNotMatch(STYLES.match(/\.damping-overview-bar \{[^}]*\}/)?.[0] ?? '', /opacity/u)
@@ -210,12 +210,15 @@ test('overview page styles cards, bars, rows, and reduced motion with host token
   assert.match(STYLES, /\.damping-overview-data-summary \{[^}]*cursor: pointer/)
   assert.match(STYLES, /\.damping-overview-table \{[^}]*border-collapse: collapse/)
   assert.match(STYLES, /\.damping-overview-row \{[^}]*grid-template-columns: minmax\(150px, 1\.1fr\)/)
+  assert.match(STYLES, /\.damping-overview-row\.damping-overview-session-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(190px, auto\)/)
+  assert.match(STYLES, /@container \(max-width: 900px\) \{(?:(?!@container)[\s\S])*?\.damping-overview-kpis\[data-count='5'\]/)
   assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-overview-kpis \{[^}]*repeat\(2/)
+  assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-overview-kpis\[data-count='5'\] \{[^}]*repeat\(2/)
   assert.match(STYLES, /\.damping-panel,\s*\.damping-panel \* \{[^}]*animation: none !important/)
 })
 
 test('requests page styles five KPIs, segmented tabs, tables, and heatmap with host tokens', () => {
-  assert.match(STYLES, /\.damping-requests-kpis \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/)
+  assert.match(STYLES, /\.damping-requests-kpis \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(125px, 1fr\)\)/)
   assert.match(STYLES, /\.damping-requests-kpi-value--speed \{[^}]*font-size: 19px/)
   assert.match(STYLES, /\.damping-requests-chart-tab\[aria-pressed='true'\] \{/)
   assert.match(STYLES, /\.damping-requests-table \{[^}]*border-collapse: collapse/)
@@ -223,8 +226,10 @@ test('requests page styles five KPIs, segmented tabs, tables, and heatmap with h
   assert.match(STYLES, /\.damping-requests-col-speed \{[^}]*width: 96px/)
   assert.match(STYLES, /\.damping-requests-table\.damping-requests-log-table th,[\s\S]*?white-space: nowrap/)
   assert.match(STYLES, /\.damping-requests-heatmap-cell\[data-level='4'\] \{[^}]*var\(--dsw-alias-state-business-primary/)
-  assert.match(STYLES, /@container \(max-width: 860px\) \{(?:(?!@container)[\s\S])*?\.damping-requests-kpis \{[^}]*repeat\(3/)
+  assert.match(STYLES, /@container \(max-width: 920px\) \{(?:(?!@container)[\s\S])*?\.damping-requests-kpis \{[^}]*repeat\(3/)
   assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-requests-kpis \{[^}]*repeat\(2/)
+  assert.match(STYLES, /@container \(max-width: 1020px\) \{(?:(?!@container)[\s\S])*?\.damping-requests-table\.damping-requests-log-table \{\s*display: block;/)
+  assert.match(STYLES, /\.damping-requests-log-table td\.damping-requests-input \{\s*grid-area: input;/)
 })
 
 test('sessions page styles distributions, tools, hourly grid, shape, and recent rows with host tokens', () => {
@@ -238,7 +243,7 @@ test('sessions page styles distributions, tools, hourly grid, shape, and recent 
 })
 
 test('context page styles window metrics, composition map, items, and timeline with host tokens', () => {
-  assert.match(STYLES, /\.damping-context-metrics \{[^}]*grid-template-columns: minmax\(0, 1\.15fr\) minmax\(0, 0\.85fr\)/)
+  assert.match(STYLES, /\.damping-context-metrics \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(170px, 1fr\)\)/)
   assert.match(STYLES, /\.damping-context-map \{[^}]*height: 180px/)
   assert.match(STYLES, /\.damping-context-tile--toolResults,[\s\S]*?var\(--dsw-alias-state-warn-primary/)
   assert.match(STYLES, /\.damping-context-item-row \{[^}]*grid-template-columns: 8px minmax\(100px, 1\.2fr\)/)
@@ -266,4 +271,31 @@ test('session grids stretch cards to equal height and context metrics align thei
   assert.match(STYLES, /\.damping-sessions-dist-card,\s*\.damping-sessions-activity-grid > \.damping-overview-card,\s*\.damping-sessions-lower-grid > \.damping-overview-card \{[^}]*height: 100%/)
   assert.match(STYLES, /\.damping-context-usage-track \{[^}]*margin-top: 0/)
   assert.match(STYLES, /\.damping-context-cache-value \{[^}]*min-height: 32px/)
+})
+
+test('panel views stay alive and responsive queries use container-relative padding', () => {
+  assert.match(STYLES, /\.damping-panel-view \{[^}]*display: flex[^}]*flex: 1/)
+  assert.match(STYLES, /\.damping-panel-view\[hidden\] \{\s*display: none/)
+  assert.match(STYLES, /\.damping-panel-header \{[^}]*clamp\(20px, 4cqi, 48px\)/)
+  assert.match(STYLES, /\.damping-panel-content \{[^}]*clamp\(20px, 4cqi, 48px\)/)
+  assert.doesNotMatch(STYLES, /4vw/)
+  assert.equal(STYLES.match(/\.damping-overview-kpis \{[^}]*grid-template-columns: repeat\(auto-fit/g)?.length, 1)
+  assert.equal(STYLES.match(/\.damping-requests-kpis \{[^}]*grid-template-columns: repeat\(auto-fit/g)?.length, 1)
+  assert.equal(STYLES.match(/\.damping-context-metrics \{[^}]*grid-template-columns: repeat\(auto-fit/g)?.length, 1)
+})
+
+test('informational muted text uses the secondary token and a 12px floor', () => {
+  assert.doesNotMatch(STYLES, /--dsw-alias-label-tertiary/)
+  assert.doesNotMatch(STYLES, /font-size: (?:10|11)px;/)
+  assert.match(STYLES, /\.damping-overview-meta \{[^}]*color: var\(--dsw-alias-label-secondary/)
+})
+
+test('overlay motion and navigation focus states are explicit', () => {
+  assert.match(STYLES, /\.damping-nav-menu \{[^}]*transform-origin: 0 0/)
+  assert.match(STYLES, /\.damping-nav-menu-item:focus-visible \{[^}]*outline: 2px solid/)
+  assert.doesNotMatch(STYLES, /\.damping-nav-menu-item:focus-visible \{[^}]*outline: none/)
+  assert.match(STYLES, /\.damping-modal-root\[data-state='closed'\] \{[^}]*pointer-events: none/)
+  assert.match(STYLES, /interpolate-size: allow-keywords/)
+  assert.match(STYLES, /\.damping-background-slide \{[^}]*position: absolute/)
+  assert.match(STYLES, /\.damping-background-slide\[data-pending\] \{[^}]*opacity: 0/)
 })
