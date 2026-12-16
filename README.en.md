@@ -20,6 +20,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-7.0-3178C6.svg">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg">
   <img alt="GSAP 3.15" src="https://img.shields.io/badge/GSAP-3.15-88CE02.svg">
+  <img alt="ECharts 6" src="https://img.shields.io/badge/ECharts-6-5470C6.svg">
   <img alt="Runtime dependencies: none" src="https://img.shields.io/badge/runtime_deps-none-brightgreen.svg">
 </p>
 
@@ -40,10 +41,12 @@
 
 DamPing is more than a reasoning slider. It is a focused enhancement layer for the everyday DeepSeek Harness interface: making frequent controls quicker to reach while letting the workspace feel more like your own.
 
-It works across two high-traffic surfaces in DSH:
+It works across four high-traffic surfaces in DSH:
 
 - **The model seat in the composer.** A Codex-style panel replaces the ordinary model menu and gathers model switching, reasoning effort, and agent teamwork in one place. Effort levels, names, models, and providers all come from DSH's directory snapshot—there is no local effort table and nothing is written for a capability the model did not publish.
 - **Custom backgrounds in Settings.** A **Background** row in **Settings → General Settings → General** turns static images and dynamic media into a persistent DSH background, stored by the current Host and served over an authenticated same-origin endpoint.
+- **The DamPing menu in the sidebar.** A global **星澜** (DamPing) entry with a linear monochrome mark sits below **More**. Activating it opens a floating submenu in DSH's menu material with four icon-and-text entries—**Overview**, **Requests**, **Sessions**, and **Context**—that switch the corresponding section of the DamPing main panel.
+- **The DamPing usage workbench.** **Overview** summarizes token usage, cache hits, trends, and recent sessions; **Requests** lists individual request details, model speeds, and daily usage over the last 53 weeks; **Sessions** analyzes projects, models, tool usage, time-of-day patterns, and session shapes; **Context** shows the selected session's context window, composition, and request timeline, all from local session records.
 
 Every extension stays on DSH's public contracts: theming uses host tokens, model capabilities come from the directory snapshot, and background assets live in their own data directory. DamPing shadows `conversation.input.model` at `priority: -1` without redeclaring its child slots, so extensions other plugins append to the official menu do not appear while DamPing owns the seat; disabling or uninstalling restores the official selector and extensions automatically.
 
@@ -58,6 +61,11 @@ The icon stacks two blue-violet rounded panes to express 层澜 ("layered waves"
 | Models and reasoning | Composer → model panel | Switch and search models, adjust reasoning effort by drag or keyboard, and reset to the model default. |
 | Agent teamwork | Model panel top-right / composer left | Turn teamwork on in one click, disable it behind a risk acknowledgement, and see its active status in the composer. |
 | Custom background | Settings → General Settings → General → Background | Choose, preview, apply, replace, and remove a persistent static or dynamic background. |
+| DamPing menu | Global panel list → 星澜 | Open the floating submenu and switch between Overview, Requests, Sessions, and Context. |
+| Overview | 星澜 → Overview | See total tokens and cache hits, usage trend, models used, and recent sessions. |
+| Requests | 星澜 → Requests | Explore request trends, model speeds, a 53-week usage heatmap, and searchable recent requests. |
+| Sessions | 星澜 → Sessions | Explore session metrics, project and model distributions, tool usage, time-of-day heatmap, session shapes, and recent sessions. |
+| Context | 星澜 → Context | Explore the selected session's context window, cache hit rate, estimated composition, categorized items, and request timeline. |
 | Native feel and accessibility | Across all of the above | Follow DSH light/dark themes, use the keyboard, keep focus predictable, and respect reduced motion. |
 
 ### Models and reasoning control
@@ -85,7 +93,7 @@ The icon stacks two blue-violet rounded panes to express 层澜 ("layered waves"
 
 - Panels use DSH menu material, label tokens, and CSS anchor positioning; copy follows DSH between Simplified Chinese and English.
 - The slider uses `role="slider"`, `aria-valuetext`, `aria-disabled`, `aria-busy`, and a visible focus ring. `Escape` backs out one layer at a time, and dialogs and panels return focus to their trigger.
-- Orchestrated motion runs on GSAP core: slider and fill position, press feedback, stardust, peak fade, trigger chevron, panel transitions, teamwork confirmation, and background picker entrance. Under `prefers-reduced-motion`, motion jumps to its end state.
+- Non-chart orchestrated motion runs on GSAP core: slider and fill position, press feedback, stardust, peak fade, trigger chevron, panel transitions, teamwork confirmation, and background picker entrance. Charts are rendered by ECharts 6—trend bar charts, usage heatmaps, session distributions and shape, the context treemap, and the request timeline. They read DSH theme tokens, repaint when the theme changes, disable transitions under `prefers-reduced-motion`, and keep data-table fallbacks.
 - While loading, the trigger chevron stays in place and a fine ring lights around it. Failed, interrupted, or closed operations never leave stale previews or a fabricated saved state.
 
 ## Install and reload
@@ -120,6 +128,41 @@ Then ask an Agent to call `plugin_manager`'s `set_plugin` with target `include:d
 
 Supported formats: static PNG / JPEG / WebP / AVIF / BMP / SVG / ICO and dynamic GIF / APNG / animated WebP / MP4 / WebM. The limit is 25 MB per file. The current DSH Host owns the background and shares it with browsers connected to that Host; media travels only between the local Host and the current page and is never uploaded remotely.
 
+### DamPing menu
+
+1. Select **星澜**, directly below **More** in the sidebar, to open the floating submenu.
+2. Choose **Overview**, **Requests**, **Sessions**, or **Context** to open that section of the DamPing main panel; select **星澜** again to switch to another section.
+
+### Overview
+
+**Overview** summarizes token usage from local session history. The top cards show total tokens, input/output, cache reads and hit rate, sessions with recorded usage, call count, and **estimated cost**, with a previous-period delta where comparable. **Token usage trend** switches among Tokens, Cost, and Calls; the **Token mix** donut compares uncached input, cache read, cache write, and output; **Period insights** highlights the top model, top session, cache savings, and average cost per call. Models used (with estimated cost) and recent sessions follow.
+
+Switch between **Today**, **24 hours**, **7 days**, **30 days**, and **All**, or select **Refresh** to re-read the current session history; while the page is visible it also refreshes silently every 15 seconds. Trend bars are rendered with ECharts; hovering a bar shows its time period, tokens, call count, and estimated cost, and **View data by period** opens its table in a centered dialog without pushing the page. The data is aggregated on the local DSH Host through its authenticated same-origin route; nothing is uploaded, and provider accounts, balances, bills, or quota data are never read.
+
+### Requests
+
+**Requests** expands each model call into filterable details. Six cards summarize request count, tokens, cache hit rate, output speed, average duration, and estimated cost. **Request trend** switches between Tokens, Cost, and Requests; **Model speed** lists each model's output speed, first-token time, average duration, and estimated cost; **Usage heatmap** shows daily usage over the last 53 weeks, switches between Tokens and Requests, shows estimated daily cost in its tooltip, and exposes an expandable per-day data table.
+
+Request details can be searched by session, model, or provider and filtered by model, and include a **Cost (est.)** column. Each expansion shows 40 rows, while the Host returns only the latest 200 requests in the selected range; totals and charts cover every request. The heatmap's **View data by date** table opens in a centered dialog with 371 daily rows. The page supports Today / 24 hours / 7 days / 30 days / All, manual refresh, and background refresh every 15 seconds. Duration, first-token latency, and speed are derived from `assistant/message` `step/start` and stream timestamps, and render as “—” when those timestamps are missing. Cost is a local estimate; DSH session records do not include official bills, failures, or retry status, so the page does not fabricate them.
+
+### Sessions
+
+**Sessions** summarizes usage per conversation. Six cards show the session count with median and p90 per-session tokens, total tokens, cache reads, active time, projects, and estimated cost. **Projects** and **Models** bars show token shares; **Tool usage** counts `tool/call` names, calls, and sessions from session logs and adds a stacked summary; **By time of day** is a 7×24 heatmap of local-time weekday×hour calls with an expandable hourly table.
+
+**Session shape** shows the distribution of messages or tool calls per session as a bar chart; **Top session** lists the three sessions with the most tokens; **Recent sessions** can be searched by session, project, or model and expands in batches of 10. Clicking any top or recent session row opens a centered **Session profile** dialog with token/call/tool/cache/duration/cost stats, token breakdown, and model share bars; no card grows or breaks column alignment. Tool and hourly data tables also open in dialogs. The page supports five time ranges, manual refresh, and automatic refresh every 15 seconds. Projects, models, tools, and hourly activity are derived from local session events; skill-call and official billing fields do not exist in session logs and are never fabricated.
+
+### Context
+
+**Context** shows the selected session's context window. The Host reads the window size from the recorded `request/context` event and derives used context, remaining space, and prompt cache hit rate from the latest `assistant/message` input including cache. A session selector switches between sessions with a recorded context window.
+
+**Composition** estimates the shares of system prompt, tool definitions, tool results, and conversation content from logged text lengths and normalizes them to the latest request's context total; the page labels this as estimated and only uses lengths—prompt text, tool arguments, and tool result bodies are never displayed. The map is an ECharts **hierarchical treemap** (disk-usage style): tool results expand by tool name and conversation content expands by turn, with category colors and saturation-shaded levels; free remaining space no longer dominates the map and is shown in the scope note and data table instead. **Contents** can be filtered by category and is sorted by estimated tokens. The window card also shows the session's estimated cost plus approximate cache-read and uncached tokens derived from the latest request's hit rate. **Requests in this session** shows the latest 200 requests on a timeline switching among Context, Output, and Cache hit rate, with estimated cost in the tooltip. Category and request data tables open in centered dialogs. A **Live** pill marks the page's 8-second forced refresh; tiles animate smoothly as new requests arrive. Sessions without a recorded context window are not offered in the selector.
+
+Every data dialog shares the same accessible behavior: `role="dialog"`, `aria-modal="true"`, mask/close-button dismissal, `Escape` to close, a Tab focus trap, and focus restoration on close; content scrolls inside the dialog, so the page never shifts or breaks column alignment.
+
+### Cost estimates and data scope
+
+Cost is a **local estimate** computed only from token usage, model names, and request time in session logs; no account, balance, or billing API is accessed. Estimates use the public DeepSeek pricing eras and peak windows in `src/core/pricing.ts` (Beijing 09:00–12:00 and 14:00–18:00; peak/off-peak from 2026-08-17, new Flash rates and weekday-only peaks from 2026-09-10, v4-pro billed at Flash rates from 2026-09-14, unrecognized models conservatively priced as Pro). Cache writes are charged at the input-miss rate. Discounts, grants, official bills, and quota always follow DeepSeek; every cost in the UI is labeled as an estimate. The dashboard layout and metric ideas reference [weibaohui/dsh-dashboard](https://github.com/weibaohui/dsh-dashboard), [nzz0991999-ai/dsh-usage-dashboard](https://github.com/nzz0991999-ai/dsh-usage-dashboard), and [Cassius0924/dsh-usage-dashboard](https://github.com/Cassius0924/dsh-usage-dashboard), while this plugin remains local, read-only, and credential-free.
+
 ## Development
 
 Requires Node.js 24+. Dependencies are locked by `package.json` and `package-lock.json`. Run the full check before handing off:
@@ -132,11 +175,11 @@ npm run verify
 `npm run verify` runs, in order:
 
 - `npm run typecheck`: strict TypeScript checking for the Host, Client, and tests.
-- `npm test`: Node's test runner with `tsx` and `jsdom`, covering model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, teamwork projections and confirmation, background formats and metadata, Host storage and same-origin routes, background settings and theme token contrast, and the real SlotCore contract.
+- `npm test`: Node's test runner with `tsx` and `jsdom`, covering model directories and effort derivation, slider geometry, pointer and keyboard interaction, GSAP cleanup, ECharts rendering and theme colors, teamwork projections and confirmation, background formats and metadata, Host storage and same-origin routes, background settings and theme token contrast, and the real SlotCore contract.
 - `npm run build`: `tsc` compiles the Host entry, then `esbuild` bundles the Client with the DSH `window.__ModuleLoader__.load` wrapper.
 - `node --check dist/index.js` and `node --check dist/client.js` verify the final Host and Client entry syntax.
 
-Client source lives in `src/client/`: `core/` holds `background-control.ts`, `model-control.ts`, and DSH boundary contracts in `types.ts`; `components/` contains `background.tsx` for the layer and settings dialog, `selector.tsx` for the model trigger and panel, and `reasoning-slider.tsx` for the slider and GSAP stardust; `hooks/`, `i18n/`, and `styles/` hold the motion hook, bilingual copy, and stylesheet. Host asset storage and authenticated routes live in `src/host/`, while shared format detection and metadata contracts live in `src/core/background.ts`. Read [AGENTS.md](AGENTS.md) and [`.agents/rules`](.agents/rules) before changing code. Live verification is separate from the automated suite; restore the background, model effort, teamwork, and appearance settings afterward, and confirm the official selector returns when the plugin is disabled.
+Source is organized under `src/`: `components/` holds React UI (such as `background.tsx`, `selector.tsx`, `reasoning-slider.tsx`, and `echart.tsx`), `core/` combines shared contracts/pricing with pure client controls (such as `overview.ts`, `pricing.ts`, `background-control.ts`, `model-control.ts`, `echarts.ts`, `chart-theme.ts`, and `types.ts`), `hook/use-reduced-motion.ts` is the shared hook, `client/index.ts` is the browser entry, `i18n/messages.ts` holds bilingual copy, `styles/styles.ts` holds the stylesheet string, `host/` holds Host aggregation and authenticated routes, and `index.ts` is the Host entry. Read [AGENTS.md](AGENTS.md) and [`.agents/rules`](.agents/rules) before changing code. Live verification is separate from the automated suite; restore the background, model effort, teamwork, and appearance settings afterward, and confirm the official selector returns when the plugin is disabled.
 
 Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml): bump `package.json`, add the matching sections to both changelogs, and push to `main`; the workflow verifies, publishes to npm, packs the tarball, and creates the `v*` tag with bilingual GitHub Release notes. See [`.github/RELEASING.md`](.github/RELEASING.md) for the one-time npm first-publish and Trusted Publishing setup.
 

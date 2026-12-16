@@ -29,6 +29,10 @@ The complete approved set lives in `package.json` and is locked by `package-lock
 - Animation: `gsap` core only, installed as a devDependency and bundled into `dist/client.js` by
   esbuild for slider/fill/knob position, stardust, chevron, and popover/pane motion. Do not import
   GSAP plugins or expose GSAP through the DSH host module table.
+- Charts: `echarts` (Apache ECharts 6) as a devDependency bundled into the client by esbuild.
+  Import only the needed chart types, components, and renderer from the tree-shakable
+  `echarts/core` entry; do not add a second charting library or chart wrapper package. Charts
+  use ECharts' own transitions/tooltips; GSAP remains for non-chart orchestrated motion.
 - No runtime dependencies.
 
 ## Versions

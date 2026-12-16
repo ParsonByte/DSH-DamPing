@@ -6,11 +6,14 @@ These rules apply to all source code in the repository, whatever the language or
 
 - Organize code by feature. Do not create catch-all `util`, `common`, or `misc` modules; share
   code only after a second concrete use and give it a narrowly named home.
-- Keep the Host half (`src/index.ts`) and the browser half (`src/client/`) separate. Host code
-  must not import from `src/client/`; Client code must not assume Node APIs.
-- Keep pure model, label, palette, and slider math in `src/client/core/model-control.ts` so it
+- Keep the Host half (`src/index.ts`, `src/host/`, and shared contracts/pricing in `src/core/`)
+  and the browser half (`src/client/index.ts`, `src/components/`, client controls/charts in
+  `src/core/`, `src/hook/`, `src/i18n/`, and `src/styles/`) separate. Host code must not import
+  browser-only modules from `src/components/` or `src/client/`; Client code must not assume
+  Node APIs.
+- Keep pure model, label, palette, and slider math in `src/core/model-control.ts` so it
   can be tested without React. Components stay focused on rendering and event wiring.
-- Keep DSH boundary shapes in `src/client/core/types.ts`; do not let component props become the
+- Keep DSH boundary shapes in `src/core/types.ts`; do not let component props become the
   de facto protocol definition.
 - Keep mutable state out of module-level singletons. Static palettes, dictionary constants, and
   CSS strings are immutable values and are fine.

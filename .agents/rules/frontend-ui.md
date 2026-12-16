@@ -6,13 +6,21 @@ These rules apply to every Client UI, styling, copy, or slot change.
 
 - Build on React from the DSH host module table plus local components, inline SVG icons, and the
   plugin's own plain CSS. Do not add a second component library, CSS framework, animation
-  library, icon package, or styling runtime. GSAP core (`gsap`) is the single approved
-  animation runtime; import it directly and never add GSAP plugins. Do not import DSH UI
-  primitives at runtime.
+  library, icon package, or styling runtime. GSAP core (`gsap`) remains the animation runtime for
+  non-chart UI; ECharts 6 is the approved charting runtime (tree-shaken imports, wrapped in a
+  local responsive component that reads DSH theme tokens). Do not add GSAP plugins or a second
+  charting library. Do not import DSH UI primitives at runtime.
 - Render the popover from the plugin's own React subtree through the official `useDocumentPortal`
   document portal and position it with CSS anchor positioning relative to the trigger. Do not
   compute fixed viewport coordinates in JavaScript, replace the app root, or read/modify another
   plugin's DOM, classes, or styles.
+- The 星澜 global panel entry may locate only the host `button` that immediately wraps its
+  `sidebar.panellist` slot root to wire the menu trigger and restore `aria-haspopup`,
+  `aria-expanded`, and `aria-controls` on cleanup, and may move its own enclosing panel entry
+  directly after DSH's More menu anchor in the DOM (restoring it on unmount) because DSH renders
+  More after every panel row and CSS order alone would mismatch keyboard and screen-reader
+  order. Keep this scoped to that wrapper and host `nav`; never read host classes or style other
+  DOM.
 - Render the teamwork disable confirmation through `useDocumentPortal` above the menu layer.
   Recreate DSH's official warning RiskConfirmation with local markup and theme tokens; never
   import DSH UI primitives. It uses `role="dialog"`, `aria-modal="true"`, labelled and described
@@ -58,11 +66,14 @@ These rules apply to every Client UI, styling, copy, or slot change.
   switch and its thumb, circular icon buttons, search clear) need `corner-shape: round` to cancel
   the host's global superellipse rule. Use a transparent pseudo-element to enlarge a small
   switch hit area to its full row when appropriate.
-- Use GSAP for orchestrated motion (slider position/fill, knob press scale, stardust chase, peak
+- Use GSAP for orchestrated non-chart motion (slider position/fill, knob press scale, stardust chase, peak
   fade, trigger chevron rotation, popover/pane/team-confirm entrance). Run every GSAP tween or
   timeline from a component effect and kill or revert it on cleanup. Hover/focus/checked color
   feedback and loading spinners may remain CSS transitions/keyframes; do not add another
-  animation runtime.
+  animation runtime. Chart transitions and chart hover feedback use ECharts' built-in
+  animation/tooltip, disabled or reduced to instant under `prefers-reduced-motion: reduce`, and
+  charts read theme colors from DSH tokens (with a mutation observer so light/dark switches
+  repaint). Keep an accessible text/table fallback for chart data.
 - The trigger chevron must remain mounted while a selection is pending. Put the spinner in its
   reserved slot instead of swapping it with the chevron.
 
