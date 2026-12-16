@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "星澜",
-    "description": "DeepSeek Harness 的界面与交互增强插件：模型与推理控制、智能体团队协作，以及静态与动态自定义背景。"
+    "description": "DeepSeek Harness 的界面、交互与用量洞察增强插件：模型与推理控制、智能体团队协作、静态与动态自定义背景，以及基于本地会话记录的 ECharts 用量工作台与估算费用。"
   }
 }

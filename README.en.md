@@ -10,7 +10,7 @@
 
 <p align="center">
   DamPing is a UI and interaction upgrade for DeepSeek Harness.<br>
-  It brings model selection, a Codex-style reasoning slider, agent teamwork, and persistent static or dynamic custom backgrounds into one focused, polished experience.
+  It brings model selection, a Codex-style reasoning slider, agent teamwork, persistent static or dynamic custom backgrounds, and the ECharts-powered DamPing usage workbench into one focused, polished experience.
 </p>
 
 <p align="center">
@@ -41,14 +41,14 @@
 
 DamPing is more than a reasoning slider. It is a focused enhancement layer for the everyday DeepSeek Harness interface: making frequent controls quicker to reach while letting the workspace feel more like your own.
 
-It works across four high-traffic surfaces in DSH:
+It works across several high-traffic surfaces in DSH:
 
 - **The model seat in the composer.** A Codex-style panel replaces the ordinary model menu and gathers model switching, reasoning effort, and agent teamwork in one place. Effort levels, names, models, and providers all come from DSH's directory snapshot—there is no local effort table and nothing is written for a capability the model did not publish.
 - **Custom backgrounds in Settings.** A **Background** row in **Settings → General Settings → General** turns static images and dynamic media into a persistent DSH background, stored by the current Host and served over an authenticated same-origin endpoint.
 - **The DamPing menu in the sidebar.** A global **星澜** (DamPing) entry with a linear monochrome mark sits below **More**. Activating it opens a floating submenu in DSH's menu material with four icon-and-text entries—**Overview**, **Requests**, **Sessions**, and **Context**—that switch the corresponding section of the DamPing main panel.
-- **The DamPing usage workbench.** **Overview** summarizes token usage, cache hits, trends, and recent sessions; **Requests** lists individual request details, model speeds, and daily usage over the last 53 weeks; **Sessions** analyzes projects, models, tool usage, time-of-day patterns, and session shapes; **Context** shows the selected session's context window, composition, and request timeline, all from local session records.
+- **The DamPing usage workbench.** The sidebar's **星澜** menu exposes Overview, Requests, Sessions, and Context: **Overview** shows token usage, cache hits, estimated cost, period deltas, trends, Token mix, and period insights; **Requests** lists request details, model speeds and cost, plus 53-week daily usage; **Sessions** analyzes projects, models, tool usage, time-of-day patterns, and session shapes, with session profiles in a dialog; **Context** shows the context window, cache, a live hierarchical composition treemap, and a timeline with switchable metrics. Everything comes from local session records, and cost is a local estimate.
 
-Every extension stays on DSH's public contracts: theming uses host tokens, model capabilities come from the directory snapshot, and background assets live in their own data directory. DamPing shadows `conversation.input.model` at `priority: -1` without redeclaring its child slots, so extensions other plugins append to the official menu do not appear while DamPing owns the seat; disabling or uninstalling restores the official selector and extensions automatically.
+Every extension stays on DSH's public contracts: theming uses host tokens, model capabilities come from the directory snapshot, background assets live in their own data directory, and usage statistics are aggregated read-only in the Host process. DamPing never accesses account balances, platform tokens, or external billing APIs, and never uploads session content. DamPing shadows `conversation.input.model` at `priority: -1` without redeclaring its child slots, so extensions other plugins append to the official menu do not appear while DamPing owns the seat; disabling or uninstalling restores the official selector and extensions automatically.
 
 It targets DSH `0.3.0-rc.2`; the npm package name is `dsh-damping`, the English product name is **DamPing**, and the Simplified Chinese UI displays it as **星澜**.
 
@@ -62,10 +62,10 @@ The icon stacks two blue-violet rounded panes to express 层澜 ("layered waves"
 | Agent teamwork | Model panel top-right / composer left | Turn teamwork on in one click, disable it behind a risk acknowledgement, and see its active status in the composer. |
 | Custom background | Settings → General Settings → General → Background | Choose, preview, apply, replace, and remove a persistent static or dynamic background. |
 | DamPing menu | Global panel list → 星澜 | Open the floating submenu and switch between Overview, Requests, Sessions, and Context. |
-| Overview | 星澜 → Overview | See total tokens and cache hits, usage trend, models used, and recent sessions. |
-| Requests | 星澜 → Requests | Explore request trends, model speeds, a 53-week usage heatmap, and searchable recent requests. |
-| Sessions | 星澜 → Sessions | Explore session metrics, project and model distributions, tool usage, time-of-day heatmap, session shapes, and recent sessions. |
-| Context | 星澜 → Context | Explore the selected session's context window, cache hit rate, estimated composition, categorized items, and request timeline. |
+| Overview | 星澜 → Overview | See tokens, cache, and estimated cost; compare with the previous period; switch Token / Cost / Calls trends; explore the Token mix donut, period insights, models used, and recent sessions. |
+| Requests | 星澜 → Requests | Explore request / token / cost KPIs, a three-metric trend, model speeds and cost, the 53-week heatmap, and searchable request details. |
+| Sessions | 星澜 → Sessions | Analyze session metrics, project and model distributions, tool usage and cost, the time-of-day heatmap, and session shapes; open a session profile dialog from any row. |
+| Context | 星澜 → Context | Explore the context window, cache and estimated cost, a live hierarchical treemap, categorized items, and a Context / Output / Cache hit rate timeline. |
 | Native feel and accessibility | Across all of the above | Follow DSH light/dark themes, use the keyboard, keep focus predictable, and respect reduced motion. |
 
 ### Models and reasoning control
@@ -93,7 +93,7 @@ The icon stacks two blue-violet rounded panes to express 层澜 ("layered waves"
 
 - Panels use DSH menu material, label tokens, and CSS anchor positioning; copy follows DSH between Simplified Chinese and English.
 - The slider uses `role="slider"`, `aria-valuetext`, `aria-disabled`, `aria-busy`, and a visible focus ring. `Escape` backs out one layer at a time, and dialogs and panels return focus to their trigger.
-- Non-chart orchestrated motion runs on GSAP core: slider and fill position, press feedback, stardust, peak fade, trigger chevron, panel transitions, teamwork confirmation, and background picker entrance. Charts are rendered by ECharts 6—trend bar charts, usage heatmaps, session distributions and shape, the context treemap, and the request timeline. They read DSH theme tokens, repaint when the theme changes, disable transitions under `prefers-reduced-motion`, and keep data-table fallbacks.
+- Non-chart orchestrated motion runs on GSAP core: slider and fill position, press feedback, stardust, peak fade, trigger chevron, panel transitions, teamwork confirmation, background picker, and data-dialog entrance. Charts are rendered by ECharts 6—trend bar charts, usage heatmaps, session distributions and shape, the Token mix donut, the context treemap, and the request timeline. They read DSH theme tokens, repaint when the theme changes, merge data updates smoothly, skip unchanged refreshes without replaying entrance animations, and disable transitions under `prefers-reduced-motion`; data tables remain available in accessible dialogs.
 - While loading, the trigger chevron stays in place and a fine ring lights around it. Failed, interrupted, or closed operations never leave stale previews or a fabricated saved state.
 
 ## Install and reload
@@ -141,13 +141,13 @@ Switch between **Today**, **24 hours**, **7 days**, **30 days**, and **All**, or
 
 ### Requests
 
-**Requests** expands each model call into filterable details. Six cards summarize request count, tokens, cache hit rate, output speed, average duration, and estimated cost. **Request trend** switches between Tokens, Cost, and Requests; **Model speed** lists each model's output speed, first-token time, average duration, and estimated cost; **Usage heatmap** shows daily usage over the last 53 weeks, switches between Tokens and Requests, shows estimated daily cost in its tooltip, and exposes an expandable per-day data table.
+**Requests** expands each model call into filterable details. Six cards summarize request count, tokens, cache hit rate, output speed, average duration, and estimated cost. **Request trend** switches between Tokens, Cost, and Requests; **Model speed** lists each model's output speed, first-token time, average duration, and estimated cost; **Usage heatmap** shows daily usage over the last 53 weeks, switches between Tokens and Requests, shows estimated daily cost in its tooltip, and opens its 371-day table in a centered dialog from **View data by date**.
 
 Request details can be searched by session, model, or provider and filtered by model, and include a **Cost (est.)** column. Each expansion shows 40 rows, while the Host returns only the latest 200 requests in the selected range; totals and charts cover every request. The heatmap's **View data by date** table opens in a centered dialog with 371 daily rows. The page supports Today / 24 hours / 7 days / 30 days / All, manual refresh, and background refresh every 15 seconds. Duration, first-token latency, and speed are derived from `assistant/message` `step/start` and stream timestamps, and render as “—” when those timestamps are missing. Cost is a local estimate; DSH session records do not include official bills, failures, or retry status, so the page does not fabricate them.
 
 ### Sessions
 
-**Sessions** summarizes usage per conversation. Six cards show the session count with median and p90 per-session tokens, total tokens, cache reads, active time, projects, and estimated cost. **Projects** and **Models** bars show token shares; **Tool usage** counts `tool/call` names, calls, and sessions from session logs and adds a stacked summary; **By time of day** is a 7×24 heatmap of local-time weekday×hour calls with an expandable hourly table.
+**Sessions** summarizes usage per conversation. Six cards show the session count with median and p90 per-session tokens, total tokens, cache reads, active time, projects, and estimated cost. **Projects** and **Models** bars show token shares; **Tool usage** counts `tool/call` names, calls, and sessions from session logs and adds a stacked summary; **By time of day** is a 7×24 heatmap of local-time weekday×hour calls whose **View data by hour** dialog shows all 24 columns (00–23).
 
 **Session shape** shows the distribution of messages or tool calls per session as a bar chart; **Top session** lists the three sessions with the most tokens; **Recent sessions** can be searched by session, project, or model and expands in batches of 10. Clicking any top or recent session row opens a centered **Session profile** dialog with token/call/tool/cache/duration/cost stats, token breakdown, and model share bars; no card grows or breaks column alignment. Tool and hourly data tables also open in dialogs. The page supports five time ranges, manual refresh, and automatic refresh every 15 seconds. Projects, models, tools, and hourly activity are derived from local session events; skill-call and official billing fields do not exist in session logs and are never fabricated.
 

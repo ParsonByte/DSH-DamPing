@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DamPing",
-    "description": "A UI and interaction upgrade for DeepSeek Harness: model and reasoning controls, agent teamwork, and static or dynamic custom backgrounds."
+    "description": "A UI, interaction, and local usage analytics upgrade for DeepSeek Harness: model and reasoning controls, agent teamwork, custom backgrounds, and ECharts dashboards backed by local session history."
   }
 }
