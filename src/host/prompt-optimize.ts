@@ -9,27 +9,10 @@ import {
   normalizePromptOptimizeImages,
 } from '../core/prompt-optimize.js'
 import { failure, mountPostRoute, readBody, reply } from './post-route.js'
+import { agentOf, selectionOf, type AgentsLike } from './agent-selection.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-interface ModelSelectionLike {
-  readonly provider?: unknown
-  readonly model?: unknown
-  readonly reasoningEffort?: unknown
-}
-
-interface AgentLike {
-  readonly session?: { readonly id?: string }
-  readonly id?: string
-  readonly model?: { current?(): ModelSelectionLike | undefined }
-  readonly options?: ModelSelectionLike
-}
-
-interface AgentsLike {
-  get?(id: string): AgentLike | undefined
-  list?(): readonly AgentLike[]
 }
 
 interface StreamChunkLike {
@@ -52,39 +35,6 @@ interface LlmLike {
 
 interface AttachmentsLike {
   admitPromptContent(content: readonly unknown[]): Promise<readonly unknown[]>
-}
-
-function agentOf(agents: AgentsLike, sessionId: string): AgentLike | undefined {
-  if (typeof agents.get === 'function') {
-    try {
-      return agents.get(sessionId)
-    } catch {}
-  }
-  if (typeof agents.list === 'function') {
-    try {
-      return agents.list().find(agent => agent.id === sessionId || agent.session?.id === sessionId)
-    } catch {}
-  }
-  return undefined
-}
-
-function selectionOf(agent: AgentLike): { provider: string; model: string; reasoningEffort?: string } | null {
-  let candidate: ModelSelectionLike | undefined
-  try {
-    candidate = agent.model?.current?.() ?? agent.options
-  } catch {
-    candidate = agent.options
-  }
-  if (candidate === undefined) return null
-  if (typeof candidate.provider !== 'string' || candidate.provider === ''
-    || typeof candidate.model !== 'string' || candidate.model === '') return null
-  return {
-    provider: candidate.provider,
-    model: candidate.model,
-    ...(typeof candidate.reasoningEffort === 'string' && candidate.reasoningEffort !== ''
-      ? { reasoningEffort: candidate.reasoningEffort }
-      : {}),
-  }
 }
 
 export function watchPromptOptimize(ctx: Context): void {
