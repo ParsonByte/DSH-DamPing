@@ -2,7 +2,7 @@
 
 DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGELOG.en.md)。
 
-## [Unreleased]
+## [0.1.3] - 2026-12-16
 
 ### 新增功能
 
