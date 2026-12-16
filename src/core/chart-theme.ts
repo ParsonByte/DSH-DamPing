@@ -23,7 +23,7 @@ export function readChartPalette(element: HTMLElement): ChartPalette {
     fontFamily: style.fontFamily || 'system-ui, sans-serif',
     text: read('--dsw-alias-label-primary', dark ? '#e6e8eb' : '#1f2328'),
     textSecondary: read('--dsw-alias-label-secondary', dark ? '#a7adb8' : '#5f6672'),
-    textTertiary: read('--dsw-alias-label-tertiary', dark ? '#7e8694' : '#8a919c'),
+    textTertiary: read('--dsw-alias-label-secondary', dark ? '#a7adb8' : '#5f6672'),
     grid: read('--dsw-alias-border-l2', dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'),
     border: read('--dsw-alias-border-l2', dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'),
     accent: read('--dsw-alias-state-business-primary', dark ? '#6d9cff' : '#3a7af5'),

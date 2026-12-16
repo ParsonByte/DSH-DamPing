@@ -43,7 +43,7 @@ function buildOption(snapshot: SessionsSnapshot, t: Translate): (palette: ChartP
         axisLabel: {
           interval: (index: number) => index === 0 || index === 6 || index === 12 || index === 18,
           color: palette.textTertiary,
-          fontSize: 10,
+          fontSize: 12,
           margin: 6,
           fontFamily: palette.fontFamily,
         },
@@ -57,7 +57,7 @@ function buildOption(snapshot: SessionsSnapshot, t: Translate): (palette: ChartP
         axisLabel: {
           interval: 0,
           color: palette.textTertiary,
-          fontSize: 10,
+          fontSize: 12,
           margin: 8,
           fontFamily: palette.fontFamily,
         },
@@ -95,7 +95,6 @@ function buildOption(snapshot: SessionsSnapshot, t: Translate): (palette: ChartP
         data,
         itemStyle: { borderColor: palette.surface, borderWidth: 2, borderRadius: 2 },
         emphasis: { itemStyle: { borderColor: palette.textSecondary, borderWidth: 1 } },
-        animationDuration: 420,
       }],
     }
   }
@@ -104,9 +103,11 @@ function buildOption(snapshot: SessionsSnapshot, t: Translate): (palette: ChartP
 export function SessionsHourly({
   snapshot,
   t,
+  hidden = false,
 }: {
   readonly snapshot: SessionsSnapshot
   readonly t: Translate
+  readonly hidden?: boolean
 }): ReactNode {
   let busiest: SessionHourCell | null = null
   const [tableOpen, setTableOpen] = useState(false)
@@ -125,7 +126,11 @@ export function SessionsHourly({
       })
   const chartLabel = `${t('sessions.hourly.aria')}${busiestText === null ? '' : ` · ${busiestText}`}`
   return (
-    <section className="damping-overview-card damping-sessions-hourly" aria-label={t('sessions.hourly.title')}>
+    <section
+      className="damping-overview-card damping-sessions-hourly"
+      aria-label={t('sessions.hourly.title')}
+      hidden={hidden}
+    >
       <div className="damping-overview-card-head">
         <h3 className="damping-overview-card-title">{t('sessions.hourly.title')}</h3>
         <span className="damping-overview-card-aside">{t('sessions.hourly.localCalls')}</span>
@@ -170,29 +175,31 @@ export function SessionsHourly({
         subtitle={t('sessions.hourly.title')}
         t={t}
       >
-        <div className="damping-overview-table-wrap">
-          <table className="damping-overview-table damping-sessions-hourly-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('sessions.hourly.local')}</th>
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <th key={hour} scope="col">{String(hour).padStart(2, '0')}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: 7 }, (_, weekday) => (
-                <tr key={weekday}>
-                  <th scope="row">{t(weekdayKey(weekday))}</th>
-                  {Array.from({ length: 24 }, (_, hour) => {
-                    const cell = snapshot.hourly[weekday * 24 + hour]
-                    return <td key={hour}>{formatCount(cell?.calls ?? 0)}</td>
-                  })}
+        {tableOpen && (
+          <div className="damping-overview-table-wrap">
+            <table className="damping-overview-table damping-sessions-hourly-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('sessions.hourly.local')}</th>
+                  {Array.from({ length: 24 }, (_, hour) => (
+                    <th key={hour} scope="col">{String(hour).padStart(2, '0')}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {Array.from({ length: 7 }, (_, weekday) => (
+                  <tr key={weekday}>
+                    <th scope="row">{t(weekdayKey(weekday))}</th>
+                    {Array.from({ length: 24 }, (_, hour) => {
+                      const cell = snapshot.hourly[weekday * 24 + hour]
+                      return <td key={hour}>{formatCount(cell?.calls ?? 0)}</td>
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </DataDialog>
     </section>
   )

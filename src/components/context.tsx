@@ -14,18 +14,17 @@ import {
   formatPercentage,
   formatShare,
   formatTokenCount,
-  type OverviewErrorCode,
 } from '../core/overview-control'
 import { CONTEXT_AUTO_REFRESH_MS, requestContextSnapshot } from '../core/context-control'
 import type { Translate } from '../core/types'
+import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
 import { ContextCompositionChart, ContextTimelineChart, type ContextTimelineMetric } from './context-charts'
 import { DataDialog } from './data-dialog'
 import { UsagePageHeader } from './usage-header'
 
-type DisplayError = Exclude<OverviewErrorCode, 'cancelled'>
 type ItemFilter = 'all' | ContextItemKind
 
-const ERROR_KEYS: Record<DisplayError, string> = {
+const ERROR_KEYS: Record<SnapshotDisplayError, string> = {
   network: 'overview.error.network',
   timeout: 'overview.error.timeout',
   unavailable: 'context.error.unavailable',
@@ -54,12 +53,6 @@ interface RequestState {
   readonly session: string | null
   readonly refresh: boolean
   readonly sequence: number
-}
-
-interface ViewState {
-  readonly status: 'loading' | 'ready' | 'error'
-  readonly snapshot: ContextSnapshot | null
-  readonly error: DisplayError | null
 }
 
 function modelLabel(model: string, name: string | null, t: Translate): string {
@@ -192,26 +185,28 @@ function ContextWindow({
         subtitle={t('context.composition.title')}
         t={t}
       >
-        <div className="damping-overview-table-wrap">
-          <table className="damping-overview-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('context.column.category')}</th>
-                <th scope="col">{t('requests.kpi.tokens')}</th>
-                <th scope="col">{t('context.column.share')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map(category => (
-                <tr key={category.id}>
-                  <th scope="row">{t(CATEGORY_KEYS[category.id])}</th>
-                  <td>{formatCount(category.tokens)}</td>
-                  <td>{formatShare(category.tokens, current.contextWindow)}</td>
+        {tableOpen && (
+          <div className="damping-overview-table-wrap">
+            <table className="damping-overview-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('context.column.category')}</th>
+                  <th scope="col">{t('requests.kpi.tokens')}</th>
+                  <th scope="col">{t('context.column.share')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {categories.map(category => (
+                  <tr key={category.id}>
+                    <th scope="row">{t(CATEGORY_KEYS[category.id])}</th>
+                    <td>{formatCount(category.tokens)}</td>
+                    <td>{formatShare(category.tokens, current.contextWindow)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </DataDialog>
     </section>
   )
@@ -368,10 +363,18 @@ function ContextTimeline({
           <ContextTimelineChart current={current} metric={metric} t={t} />
           {latest !== undefined && (
             <p className="damping-context-timeline-summary">
-              {t('context.timeline.summary', {
-                prompt: formatTokenCount(latest.promptTokens),
-                output: formatTokenCount(latest.outputTokens),
-              })}
+              {metric === 'prompt'
+                ? t('context.timeline.summary', {
+                    prompt: formatTokenCount(latest.promptTokens),
+                    output: formatTokenCount(latest.outputTokens),
+                  })
+                : metric === 'output'
+                  ? t('context.timeline.outputSummary', {
+                      output: formatTokenCount(latest.outputTokens),
+                    })
+                  : t('context.timeline.cacheSummary', {
+                      rate: formatPercentage(latest.cacheHitRate),
+                    })}
             </p>
           )}
           <div className="damping-overview-data">
@@ -391,28 +394,30 @@ function ContextTimeline({
             subtitle={t('context.timeline.title')}
             t={t}
           >
-            <div className="damping-overview-table-wrap">
-              <table className="damping-overview-table damping-context-timeline-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('overview.chart.columnTime')}</th>
-                    <th scope="col">{t('requests.list.input')}</th>
-                    <th scope="col">{t('requests.list.output')}</th>
-                    <th scope="col">{t('requests.list.cacheHit')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {requests.map(request => (
-                    <tr key={request.id}>
-                      <th scope="row">{formatDateTime(request.time)}</th>
-                      <td>{formatCount(request.promptTokens)}</td>
-                      <td>{formatCount(request.outputTokens)}</td>
-                      <td>{formatPercentage(request.cacheHitRate)}</td>
+            {tableOpen && (
+              <div className="damping-overview-table-wrap">
+                <table className="damping-overview-table damping-context-timeline-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('overview.chart.columnTime')}</th>
+                      <th scope="col">{t('requests.list.input')}</th>
+                      <th scope="col">{t('requests.list.output')}</th>
+                      <th scope="col">{t('requests.list.cacheHit')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {requests.map(request => (
+                      <tr key={request.id}>
+                        <th scope="row">{formatDateTime(request.time)}</th>
+                        <td>{formatCount(request.promptTokens)}</td>
+                        <td>{formatCount(request.outputTokens)}</td>
+                        <td>{formatPercentage(request.cacheHitRate)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </DataDialog>
         </>
       )}
@@ -420,52 +425,28 @@ function ContextTimeline({
   )
 }
 
-export function ContextView({ t }: { readonly t: Translate }): ReactNode {
+export function ContextView({
+  t,
+  active = true,
+}: {
+  readonly t: Translate
+  readonly active?: boolean
+}): ReactNode {
   const [request, setRequest] = useState<RequestState>({ session: null, refresh: false, sequence: 0 })
-  const [state, setState] = useState<ViewState>({ status: 'loading', snapshot: null, error: null })
+  const { snapshot, loading, error, held, contentProps } = useSnapshotView<ContextSnapshot>({
+    sequence: request.sequence,
+    refresh: request.refresh,
+    active,
+    autoRefreshMs: CONTEXT_AUTO_REFRESH_MS,
+    backgroundRefresh: true,
+    load: (signal, refresh) => requestContextSnapshot(request.session, { refresh, signal }),
+  })
+  const snapshotSessionId = snapshot?.current?.sessionId ?? null
 
   useEffect(() => {
-    const controller = new AbortController()
-    let backgroundBusy = false
-    const loadInBackground = (): void => {
-      if (controller.signal.aborted || backgroundBusy || document.visibilityState === 'hidden') return
-      backgroundBusy = true
-      void requestContextSnapshot(request.session, { refresh: true, signal: controller.signal }).then((result) => {
-        backgroundBusy = false
-        if (controller.signal.aborted || !result.ok) return
-        setState({ status: 'ready', snapshot: result.snapshot, error: null })
-      })
-    }
-    setState(previous => {
-      const same = request.session === null
-        || previous.snapshot?.current?.sessionId === request.session
-      return { status: 'loading', snapshot: same ? previous.snapshot : null, error: null }
-    })
-    void requestContextSnapshot(request.session, {
-      refresh: request.refresh,
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return
-      if (result.ok) {
-        setState({ status: 'ready', snapshot: result.snapshot, error: null })
-        return
-      }
-      const error = result.error
-      if (error === 'cancelled') return
-      const displayError: DisplayError = error
-      setState({ status: 'error', snapshot: null, error: displayError })
-    })
-    const timer = window.setInterval(loadInBackground, CONTEXT_AUTO_REFRESH_MS)
-    const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') loadInBackground()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      controller.abort()
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [request])
+    if (snapshotSessionId === null || request.session !== null) return
+    setRequest(previous => previous.session === null ? { ...previous, session: snapshotSessionId } : previous)
+  }, [snapshotSessionId, request.session])
 
   const refresh = (): void => {
     setRequest(previous => ({
@@ -475,19 +456,21 @@ export function ContextView({ t }: { readonly t: Translate }): ReactNode {
     }))
   }
 
-  const snapshot = state.snapshot
   const current = snapshot?.current ?? null
   const chooseSession = (sessionId: string): void => {
     setRequest(previous => {
+      if (previous.session === sessionId && snapshot?.current?.sessionId === sessionId) return previous
       const active = previous.session ?? snapshot?.current?.sessionId ?? null
-      return active === sessionId ? previous : { session: sessionId, refresh: false, sequence: previous.sequence + 1 }
+      if (previous.session === null && active === sessionId) {
+        return { ...previous, session: sessionId, refresh: false }
+      }
+      return { session: sessionId, refresh: false, sequence: previous.sequence + 1 }
     })
   }
-  const loading = state.status === 'loading'
   const selector = snapshot !== null && snapshot.sessions.length > 0 ? (
     <select
       className="damping-requests-select damping-context-session-select"
-      value={current?.sessionId ?? request.session ?? ''}
+      value={request.session ?? current?.sessionId ?? ''}
       onChange={(event) => { chooseSession(event.currentTarget.value) }}
       aria-label={t('context.session.aria')}
     >
@@ -508,17 +491,30 @@ export function ContextView({ t }: { readonly t: Translate }): ReactNode {
         onRefresh={refresh}
         t={t}
       />
-      <section className="damping-panel-content" aria-label={t('panel.section.context')}>
+      <section
+        className="damping-panel-content"
+        aria-label={t('panel.section.context')}
+        aria-busy={loading || undefined}
+        {...contentProps}
+      >
         <div className="damping-overview damping-context">
-          {state.status === 'error' && state.error !== null && (
+          {error !== null && (
             <div className="damping-overview-state damping-overview-error" role="alert">
-              <span>{t(ERROR_KEYS[state.error])}</span>
+              <span>{t(ERROR_KEYS[error])}</span>
+              {snapshot?.current != null && request.session !== null
+                && snapshot.current.sessionId !== request.session && (
+                  <span className="damping-overview-stale-note">
+                    {t('context.staleSession', {
+                      title: snapshot.current.title ?? t('overview.sessions.untitled'),
+                    })}
+                  </span>
+                )}
               <button type="button" className="damping-overview-retry" onClick={refresh}>
                 {t('overview.retry')}
               </button>
             </div>
           )}
-          {state.status === 'loading' && snapshot === null && (
+          {loading && snapshot === null && (
             <div className="damping-overview-state" role="status">
               <span className="damping-spinner" aria-hidden="true" />
               <span>{t('overview.loading')}</span>
@@ -536,7 +532,9 @@ export function ContextView({ t }: { readonly t: Translate }): ReactNode {
                 </span>
                 {loading
                   ? <span role="status">{t('overview.refreshing')}</span>
-                  : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
+                  : held
+                    ? <span>{t('overview.refreshPaused')}</span>
+                    : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
                 {snapshot.skippedSessions > 0 && (
                   <span className="damping-overview-note">
                     {t('overview.skipped', { count: formatCount(snapshot.skippedSessions) })}

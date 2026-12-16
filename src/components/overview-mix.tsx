@@ -72,8 +72,6 @@ export function OverviewMixCard({
       labelLine: { show: false },
       itemStyle: { borderColor: palette.surface, borderWidth: 2, borderRadius: 4 },
       emphasis: { scale: true, scaleSize: 4 },
-      animationDuration: 480,
-      animationEasing: 'cubicOut',
       data: slices.filter(slice => slice.tokens > 0).map(slice => ({
         name: t(slice.labelKey),
         value: slice.tokens,

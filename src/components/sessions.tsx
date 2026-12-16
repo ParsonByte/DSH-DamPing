@@ -14,7 +14,6 @@ import {
   formatPercentage,
   formatShare,
   formatTokenCount,
-  type OverviewErrorCode,
 } from '../core/overview-control'
 import { formatLongDuration, requestSessionsSnapshot } from '../core/sessions-control'
 import type { EChartsCoreOption } from '../core/echarts'
@@ -25,15 +24,14 @@ import {
   type ChartPalette,
 } from '../core/chart-theme'
 import type { Translate } from '../core/types'
+import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
 import { EChart } from './echart'
 import { DataDialog } from './data-dialog'
 import { SessionsHourly } from './sessions-hourly'
 import { SessionsShape } from './sessions-shape'
 import { UsagePageHeader } from './usage-header'
 
-type DisplayError = Exclude<OverviewErrorCode, 'cancelled'>
-
-const ERROR_KEYS: Record<DisplayError, string> = {
+const ERROR_KEYS: Record<SnapshotDisplayError, string> = {
   network: 'overview.error.network',
   timeout: 'overview.error.timeout',
   unavailable: 'sessions.error.unavailable',
@@ -46,12 +44,6 @@ interface RequestState {
   readonly range: OverviewRangeId
   readonly refresh: boolean
   readonly sequence: number
-}
-
-interface ViewState {
-  readonly status: 'loading' | 'ready' | 'error'
-  readonly snapshot: SessionsSnapshot | null
-  readonly error: DisplayError | null
 }
 
 function modelLabel(model: string, name: string | null, t: Translate): string {
@@ -87,7 +79,10 @@ function SessionsKpis({
 }): ReactNode {
   const topProject = snapshot.projects[0]?.workspace ?? t('overview.sessions.workspaceFallback')
   return (
-    <div className="damping-requests-kpis damping-sessions-kpis">
+    <div
+      className="damping-requests-kpis damping-sessions-kpis"
+      data-count={typeof totals.estimatedCost === 'number' ? 6 : 5}
+    >
       <div className="damping-requests-kpi">
         <span className="damping-requests-kpi-label">{t('sessions.kpi.sessions')}</span>
         <strong className="damping-requests-kpi-value">{formatCount(totals.sessions)}</strong>
@@ -204,8 +199,6 @@ function DistributionBars({
         backgroundStyle: { color: palette.track, borderRadius: 4 },
         itemStyle: { color: palette.accent, borderRadius: 4 },
         emphasis: { itemStyle: { color: palette.accent, opacity: 0.86 } },
-        animationDuration: 380,
-        animationEasing: 'cubicOut',
       },
       {
         type: 'scatter',
@@ -217,7 +210,7 @@ function DistributionBars({
           position: 'right',
           distance: 4,
           color: palette.textSecondary,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: palette.fontFamily,
           formatter: (params: unknown): string => {
             const index = (params as { dataIndex?: number }).dataIndex
@@ -241,6 +234,7 @@ function DistributionBars({
 }
 
 function SessionsDistributions({ snapshot, t }: { readonly snapshot: SessionsSnapshot; readonly t: Translate }): ReactNode {
+  const [tab, setTab] = useState<'projects' | 'models'>('projects')
   const projectRows = snapshot.projects.slice(0, 4).map(project => ({
     key: project.workspace ?? '\0',
     label: project.workspace ?? t('overview.sessions.workspaceFallback'),
@@ -255,52 +249,89 @@ function SessionsDistributions({ snapshot, t }: { readonly snapshot: SessionsSna
   }))
   const total = snapshot.totals.tokens
   return (
-    <div className="damping-sessions-distributions">
-      <section className="damping-overview-card damping-sessions-dist-card" aria-label={t('sessions.projects.title')}>
-        <div className="damping-overview-card-head">
-          <h3 className="damping-overview-card-title">{t('sessions.projects.title')}</h3>
-          <span className="damping-overview-card-aside">
-            {t('sessions.projects.count', { count: formatCount(snapshot.projects.length) })}
-          </span>
+    <section
+      className="damping-overview-card damping-sessions-distributions-card"
+      aria-label={t('sessions.distributions.title')}
+    >
+      <div className="damping-overview-card-head">
+        <h3 className="damping-overview-card-title">{t('sessions.distributions.title')}</h3>
+        <div className="damping-requests-chart-tabs" role="group" aria-label={t('sessions.distributions.tabsAria')}>
+          {(['projects', 'models'] as const).map(option => (
+            <button
+              key={option}
+              type="button"
+              className="damping-requests-chart-tab"
+              aria-pressed={tab === option}
+              onClick={() => { setTab(option) }}
+            >
+              {t(option === 'projects' ? 'sessions.projects.title' : 'sessions.models.title')}
+            </button>
+          ))}
         </div>
-        {snapshot.projects.length === 0 ? (
-          <p className="damping-overview-card-empty">{t('sessions.projects.empty')}</p>
-        ) : (
-          <>
-            <DistributionBars rows={projectRows} total={total} t={t} />
-            {snapshot.projects.length > projectRows.length && (
-              <p className="damping-sessions-more">
-                {t('sessions.projects.more', { count: formatCount(snapshot.projects.length - projectRows.length) })}
-              </p>
-            )}
-          </>
-        )}
-      </section>
-      <section className="damping-overview-card damping-sessions-dist-card" aria-label={t('sessions.models.title')}>
-        <div className="damping-overview-card-head">
-          <h3 className="damping-overview-card-title">{t('sessions.models.title')}</h3>
-          <span className="damping-overview-card-aside">
-            {t('sessions.models.count', { count: formatCount(snapshot.models.length) })}
-          </span>
-        </div>
-        {snapshot.models.length === 0 ? (
-          <p className="damping-overview-card-empty">{t('sessions.models.empty')}</p>
-        ) : (
-          <>
-            <DistributionBars rows={modelRows} total={total} t={t} />
-            {snapshot.models.length > modelRows.length && (
-              <p className="damping-sessions-more">
-                {t('sessions.models.more', { count: formatCount(snapshot.models.length - modelRows.length) })}
-              </p>
-            )}
-          </>
-        )}
-      </section>
-    </div>
+      </div>
+      <div className="damping-sessions-distributions">
+        <section
+          className="damping-sessions-dist-card"
+          aria-label={t('sessions.projects.title')}
+          hidden={tab !== 'projects'}
+        >
+          <div className="damping-overview-card-head">
+            <h4 className="damping-overview-card-title">{t('sessions.projects.title')}</h4>
+            <span className="damping-overview-card-aside">
+              {t('sessions.projects.count', { count: formatCount(snapshot.projects.length) })}
+            </span>
+          </div>
+          {snapshot.projects.length === 0 ? (
+            <p className="damping-overview-card-empty">{t('sessions.projects.empty')}</p>
+          ) : (
+            <>
+              <DistributionBars rows={projectRows} total={total} t={t} />
+              {snapshot.projects.length > projectRows.length && (
+                <p className="damping-sessions-more">
+                  {t('sessions.projects.more', { count: formatCount(snapshot.projects.length - projectRows.length) })}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+        <section
+          className="damping-sessions-dist-card"
+          aria-label={t('sessions.models.title')}
+          hidden={tab !== 'models'}
+        >
+          <div className="damping-overview-card-head">
+            <h4 className="damping-overview-card-title">{t('sessions.models.title')}</h4>
+            <span className="damping-overview-card-aside">
+              {t('sessions.models.count', { count: formatCount(snapshot.models.length) })}
+            </span>
+          </div>
+          {snapshot.models.length === 0 ? (
+            <p className="damping-overview-card-empty">{t('sessions.models.empty')}</p>
+          ) : (
+            <>
+              <DistributionBars rows={modelRows} total={total} t={t} />
+              {snapshot.models.length > modelRows.length && (
+                <p className="damping-sessions-more">
+                  {t('sessions.models.more', { count: formatCount(snapshot.models.length - modelRows.length) })}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </section>
   )
 }
 
-function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; readonly t: Translate }): ReactNode {
+function SessionsTools({
+  snapshot,
+  t,
+  hidden = false,
+}: {
+  readonly snapshot: SessionsSnapshot
+  readonly t: Translate
+  readonly hidden?: boolean
+}): ReactNode {
   const [tableOpen, setTableOpen] = useState(false)
   const segments = [
     ...snapshot.tools.map((tool, index) => ({ name: tool.name, calls: tool.calls, tone: index })),
@@ -353,8 +384,6 @@ function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; r
         showBackground: true,
         backgroundStyle: { color: palette.track, borderRadius: 4 },
         emphasis: { itemStyle: { opacity: 0.86 } },
-        animationDuration: 420,
-        animationEasing: 'cubicOut',
       },
       {
         type: 'scatter',
@@ -369,7 +398,7 @@ function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; r
           position: 'right',
           distance: 4,
           color: palette.textSecondary,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: palette.fontFamily,
           formatter: (params: unknown): string => {
             const index = (params as { dataIndex?: number }).dataIndex
@@ -400,6 +429,7 @@ function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; r
       },
     },
     series: segments.map(segment => ({
+      id: segment.name,
       type: 'bar',
       name: segment.name,
       stack: 'tools',
@@ -407,11 +437,14 @@ function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; r
       barWidth: 6,
       itemStyle: { color: toolBarColor(palette, segment.tone) },
       emphasis: { focus: 'series' },
-      animationDuration: 420,
     })),
   })
   return (
-    <section className="damping-overview-card damping-sessions-tools" aria-label={t('sessions.tools.title')}>
+    <section
+      className="damping-overview-card damping-sessions-tools"
+      aria-label={t('sessions.tools.title')}
+      hidden={hidden}
+    >
       <div className="damping-overview-card-head">
         <h3 className="damping-overview-card-title">{t('sessions.tools.title')}</h3>
         <span className="damping-overview-card-aside">
@@ -436,6 +469,8 @@ function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; r
             className="damping-sessions-tool-stack-chart"
             ariaLabel={ariaLabel}
             style={{ height: 22 }}
+            merge
+            replaceMerge={['series']}
             buildOption={stackOption}
           />
           <div className="damping-sessions-tool-legend" aria-hidden="true">
@@ -463,26 +498,28 @@ function SessionsTools({ snapshot, t }: { readonly snapshot: SessionsSnapshot; r
             subtitle={t('sessions.tools.title')}
             t={t}
           >
-            <div className="damping-overview-table-wrap">
-              <table className="damping-overview-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('sessions.tools.columnTool')}</th>
-                    <th scope="col">{t('overview.chart.columnCalls')}</th>
-                    <th scope="col">{t('context.column.share')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {segments.map(segment => (
-                    <tr key={segment.name}>
-                      <th scope="row">{segment.name}</th>
-                      <td>{formatCount(segment.calls)}</td>
-                      <td>{formatShare(segment.calls, snapshot.toolCalls)}</td>
+            {tableOpen && (
+              <div className="damping-overview-table-wrap">
+                <table className="damping-overview-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('sessions.tools.columnTool')}</th>
+                      <th scope="col">{t('overview.chart.columnCalls')}</th>
+                      <th scope="col">{t('context.column.share')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {segments.map(segment => (
+                      <tr key={segment.name}>
+                        <th scope="row">{segment.name}</th>
+                        <td>{formatCount(segment.calls)}</td>
+                        <td>{formatShare(segment.calls, snapshot.toolCalls)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </DataDialog>
         </>
       )}
@@ -728,71 +765,37 @@ function SessionsRecent({
   )
 }
 
-export function SessionsView({ t }: { readonly t: Translate }): ReactNode {
+export function SessionsView({
+  t,
+  active = true,
+}: {
+  readonly t: Translate
+  readonly active?: boolean
+}): ReactNode {
   const [request, setRequest] = useState<RequestState>({
     range: OVERVIEW_DEFAULT_RANGE,
     refresh: false,
     sequence: 0,
   })
-  const [state, setState] = useState<ViewState>({ status: 'loading', snapshot: null, error: null })
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [activityTab, setActivityTab] = useState<'tools' | 'hourly'>('tools')
   const toggleSession = (id: string): void => {
     setExpandedId(previous => previous === id ? null : id)
   }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    let backgroundBusy = false
-    const loadInBackground = (): void => {
-      if (controller.signal.aborted || backgroundBusy || document.visibilityState === 'hidden') return
-      backgroundBusy = true
-      void requestSessionsSnapshot(request.range, { signal: controller.signal }).then((result) => {
-        backgroundBusy = false
-        if (controller.signal.aborted || !result.ok) return
-        setState(previous => previous.snapshot?.range.id === request.range
-          ? { status: 'ready', snapshot: result.snapshot, error: null }
-          : previous)
-      })
-    }
-    setState(previous => ({
-      status: 'loading',
-      snapshot: previous.snapshot?.range.id === request.range ? previous.snapshot : null,
-      error: null,
-    }))
-    void requestSessionsSnapshot(request.range, {
-      refresh: request.refresh,
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return
-      if (result.ok) {
-        setState({ status: 'ready', snapshot: result.snapshot, error: null })
-        return
-      }
-      const error = result.error
-      if (error === 'cancelled') return
-      const displayError: DisplayError = error
-      setState(previous => ({
-        status: 'error',
-        snapshot: previous.snapshot?.range.id === request.range ? previous.snapshot : null,
-        error: displayError,
-      }))
-    })
-    const timer = window.setInterval(loadInBackground, OVERVIEW_AUTO_REFRESH_MS)
-    const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') loadInBackground()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      controller.abort()
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [request])
+  const { snapshot, loading, error, held, contentProps } = useSnapshotView<SessionsSnapshot>({
+    sequence: request.sequence,
+    refresh: request.refresh,
+    active,
+    autoRefreshMs: OVERVIEW_AUTO_REFRESH_MS,
+    load: (signal, refresh) => requestSessionsSnapshot(request.range, { refresh, signal }),
+  })
 
   const chooseRange = (range: OverviewRangeId): void => {
-    setRequest(previous => previous.range === range
-      ? previous
-      : { range, refresh: false, sequence: previous.sequence + 1 })
+    setRequest(previous => {
+      const retry = error !== null && (snapshot === null || snapshot.range.id !== range)
+      if (previous.range === range && !retry) return previous
+      return { range, refresh: false, sequence: previous.sequence + 1 }
+    })
   }
 
   const refresh = (): void => {
@@ -803,8 +806,6 @@ export function SessionsView({ t }: { readonly t: Translate }): ReactNode {
     }))
   }
 
-  const loading = state.status === 'loading'
-  const snapshot = state.snapshot
   const selectedSession = snapshot === null || expandedId === null
     ? null
     : snapshot.sessions.find(session => session.id === expandedId)
@@ -821,18 +822,28 @@ export function SessionsView({ t }: { readonly t: Translate }): ReactNode {
         onRefresh={refresh}
         t={t}
       />
-      <section className="damping-panel-content" aria-label={t('panel.section.sessions')}>
+      <section
+        className="damping-panel-content"
+        aria-label={t('panel.section.sessions')}
+        aria-busy={loading || undefined}
+        {...contentProps}
+      >
         <div className="damping-overview damping-sessions">
-          {state.status === 'error' && state.error !== null && (
+          {error !== null && (
             <div className="damping-overview-state damping-overview-error" role="alert">
-              <span>{t(ERROR_KEYS[state.error])}</span>
+              <span>{t(ERROR_KEYS[error])}</span>
+              {snapshot !== null && snapshot.range.id !== request.range && (
+                <span className="damping-overview-stale-note">
+                  {t('overview.staleRange', { range: t(`overview.range.${snapshot.range.id}`) })}
+                </span>
+              )}
               <button type="button" className="damping-overview-retry" onClick={refresh}>
                 {t('overview.retry')}
               </button>
             </div>
           )}
 
-          {state.status === 'loading' && snapshot === null && (
+          {loading && snapshot === null && (
             <div className="damping-overview-state" role="status">
               <span className="damping-spinner" aria-hidden="true" />
               <span>{t('overview.loading')}</span>
@@ -844,7 +855,9 @@ export function SessionsView({ t }: { readonly t: Translate }): ReactNode {
               <div className="damping-overview-meta">
                 {loading
                   ? <span role="status">{t('overview.refreshing')}</span>
-                  : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
+                  : held
+                    ? <span>{t('overview.refreshPaused')}</span>
+                    : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
                 {snapshot.skippedSessions > 0 && (
                   <span className="damping-overview-note">
                     {t('overview.skipped', { count: formatCount(snapshot.skippedSessions) })}
@@ -860,9 +873,28 @@ export function SessionsView({ t }: { readonly t: Translate }): ReactNode {
                 <>
                   <SessionsKpis totals={snapshot.totals} snapshot={snapshot} t={t} />
                   <SessionsDistributions snapshot={snapshot} t={t} />
-                  <div className="damping-sessions-activity-grid">
-                    <SessionsTools snapshot={snapshot} t={t} />
-                    <SessionsHourly snapshot={snapshot} t={t} />
+                  <div className="damping-sessions-activity-switch">
+                    <div
+                      className="damping-requests-chart-tabs"
+                      role="group"
+                      aria-label={t('sessions.activity.tabsAria')}
+                    >
+                      {(['tools', 'hourly'] as const).map(option => (
+                        <button
+                          key={option}
+                          type="button"
+                          className="damping-requests-chart-tab"
+                          aria-pressed={activityTab === option}
+                          onClick={() => { setActivityTab(option) }}
+                        >
+                          {t(option === 'tools' ? 'sessions.tools.title' : 'sessions.hourly.title')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="damping-sessions-activity-grid" data-tab={activityTab}>
+                    <SessionsTools snapshot={snapshot} t={t} hidden={activityTab !== 'tools'} />
+                    <SessionsHourly snapshot={snapshot} t={t} hidden={activityTab !== 'hourly'} />
                   </div>
                   <div className="damping-sessions-lower-grid">
                     <SessionsShape snapshot={snapshot} t={t} />

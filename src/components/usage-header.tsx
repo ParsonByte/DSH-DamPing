@@ -66,6 +66,8 @@ export function UsagePageHeader({
           className="damping-overview-refresh"
           disabled={loading}
           aria-busy={loading}
+          aria-label={t('overview.refresh')}
+          title={t('overview.refresh')}
           onClick={onRefresh}
         >
           <ResetIcon className="damping-overview-refresh-icon" />

@@ -5,7 +5,7 @@ import type { SessionsSnapshot, SessionUsageEntry } from '../src/core/sessions'
 import { SessionsView } from '../src/components/sessions'
 import { echarts } from '../src/core/echarts'
 import { zh } from '../src/i18n/messages'
-import { flush, installDom, mount, translator } from './support/test-env'
+import { flush, installDom, mount, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -198,7 +198,7 @@ test('sessions view renders KPIs, distributions, tools, hourly heatmap, shape, t
     assert.ok(toolsDialog)
     assert.equal(toolsDialog.querySelectorAll('tbody tr').length, 2)
     await act(async () => { toolsDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
 
     const hourly = mounted.container.querySelector('.damping-sessions-hourly')
     assert.ok(hourly)
@@ -214,7 +214,7 @@ test('sessions view renders KPIs, distributions, tools, hourly heatmap, shape, t
     assert.ok(hourlyDialog)
     assert.equal(hourlyDialog.querySelectorAll('tbody tr').length, 7)
     await act(async () => { hourlyDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
 
     const shape = mounted.container.querySelector<HTMLElement>('.damping-sessions-shape')
     assert.ok(shape)
@@ -303,6 +303,88 @@ test('sessions view shows an error with retry and an empty state', async () => {
   }
 })
 
+test('sessions distribution and activity tabs swap visible cards without unmounting them', async () => {
+  const fetchStub = installFetch(async () => json(makeSnapshot()))
+  const mounted = await mount(<SessionsView t={t} />)
+  try {
+    await settle()
+    const distributions = mounted.container.querySelector('.damping-sessions-distributions-card')
+    assert.ok(distributions)
+    const distTabs = [...distributions.querySelectorAll<HTMLButtonElement>('.damping-requests-chart-tab')]
+    assert.equal(distTabs.length, 2)
+    const distCards = [...distributions.querySelectorAll<HTMLElement>('.damping-sessions-dist-card')]
+    assert.equal(distCards.length, 2)
+    assert.equal(distCards[0]?.hasAttribute('hidden'), false)
+    assert.equal(distCards[1]?.hasAttribute('hidden'), true)
+    await act(async () => { distTabs[1]?.click() })
+    assert.equal(distTabs[1]?.getAttribute('aria-pressed'), 'true')
+    assert.equal(distCards[0]?.hasAttribute('hidden'), true)
+    assert.equal(distCards[1]?.hasAttribute('hidden'), false)
+
+    const activitySwitch = mounted.container.querySelector('.damping-sessions-activity-switch')
+    assert.ok(activitySwitch)
+    const activityTabs = [...activitySwitch.querySelectorAll<HTMLButtonElement>('.damping-requests-chart-tab')]
+    assert.equal(activityTabs.length, 2)
+    const tools = mounted.container.querySelector<HTMLElement>('.damping-sessions-tools')
+    const hourly = mounted.container.querySelector<HTMLElement>('.damping-sessions-hourly')
+    assert.ok(tools && hourly)
+    assert.equal(tools.hasAttribute('hidden'), false)
+    assert.equal(hourly.hasAttribute('hidden'), true)
+    await act(async () => { activityTabs[1]?.click() })
+    assert.equal(activityTabs[1]?.getAttribute('aria-pressed'), 'true')
+    assert.equal(tools.hasAttribute('hidden'), true)
+    assert.equal(hourly.hasAttribute('hidden'), false)
+    assert.equal(mounted.container.querySelectorAll('.damping-panel-content').length, 1)
+  } finally {
+    await mounted.unmount()
+    fetchStub.restore()
+  }
+})
+
+test('the session tool stack chart updates through merged keyed series', async () => {
+  let fetches = 0
+  const fetchStub = installFetch(async () => {
+    fetches += 1
+    const base = makeSnapshot()
+    if (fetches === 1) return json(base)
+    return json({
+      ...base,
+      totals: { ...base.totals, calls: base.totals.calls + 2 },
+      tools: base.tools.map((tool, index) => index === 0 ? { ...tool, calls: tool.calls + 2 } : tool),
+      toolCalls: base.toolCalls + 2,
+    })
+  })
+  const mounted = await mount(<SessionsView t={t} />)
+  try {
+    await settle()
+    const stack = mounted.container.querySelector<HTMLElement>('.damping-sessions-tool-stack-chart')
+    assert.ok(stack)
+    const instance = echarts.getInstanceByDom(stack)
+    assert.ok(instance)
+    const patchable = instance as unknown as {
+      setOption: (option: unknown, options?: { notMerge?: boolean; replaceMerge?: string[] }) => unknown
+    }
+    const original = patchable.setOption.bind(instance)
+    const options: Array<{ notMerge?: boolean; replaceMerge?: string[] } | undefined> = []
+    patchable.setOption = (option, nextOptions) => {
+      options.push(nextOptions)
+      return original(option, nextOptions)
+    }
+    const week = [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-overview-range')]
+      .find(button => button.textContent === '7 天')
+    assert.ok(week)
+    await act(async () => { week.click() })
+    await settle()
+    const merged = options.find(option => Array.isArray(option?.replaceMerge))
+    assert.ok(merged)
+    assert.equal(merged.notMerge, false)
+    assert.deepEqual(merged.replaceMerge, ['series'])
+  } finally {
+    await mounted.unmount()
+    fetchStub.restore()
+  }
+})
+
 test('sessions shows estimated cost and expands an inline session profile', async () => {
   const base = makeSnapshot()
   const enhanced: SessionsSnapshot = {
@@ -344,7 +426,7 @@ test('sessions shows estimated cost and expands an inline session profile', asyn
     assert.match(profile.textContent ?? '', /¥0\.12/u)
     assert.match(profile.textContent ?? '', /会话活跃|活跃时段|至/u)
     await act(async () => { profileDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
     assert.equal(trigger.getAttribute('aria-expanded'), 'false')
     assert.equal(mounted.container.querySelector('.damping-sessions-profile'), null)
   } finally {

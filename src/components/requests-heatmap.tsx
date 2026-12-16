@@ -68,7 +68,7 @@ function buildOption(
       axisLabel: {
         interval: 0,
         color: palette.textTertiary,
-        fontSize: 11,
+        fontSize: 12,
         margin: 8,
         fontFamily: palette.fontFamily,
       },
@@ -82,7 +82,7 @@ function buildOption(
       axisLabel: {
         interval: 0,
         color: palette.textTertiary,
-        fontSize: 10,
+        fontSize: 12,
         margin: 8,
         fontFamily: palette.fontFamily,
       },
@@ -123,7 +123,6 @@ function buildOption(
       data,
       itemStyle: { borderColor: palette.surface, borderWidth: 2, borderRadius: 2 },
       emphasis: { itemStyle: { borderColor: palette.textSecondary, borderWidth: 1 } },
-      animationDuration: 420,
     }],
   }
 }
@@ -140,6 +139,7 @@ export function RequestsHeatmap({
   const heatmap = snapshot.heatmap
   const totalTokens = heatmap.reduce((sum, day) => sum + day.tokens, 0)
   const totalCalls = heatmap.reduce((sum, day) => sum + day.calls, 0)
+  const hasCost = heatmap.some(day => typeof day.estimatedCost === 'number')
   const ariaLabel = `${t(metric === 'tokens' ? 'requests.heatmap.aria' : 'requests.heatmap.ariaCalls')} · ${t('requests.heatmap.summary', {
     tokens: formatTokenCount(totalTokens),
     calls: formatCount(totalCalls),
@@ -202,26 +202,32 @@ export function RequestsHeatmap({
         subtitle={t('requests.heatmap.title')}
         t={t}
       >
-        <div className="damping-overview-table-wrap">
-          <table className="damping-overview-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('requests.heatmap.columnDay')}</th>
-                <th scope="col">{t('requests.heatmap.tokens')}</th>
-                <th scope="col">{t('requests.heatmap.calls')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {heatmap.map(day => (
-                <tr key={day.day}>
-                  <th scope="row">{formatHeatmapDate(day.day)}</th>
-                  <td>{formatCount(day.tokens)}</td>
-                  <td>{formatCount(day.calls)}</td>
+        {tableOpen && (
+          <div className="damping-overview-table-wrap">
+            <table className="damping-overview-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('requests.heatmap.columnDay')}</th>
+                  <th scope="col">{t('requests.heatmap.tokens')}</th>
+                  <th scope="col">{t('requests.heatmap.calls')}</th>
+                  {hasCost && <th scope="col">{t('requests.heatmap.cost')}</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {heatmap.map(day => (
+                  <tr key={day.day}>
+                    <th scope="row">{formatHeatmapDate(day.day)}</th>
+                    <td>{formatCount(day.tokens)}</td>
+                    <td>{formatCount(day.calls)}</td>
+                    {hasCost && (
+                      <td>{typeof day.estimatedCost === 'number' ? formatCny(day.estimatedCost) : '—'}</td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </DataDialog>
     </section>
   )

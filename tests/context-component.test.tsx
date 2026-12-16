@@ -6,7 +6,7 @@ import { ContextView } from '../src/components/context'
 import { CONTEXT_AUTO_REFRESH_MS } from '../src/core/context-control'
 import { echarts } from '../src/core/echarts'
 import { zh } from '../src/i18n/messages'
-import { flush, installDom, mount, translator } from './support/test-env'
+import { flush, installDom, mount, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -157,13 +157,20 @@ test('context view renders window metrics, composition, filterable items, timeli
     const mapInstance = echarts.getInstanceByDom(map)
     assert.ok(mapInstance)
     const mapOption = mapInstance.getOption() as {
-      series?: Array<{ type?: string; data?: Array<{ name?: string; children?: unknown[] }> }>
+      series?: Array<{ type?: string; data?: Array<{
+        name?: string
+        label?: { show?: boolean }
+        children?: Array<{ name?: string; label?: { show?: boolean } }>
+      }> }>
     }
     const treemap = mapOption.series?.find(series => series.type === 'treemap')
     assert.ok(treemap)
     assert.equal(treemap.data?.some(node => node.name === '剩余空间'), false)
     assert.equal(treemap.data?.length, 4)
     assert.equal(treemap.data?.find(node => node.name === '会话内容')?.children?.length, 6)
+    const smallLeaves = treemap.data?.find(node => node.name === '会话内容')?.children
+      ?.filter(child => child.label?.show === false) ?? []
+    assert.equal(smallLeaves.length, 2)
     assert.equal(windowCard.querySelectorAll('.damping-context-category-item').length, 4)
     const categoryTrigger = windowCard.querySelector<HTMLButtonElement>('.damping-overview-data-trigger')
     assert.ok(categoryTrigger)
@@ -177,7 +184,7 @@ test('context view renders window metrics, composition, filterable items, timeli
     assert.match(categoryDialog.querySelector('thead')?.textContent ?? '', /Token/u)
     assert.equal((categoryDialog.textContent ?? '').includes('requests.chart.columnTokens'), false)
     await act(async () => { categoryDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
 
     const items = mounted.container.querySelector('.damping-context-items')
     assert.ok(items)
@@ -206,6 +213,19 @@ test('context view renders window metrics, composition, filterable items, timeli
     assert.ok(timelineChart)
     assert.match(timelineChart.getAttribute('aria-label') ?? '', /最新请求：输入 405 Token · 输出 5 Token/u)
     assert.ok(timelineChart.querySelector('svg'))
+    const timelineInstance = echarts.getInstanceByDom(timelineChart)
+    assert.ok(timelineInstance)
+    const timelineOption = timelineInstance.getOption() as {
+      xAxis?: Array<{ show?: boolean }>
+      yAxis?: Array<{ show?: boolean }>
+      series?: Array<{ data?: unknown[] }>
+    }
+    assert.equal(timelineOption.xAxis?.[0]?.show, true)
+    assert.equal(timelineOption.yAxis?.[0]?.show, true)
+    const timelineData = timelineOption.series?.[0]?.data
+    assert.ok(Array.isArray(timelineData))
+    const latestPoint = timelineData.at(-1) as { label?: { show?: boolean } } | undefined
+    assert.equal(latestPoint?.label?.show, true)
     const timelineTabs = [...timeline.querySelectorAll<HTMLButtonElement>('.damping-requests-chart-tab')]
     assert.equal(timelineTabs.length, 3)
     await act(async () => { timelineTabs[1]?.click() })
@@ -213,7 +233,7 @@ test('context view renders window metrics, composition, filterable items, timeli
     assert.match(timelineChart.getAttribute('aria-label') ?? '', /最新请求：输出 5 Token/u)
     await act(async () => { timelineTabs[2]?.click() })
     assert.match(timelineChart.getAttribute('aria-label') ?? '', /98\.77%/u)
-    assert.match(timeline.textContent ?? '', /最新请求：输入 405 Token · 输出 5 Token/u)
+    assert.match(timeline.textContent ?? '', /最新请求：缓存命中 98\.77%/u)
     const timelineTrigger = timeline.querySelector<HTMLButtonElement>('.damping-overview-data-trigger')
     assert.ok(timelineTrigger)
     await act(async () => { timelineTrigger.click() })
@@ -221,7 +241,7 @@ test('context view renders window metrics, composition, filterable items, timeli
     assert.ok(timelineDialog)
     assert.equal(timelineDialog.querySelectorAll('tbody tr').length, 3)
     await act(async () => { timelineDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
 
     await setSelectValue(selector, 's2')
     await settle()
@@ -283,7 +303,7 @@ test('context composition refreshes live through ECharts merge without remountin
       await Promise.resolve()
     })
     await settle()
-    assert.equal(fetchStub.calls.at(-1), '/api/dsh-damping/context?refresh=1')
+    assert.equal(fetchStub.calls.at(-1), '/api/dsh-damping/context?session=s1&refresh=1')
     const after = mounted.container.querySelector<HTMLElement>('.damping-context-map-chart')
     assert.equal(after, map)
     assert.equal(echarts.getInstanceByDom(map), instance)

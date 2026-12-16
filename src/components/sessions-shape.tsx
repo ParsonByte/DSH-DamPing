@@ -30,7 +30,7 @@ function buildOption(
       axisLabel: {
         interval: 0,
         color: palette.textTertiary,
-        fontSize: 11,
+        fontSize: 12,
         margin: 8,
         fontFamily: palette.fontFamily,
       },
@@ -61,11 +61,9 @@ function buildOption(
         show: true,
         position: 'top',
         color: palette.textSecondary,
-        fontSize: 11,
+        fontSize: 12,
         fontFamily: palette.fontFamily,
       },
-      animationDuration: 420,
-      animationEasing: 'cubicOut',
     }],
   })
 }

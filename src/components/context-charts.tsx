@@ -45,6 +45,7 @@ interface ContextTreemapNode {
   readonly name: string
   readonly value: number
   readonly itemStyle: { readonly color: string }
+  readonly label?: { readonly show: boolean }
   readonly children?: readonly ContextTreemapNode[]
 }
 
@@ -82,8 +83,9 @@ export function ContextCompositionChart({
     .map(category => `${t(CATEGORY_KEYS[category.id])} ${formatTokenCount(category.tokens)}`)
     .join(' · ')} · ${t('context.composition.scope', {
       remaining: formatTokenCount(current.remainingTokens),
-    })}`
+  })}`
   const buildOption = (palette: ChartPalette): EChartsCoreOption => {
+    const labelMinTokens = Math.max(1, current.usedTokens * 0.06)
     const nodes: ContextTreemapNode[] = contentCategories.map((category) => {
       const items = current.items.filter(item =>
         item.tokens > 0 && contextItemCategory(item.kind) === category.id)
@@ -94,6 +96,7 @@ export function ContextCompositionChart({
           name: leaf === undefined ? t(CATEGORY_KEYS[category.id]) : contextItemLabel(leaf, t),
           value: category.tokens,
           itemStyle: { color: categoryFill(category.id, palette, category.id === 'system' ? 0.3 : 0.55) },
+          ...(category.tokens >= labelMinTokens ? {} : { label: { show: false } }),
         }
       }
       const children: ContextTreemapNode[] = items.map((item, index) => {
@@ -106,6 +109,7 @@ export function ContextCompositionChart({
           name: contextItemLabel(item, t),
           value: item.tokens,
           itemStyle: { color: categoryFill(category.id, palette, alpha) },
+          ...(item.tokens >= labelMinTokens ? {} : { label: { show: false } }),
         }
       })
       return {
@@ -163,7 +167,7 @@ export function ContextCompositionChart({
             label: {
               show: true,
               color: palette.text,
-              fontSize: 11,
+              fontSize: 12,
               lineHeight: 16,
               fontFamily: palette.fontFamily,
               formatter: labelFormatter,
@@ -179,7 +183,7 @@ export function ContextCompositionChart({
             label: {
               show: true,
               color: palette.text,
-              fontSize: 10,
+              fontSize: 12,
               lineHeight: 14,
               overflow: 'truncate',
               ellipsis: '…',
@@ -191,10 +195,6 @@ export function ContextCompositionChart({
         label: { show: true, formatter: labelFormatter },
         emphasis: { itemStyle: { borderColor: palette.textSecondary, borderWidth: 2 } },
         data: nodes,
-        animationDuration: 520,
-        animationEasing: 'cubicOut',
-        animationDurationUpdate: 480,
-        animationEasingUpdate: 'cubicOut',
       }],
     }
   }
@@ -238,16 +238,63 @@ export function ContextTimelineChart({
         ? request.outputTokens
         : request.cacheHitRate ?? 0)
     const accent = metric === 'prompt' ? palette.accent : metric === 'output' ? palette.success : palette.warn
+    const labelled = new Set(requests.length <= 2
+      ? requests.map((_, index) => index)
+      : [0, Math.floor((requests.length - 1) / 2), requests.length - 1])
+    const seriesData = values.map((value, index) => index === values.length - 1
+      ? {
+          value,
+          symbolSize: 8,
+          label: {
+            show: true,
+            position: 'top',
+            distance: 6,
+            formatter: metric === 'cache' ? formatPercentage(value) : formatTokenCount(value),
+            color: palette.textSecondary,
+            fontSize: 12,
+            fontFamily: palette.fontFamily,
+          },
+        }
+      : value)
     return {
     textStyle: { fontFamily: palette.fontFamily },
-    grid: { left: 2, right: 2, top: 6, bottom: 2, containLabel: false },
+    grid: { left: 4, right: 12, top: 20, bottom: 4, containLabel: true },
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      show: false,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        interval: (index: number) => labelled.has(index),
+        formatter: (value: string) => {
+          const time = Number(value)
+          return Number.isFinite(time) ? formatDateTime(time) : value
+        },
+        color: palette.textSecondary,
+        fontSize: 12,
+        margin: 10,
+        fontFamily: palette.fontFamily,
+      },
       data: requests.map(request => request.time),
     },
-    yAxis: { type: 'value', show: false, min: 0, ...(metric === 'cache' ? { max: 1 } : {}) },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      ...(metric === 'cache' ? { max: 1 } : {}),
+      show: true,
+      splitNumber: 2,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        color: palette.textSecondary,
+        fontSize: 12,
+        formatter: (value: number) => metric === 'cache'
+          ? `${Math.round(value * 100)}%`
+          : formatTokenCount(value),
+        fontFamily: palette.fontFamily,
+      },
+      splitLine: { lineStyle: { color: palette.grid } },
+    },
     tooltip: {
       ...chartTooltip(palette),
       trigger: 'axis',
@@ -268,11 +315,12 @@ export function ContextTimelineChart({
     },
     series: [{
       type: 'line',
-      data: values,
+      data: seriesData,
       smooth: 0.25,
-      showSymbol: requests.length <= 2,
+      showSymbol: true,
       symbol: 'circle',
-      symbolSize: 5,
+      symbolSize: 4,
+      label: { show: false },
       lineStyle: { color: accent, width: 2 },
       itemStyle: { color: accent },
       areaStyle: {
@@ -282,8 +330,6 @@ export function ContextTimelineChart({
         ]),
       },
       emphasis: { focus: 'series' },
-      animationDuration: 480,
-      animationEasing: 'cubicOut',
     }],
     }
   }
@@ -291,7 +337,7 @@ export function ContextTimelineChart({
     <EChart
       className="damping-context-timeline-chart"
       ariaLabel={ariaLabel}
-      style={{ height: 96 }}
+      style={{ height: 128 }}
       merge
       buildOption={buildOption}
     />

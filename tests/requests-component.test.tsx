@@ -7,7 +7,7 @@ import { RequestsView } from '../src/components/requests'
 import { echarts } from '../src/core/echarts'
 import { OVERVIEW_AUTO_REFRESH_MS, formatCount, formatPercentage, formatTokenCount } from '../src/core/overview-control'
 import { zh } from '../src/i18n/messages'
-import { flush, installDom, mount, translator } from './support/test-env'
+import { flush, installDom, mount, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -258,7 +258,7 @@ test('requests view renders KPIs, chart modes, model speeds, heatmap, and reques
     assert.ok((heatmapRows.at(-1)?.textContent ?? '').includes(formatCount(1100)))
     assert.match(heatmapRows.at(-1)?.textContent ?? '', /3/u)
     await act(async () => { heatmapDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
 
     const logRows = [...mounted.container.querySelectorAll('.damping-requests-log-table tbody tr')]
     assert.equal(logRows.length, 3)
@@ -444,6 +444,11 @@ test('requests shows estimated cost in KPIs, model speed, request log, and trend
     assert.equal(mounted.container.querySelectorAll('.damping-requests-log-table thead th').length, 9)
     assert.match(logRows[0]?.textContent ?? '', /¥0\.10/u)
     assert.match(mounted.container.querySelector('.damping-requests-log-table thead')?.textContent ?? '', /费用 \(估\)/u)
+    assert.ok(logRows[0]?.querySelector('[data-label="输入（含缓存）"]'))
+    const logSection = mounted.container.querySelector('.damping-requests-log-card')
+    const modelSection = mounted.container.querySelector('.damping-requests-model-card')
+    assert.ok(logSection && modelSection)
+    assert.ok(logSection.compareDocumentPosition(modelSection) & Node.DOCUMENT_POSITION_FOLLOWING)
 
     const chart = mounted.container.querySelector('.damping-overview-chart')
     assert.ok(chart)
@@ -452,6 +457,28 @@ test('requests shows estimated cost in KPIs, model speed, request log, and trend
     await act(async () => { tabs[1]?.click() })
     assert.equal(tabs[1]?.getAttribute('aria-pressed'), 'true')
     assert.match(chart.textContent ?? '', /峰值 ¥0\.40/u)
+
+    const trendTrigger = chart.querySelector<HTMLButtonElement>('.damping-overview-data-trigger')
+    assert.ok(trendTrigger)
+    await act(async () => { trendTrigger.click() })
+    const trendDialog = mounted.container.querySelector<HTMLElement>('[role="dialog"]')
+    assert.ok(trendDialog)
+    assert.match(trendDialog.querySelector('thead')?.textContent ?? '', /估算费用/u)
+    assert.match(trendDialog.querySelector('tbody tr')?.textContent ?? '', /¥0\.40/u)
+    await act(async () => { trendDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
+
+    const heatmapTrigger = mounted.container.querySelector<HTMLButtonElement>(
+      '.damping-requests-heatmap-card .damping-overview-data-trigger',
+    )
+    assert.ok(heatmapTrigger)
+    await act(async () => { heatmapTrigger.click() })
+    const heatmapDialog = mounted.container.querySelector<HTMLElement>('[role="dialog"]')
+    assert.ok(heatmapDialog)
+    assert.match(heatmapDialog.querySelector('thead')?.textContent ?? '', /估算费用/u)
+    assert.match(heatmapDialog.querySelector('tbody tr')?.textContent ?? '', /¥0\.01/u)
+    await act(async () => { heatmapDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
   } finally {
     await mounted.unmount()
     fetchStub.restore()

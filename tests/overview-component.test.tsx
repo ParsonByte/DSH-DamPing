@@ -6,7 +6,7 @@ import { OverviewView } from '../src/components/overview'
 import { OVERVIEW_AUTO_REFRESH_MS } from '../src/core/overview-control'
 import { echarts } from '../src/core/echarts'
 import { zh } from '../src/i18n/messages'
-import { flush, installDom, mount, stubMatchMedia, translator } from './support/test-env'
+import { flush, installDom, mount, stubMatchMedia, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -174,7 +174,7 @@ test('overview view renders KPIs, trend bars, models, and sessions after loading
       ['TH', 'TD', 'TD'],
     )
     await act(async () => { dataDialog.querySelector<HTMLButtonElement>('.damping-modal-close')?.click() })
-    assert.equal(mounted.container.querySelector('[role="dialog"]'), null)
+    await waitFor(() => mounted.container.querySelector('[role="dialog"]') === null)
     assert.match(text, /DeepSeek Flash/u)
     assert.match(text, /DeepSeek Account · deepseek-v4-pro/u)
     assert.match(text, /Alpha session/u)
@@ -305,8 +305,17 @@ test('trend chart renders through ECharts, respects reduced motion, and disposes
     assert.ok(wrapper.querySelector('svg'))
     const instance = echarts.getInstanceByDom(wrapper)
     assert.ok(instance)
-    const option = instance.getOption() as { animation?: boolean; series?: Array<{ type?: string; data?: unknown[] }> }
+    const option = instance.getOption() as {
+      animation?: boolean
+      animationDuration?: number
+      animationDurationUpdate?: number
+      animationEasingUpdate?: string
+      series?: Array<{ type?: string; data?: unknown[] }>
+    }
     assert.equal(option.animation, true)
+    assert.equal(option.animationDuration, 420)
+    assert.equal(option.animationDurationUpdate, 360)
+    assert.equal(option.animationEasingUpdate, 'cubicOut')
     assert.equal(option.series?.[0]?.type, 'bar')
     assert.deepEqual(option.series?.[0]?.data, [1_800_000, 0, 600_000])
   } finally {
@@ -435,6 +444,104 @@ test('overview shows estimated cost, period deltas, token mix, and insights with
       chart.querySelector('.damping-overview-chart-canvas')?.getAttribute('aria-label') ?? '',
       /峰值 ¥3\.00/u,
     )
+  } finally {
+    await mounted.unmount()
+    fetchStub.restore()
+  }
+})
+
+test('overview keeps old data visible while a range switch is loading', async () => {
+  const weekResolvers: Array<(response: Response) => void> = []
+  const fetchStub = installFetch(async (url) => {
+    const range = url.searchParams.get('range') as OverviewRangeId
+    if (range === '7d' && weekResolvers.length === 0) {
+      return await new Promise<Response>((resolve) => { weekResolvers.push(resolve) })
+    }
+    return json(makeSnapshot(range, range === '7d' ? 2 : 1))
+  })
+  const mounted = await mount(<OverviewView t={t} />)
+  try {
+    await settle()
+    assert.match(mounted.container.textContent ?? '', /2\.4M/u)
+    const week = [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-overview-range')]
+      .find(button => button.textContent === '7 天')
+    assert.ok(week)
+    await act(async () => { week.click() })
+    assert.match(mounted.container.textContent ?? '', /2\.4M/u)
+    const section = mounted.container.querySelector('.damping-panel-content')
+    assert.equal(section?.getAttribute('aria-busy'), 'true')
+    assert.ok(mounted.container.querySelector('.damping-overview-kpis'))
+    assert.equal(mounted.container.querySelector('.damping-overview-state'), null)
+    const finishWeek = weekResolvers[0]
+    assert.ok(finishWeek)
+    await act(async () => { finishWeek(json(makeSnapshot('7d', 2))) })
+    await settle()
+    assert.match(mounted.container.textContent ?? '', /4\.8M/u)
+    assert.equal(section?.getAttribute('aria-busy'), null)
+  } finally {
+    await mounted.unmount()
+    fetchStub.restore()
+  }
+})
+
+test('overview paginates recent sessions instead of rendering every row', async () => {
+  const base = makeSnapshot()
+  const first = base.sessions[0]
+  assert.ok(first)
+  const sessions = Array.from({ length: 7 }, (_, index) => ({
+    ...first,
+    id: `s${index + 1}`,
+    title: `Session ${index + 1}`,
+    lastUsedAt: BASE_TIME + index * 1000,
+  }))
+  const fetchStub = installFetch(async () => json({ ...base, sessions }))
+  const mounted = await mount(<OverviewView t={t} />)
+  try {
+    await settle()
+    const card = [...mounted.container.querySelectorAll<HTMLElement>('.damping-overview-card')]
+      .find(section => section.getAttribute('aria-label') === zh['overview.sessions.title'])
+    assert.ok(card)
+    assert.equal(card.querySelectorAll('.damping-overview-session-row').length, 5)
+    const more = card.querySelector<HTMLButtonElement>('.damping-requests-more')
+    assert.ok(more)
+    assert.match(more.textContent ?? '', /显示更多 \(2\)/u)
+    await act(async () => { more.click() })
+    assert.equal(card.querySelectorAll('.damping-overview-session-row').length, 7)
+    assert.equal(card.querySelector('.damping-requests-more'), null)
+  } finally {
+    await mounted.unmount()
+    fetchStub.restore()
+  }
+})
+
+test('overview labels stale data after a range failure and retries from the same chip', async () => {
+  let failWeek = true
+  const requestedRanges: string[] = []
+  const fetchStub = installFetch(async (url) => {
+    const range = url.searchParams.get('range') as OverviewRangeId
+    requestedRanges.push(range)
+    if (range === '7d' && failWeek) return json({}, 500)
+    return json(makeSnapshot(range, range === '7d' ? 2 : 1))
+  })
+  const mounted = await mount(<OverviewView t={t} />)
+  try {
+    await settle()
+    const week = [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-overview-range')]
+      .find(button => button.textContent === '7 天')
+    assert.ok(week)
+    await act(async () => { week.click() })
+    await settle()
+    const alert = mounted.container.querySelector('[role="alert"]')
+    assert.ok(alert)
+    assert.match(alert.textContent ?? '', /当前仍显示「今天」的数据/u)
+    assert.match(mounted.container.textContent ?? '', /2\.4M/u)
+
+    failWeek = false
+    await act(async () => { week.click() })
+    await settle()
+    assert.match(mounted.container.textContent ?? '', /4\.8M/u)
+    assert.equal(mounted.container.querySelector('[role="alert"]'), null)
+    assert.deepEqual(requestedRanges, ['today', '7d', '7d'])
   } finally {
     await mounted.unmount()
     fetchStub.restore()

@@ -63,7 +63,7 @@ function buildOption(
         axisLabel: {
           interval: (index: number) => visibleLabels.has(index),
           color: palette.textTertiary,
-          fontSize: 11,
+          fontSize: 12,
           margin: 10,
           fontFamily: palette.fontFamily,
         },
@@ -117,8 +117,6 @@ function buildOption(
         emphasis: {
           itemStyle: { color: palette.accent, opacity: 1 },
         },
-        animationDuration: 420,
-        animationEasing: 'cubicOut',
       }],
     }
   }
@@ -136,6 +134,7 @@ export function UsageBucketChart({
 }: UsageBucketChartProps): ReactNode {
   const peak = series.reduce((max, bucket) => Math.max(max, metricValue(bucket, metric)), 0)
   const peakLabel = t('overview.chart.peak', { value: formatValue(peak) })
+  const hasCost = series.some(bucket => typeof bucket.cost === 'number')
   const [tableOpen, setTableOpen] = useState(false)
   return (
     <section className="damping-overview-card damping-overview-chart" aria-label={title}>
@@ -170,26 +169,32 @@ export function UsageBucketChart({
         subtitle={title}
         t={t}
       >
-        <div className="damping-overview-table-wrap">
-          <table className="damping-overview-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('overview.chart.columnTime')}</th>
-                <th scope="col">{t('overview.chart.columnTokens')}</th>
-                <th scope="col">{t('overview.chart.columnCalls')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {series.map(bucket => (
-                <tr key={bucket.start}>
-                  <th scope="row">{formatBucketDetail(bucket.start, unit)}</th>
-                  <td>{formatCount(bucket.tokens)}</td>
-                  <td>{formatCount(bucket.calls)}</td>
+        {tableOpen && (
+          <div className="damping-overview-table-wrap">
+            <table className="damping-overview-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('overview.chart.columnTime')}</th>
+                  <th scope="col">{t('overview.chart.columnTokens')}</th>
+                  <th scope="col">{t('overview.chart.columnCalls')}</th>
+                  {hasCost && <th scope="col">{t('requests.kpi.estimatedCost')}</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {series.map(bucket => (
+                  <tr key={bucket.start}>
+                    <th scope="row">{formatBucketDetail(bucket.start, unit)}</th>
+                    <td>{formatCount(bucket.tokens)}</td>
+                    <td>{formatCount(bucket.calls)}</td>
+                    {hasCost && (
+                      <td>{typeof bucket.cost === 'number' ? formatCny(bucket.cost) : '—'}</td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </DataDialog>
     </section>
   )

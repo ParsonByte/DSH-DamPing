@@ -17,16 +17,14 @@ import {
   formatShare,
   formatTokenCount,
   requestOverviewSnapshot,
-  type OverviewErrorCode,
 } from '../core/overview-control'
 import type { Translate } from '../core/types'
+import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
 import { OverviewInsightsCard, OverviewMixCard } from './overview-mix'
 import { UsageBucketChart, type UsageBucketMetric } from './usage-bucket-chart'
 import { UsagePageHeader } from './usage-header'
 
-type DisplayError = Exclude<OverviewErrorCode, 'cancelled'>
-
-const ERROR_KEYS: Record<DisplayError, string> = {
+const ERROR_KEYS: Record<SnapshotDisplayError, string> = {
   network: 'overview.error.network',
   timeout: 'overview.error.timeout',
   unavailable: 'overview.error.unavailable',
@@ -37,12 +35,6 @@ interface RequestState {
   readonly range: OverviewRangeId
   readonly refresh: boolean
   readonly sequence: number
-}
-
-interface ViewState {
-  readonly status: 'loading' | 'ready' | 'error'
-  readonly snapshot: OverviewSnapshot | null
-  readonly error: DisplayError | null
 }
 
 function modelLabel(model: string, name: string | null, t: Translate): string {
@@ -99,7 +91,7 @@ function OverviewKpis({
   readonly t: Translate
 }): ReactNode {
   return (
-    <div className="damping-overview-kpis">
+    <div className="damping-overview-kpis" data-count={totals.estimatedCost === undefined ? 4 : 5}>
       <div className="damping-overview-kpi">
         <span className="damping-overview-kpi-label">
           {t('overview.kpi.tokens')}
@@ -233,68 +225,40 @@ function OverviewSessionRow({
   )
 }
 
-export function OverviewView({ t }: { readonly t: Translate }): ReactNode {
+const OVERVIEW_SESSION_PAGE_SIZE = 5
+
+export function OverviewView({
+  t,
+  active = true,
+}: {
+  readonly t: Translate
+  readonly active?: boolean
+}): ReactNode {
   const [request, setRequest] = useState<RequestState>({
     range: OVERVIEW_DEFAULT_RANGE,
     refresh: false,
     sequence: 0,
   })
-  const [state, setState] = useState<ViewState>({ status: 'loading', snapshot: null, error: null })
   const [chartMetric, setChartMetric] = useState<UsageBucketMetric>('tokens')
+  const [visibleSessionCount, setVisibleSessionCount] = useState(OVERVIEW_SESSION_PAGE_SIZE)
+  const { snapshot, loading, error, held, contentProps } = useSnapshotView<OverviewSnapshot>({
+    sequence: request.sequence,
+    refresh: request.refresh,
+    active,
+    autoRefreshMs: OVERVIEW_AUTO_REFRESH_MS,
+    load: (signal, refresh) => requestOverviewSnapshot(request.range, { refresh, signal }),
+  })
 
   useEffect(() => {
-    const controller = new AbortController()
-    let backgroundBusy = false
-    const loadInBackground = (): void => {
-      if (controller.signal.aborted || backgroundBusy || document.visibilityState === 'hidden') return
-      backgroundBusy = true
-      void requestOverviewSnapshot(request.range, { signal: controller.signal }).then((result) => {
-        backgroundBusy = false
-        if (controller.signal.aborted || !result.ok) return
-        setState(previous => previous.snapshot?.range.id === request.range
-          ? { status: 'ready', snapshot: result.snapshot, error: null }
-          : previous)
-      })
-    }
-    setState(previous => ({
-      status: 'loading',
-      snapshot: previous.snapshot?.range.id === request.range ? previous.snapshot : null,
-      error: null,
-    }))
-    void requestOverviewSnapshot(request.range, {
-      refresh: request.refresh,
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return
-      if (result.ok) {
-        setState({ status: 'ready', snapshot: result.snapshot, error: null })
-        return
-      }
-      const error = result.error
-      if (error === 'cancelled') return
-      const displayError: DisplayError = error
-      setState(previous => ({
-        status: 'error',
-        snapshot: previous.snapshot?.range.id === request.range ? previous.snapshot : null,
-        error: displayError,
-      }))
-    })
-    const timer = window.setInterval(loadInBackground, OVERVIEW_AUTO_REFRESH_MS)
-    const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') loadInBackground()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      controller.abort()
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [request])
+    setVisibleSessionCount(OVERVIEW_SESSION_PAGE_SIZE)
+  }, [request.range])
 
   const chooseRange = (range: OverviewRangeId): void => {
-    setRequest(previous => previous.range === range
-      ? previous
-      : { range, refresh: false, sequence: previous.sequence + 1 })
+    setRequest(previous => {
+      const retry = error !== null && (snapshot === null || snapshot.range.id !== range)
+      if (previous.range === range && !retry) return previous
+      return { range, refresh: false, sequence: previous.sequence + 1 }
+    })
   }
 
   const refresh = (): void => {
@@ -305,8 +269,7 @@ export function OverviewView({ t }: { readonly t: Translate }): ReactNode {
     }))
   }
 
-  const loading = state.status === 'loading'
-  const snapshot = state.snapshot
+  const visibleSessions = snapshot === null ? [] : snapshot.sessions.slice(0, visibleSessionCount)
   return (
     <>
       <UsagePageHeader
@@ -319,18 +282,28 @@ export function OverviewView({ t }: { readonly t: Translate }): ReactNode {
         t={t}
       />
 
-      <section className="damping-panel-content" aria-label={t('panel.section.overview')}>
+      <section
+        className="damping-panel-content"
+        aria-label={t('panel.section.overview')}
+        aria-busy={loading || undefined}
+        {...contentProps}
+      >
         <div className="damping-overview">
-          {state.status === 'error' && state.error !== null && (
+          {error !== null && (
             <div className="damping-overview-state damping-overview-error" role="alert">
-              <span>{t(ERROR_KEYS[state.error])}</span>
+              <span>{t(ERROR_KEYS[error])}</span>
+              {snapshot !== null && snapshot.range.id !== request.range && (
+                <span className="damping-overview-stale-note">
+                  {t('overview.staleRange', { range: t(`overview.range.${snapshot.range.id}`) })}
+                </span>
+              )}
               <button type="button" className="damping-overview-retry" onClick={refresh}>
                 {t('overview.retry')}
               </button>
             </div>
           )}
 
-          {state.status === 'loading' && snapshot === null && (
+          {loading && snapshot === null && (
             <div className="damping-overview-state" role="status">
               <span className="damping-spinner" aria-hidden="true" />
               <span>{t('overview.loading')}</span>
@@ -342,7 +315,9 @@ export function OverviewView({ t }: { readonly t: Translate }): ReactNode {
               <div className="damping-overview-meta">
                 {loading
                   ? <span role="status">{t('overview.refreshing')}</span>
-                  : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
+                  : held
+                    ? <span>{t('overview.refreshPaused')}</span>
+                    : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
                 {snapshot.skippedSessions > 0 && (
                   <span className="damping-overview-note">
                     {t('overview.skipped', { count: formatCount(snapshot.skippedSessions) })}
@@ -426,11 +401,26 @@ export function OverviewView({ t }: { readonly t: Translate }): ReactNode {
                       {snapshot.sessions.length === 0 ? (
                         <p className="damping-overview-card-empty">{t('overview.sessions.empty')}</p>
                       ) : (
-                        <ul className="damping-overview-rows">
-                          {snapshot.sessions.map((session) => (
-                            <OverviewSessionRow key={session.id} session={session} t={t} />
-                          ))}
-                        </ul>
+                        <>
+                          <ul className="damping-overview-rows">
+                            {visibleSessions.map((session) => (
+                              <OverviewSessionRow key={session.id} session={session} t={t} />
+                            ))}
+                          </ul>
+                          {snapshot.sessions.length > visibleSessions.length && (
+                            <div className="damping-requests-load-more">
+                              <button
+                                type="button"
+                                className="damping-requests-more"
+                                onClick={() => {
+                                  setVisibleSessionCount(previous => previous + OVERVIEW_SESSION_PAGE_SIZE)
+                                }}
+                              >
+                                {t('requests.list.showMore')} ({formatCount(snapshot.sessions.length - visibleSessions.length)})
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </section>
                   </div>

@@ -24,16 +24,15 @@ import {
   formatSpeed,
   requestRequestsSnapshot,
 } from '../core/requests-control'
-import type { OverviewErrorCode } from '../core/overview-control'
 import type { Translate } from '../core/types'
+import { useSnapshotView, type SnapshotDisplayError } from '../hook/use-snapshot-view'
 import { UsageBucketChart, type UsageBucketMetric } from './usage-bucket-chart'
 import { UsagePageHeader } from './usage-header'
 import { RequestsHeatmap } from './requests-heatmap'
 
-type DisplayError = Exclude<OverviewErrorCode, 'cancelled'>
 type HeatmapMetric = 'tokens' | 'calls'
 
-const ERROR_KEYS: Record<DisplayError, string> = {
+const ERROR_KEYS: Record<SnapshotDisplayError, string> = {
   network: 'overview.error.network',
   timeout: 'overview.error.timeout',
   unavailable: 'requests.error.unavailable',
@@ -44,12 +43,6 @@ interface RequestState {
   readonly range: OverviewRangeId
   readonly refresh: boolean
   readonly sequence: number
-}
-
-interface ViewState {
-  readonly status: 'loading' | 'ready' | 'error'
-  readonly snapshot: RequestsSnapshot | null
-  readonly error: DisplayError | null
 }
 
 function modelKey(provider: string, model: string): string {
@@ -82,7 +75,7 @@ function RequestsKpis({
   const timed = performance.measuredCalls > 0
   const rate = totals.cacheHitRate === null ? 0 : Math.max(0, Math.min(1, totals.cacheHitRate))
   return (
-    <div className="damping-requests-kpis">
+    <div className="damping-requests-kpis" data-count={typeof totals.estimatedCost === 'number' ? 6 : 5}>
       <div className="damping-requests-kpi">
         <span className="damping-requests-kpi-label">{t('requests.kpi.requests')}</span>
         <strong className="damping-requests-kpi-value">{formatCount(totals.calls)}</strong>
@@ -283,8 +276,8 @@ function RequestsDetailTable({
         <p className="damping-overview-card-empty">{t('requests.list.noMatches')}</p>
       ) : (
         <>
-          <div className="damping-requests-table-wrap">
-            <table className="damping-requests-table damping-requests-log-table">
+          <div className="damping-requests-table-wrap damping-requests-log-wrap">
+            <table role="table" className="damping-requests-table damping-requests-log-table">
               <colgroup>
                 <col className="damping-requests-col-time" />
                 <col className="damping-requests-col-session" />
@@ -296,20 +289,20 @@ function RequestsDetailTable({
                 <col className="damping-requests-col-speed" />
                 <col className="damping-requests-col-cost" />
               </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">{t('requests.list.time')}</th>
-                  <th scope="col">{t('requests.list.session')}</th>
-                  <th scope="col">{t('requests.list.model')}</th>
-                  <th scope="col">{t('requests.list.input')}</th>
-                  <th scope="col">{t('requests.list.output')}</th>
-                  <th scope="col">{t('requests.list.cacheHit')}</th>
-                  <th scope="col">{t('requests.list.duration')}</th>
-                  <th scope="col">{t('requests.list.speed')}</th>
-                  <th scope="col">{t('requests.list.cost')}</th>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">{t('requests.list.time')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.session')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.model')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.input')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.output')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.cacheHit')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.duration')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.speed')}</th>
+                  <th role="columnheader" scope="col">{t('requests.list.cost')}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {visible.map(entry => (
                   <RequestLogRow key={entry.id} entry={entry} includeDate={includeDate} t={t} />
                 ))}
@@ -346,90 +339,67 @@ function RequestLogRow({
   const contextTokens = entry.inputTokens + entry.cacheReadTokens + entry.cacheWriteTokens
   const title = entry.sessionTitle ?? t('overview.sessions.untitled')
   return (
-    <tr>
-      <td className="damping-requests-time">{formatRequestTime(entry.time, includeDate)}</td>
-      <td className="damping-requests-session">
+    <tr role="row">
+      <td role="cell" className="damping-requests-time">{formatRequestTime(entry.time, includeDate)}</td>
+      <td role="cell" className="damping-requests-session">
         <span className="damping-requests-primary" title={title}>{title}</span>
         <span className="damping-requests-cell-sub">{entry.workspace ?? t('overview.sessions.workspaceFallback')}</span>
       </td>
-      <td className="damping-requests-model">
+      <td role="cell" className="damping-requests-model">
         <span className="damping-requests-primary">{modelLabel(entry.model, entry.modelName, t)}</span>
         <span className="damping-requests-cell-sub">
           {[provider, entry.model].filter((part): part is string => part !== null && part !== '').join(' · ')}
         </span>
       </td>
-      <td>{formatTokenCount(contextTokens)}</td>
-      <td>{formatTokenCount(entry.outputTokens)}</td>
-      <td>{formatPercentage(entry.cacheHitRate)}</td>
-      <td>{formatDurationMs(entry.durationMs)}</td>
-      <td>{formatSpeed(entry.speed)}</td>
-      <td className="damping-requests-cost">{formatCny(entry.estimatedCost)}</td>
+      <td role="cell" className="damping-requests-input" data-label={t('requests.list.input')}>
+        {formatTokenCount(contextTokens)}
+      </td>
+      <td role="cell" className="damping-requests-output" data-label={t('requests.list.output')}>
+        {formatTokenCount(entry.outputTokens)}
+      </td>
+      <td role="cell" className="damping-requests-cache" data-label={t('requests.list.cacheHit')}>
+        {formatPercentage(entry.cacheHitRate)}
+      </td>
+      <td role="cell" className="damping-requests-duration" data-label={t('requests.list.duration')}>
+        {formatDurationMs(entry.durationMs)}
+      </td>
+      <td role="cell" className="damping-requests-speed" data-label={t('requests.list.speed')}>
+        {formatSpeed(entry.speed)}
+      </td>
+      <td role="cell" className="damping-requests-cost" data-label={t('requests.list.cost')}>
+        {formatCny(entry.estimatedCost)}
+      </td>
     </tr>
   )
 }
 
-export function RequestsView({ t }: { readonly t: Translate }): ReactNode {
+export function RequestsView({
+  t,
+  active = true,
+}: {
+  readonly t: Translate
+  readonly active?: boolean
+}): ReactNode {
   const [request, setRequest] = useState<RequestState>({
     range: OVERVIEW_DEFAULT_RANGE,
     refresh: false,
     sequence: 0,
   })
-  const [state, setState] = useState<ViewState>({ status: 'loading', snapshot: null, error: null })
   const [metric, setMetric] = useState<UsageBucketMetric>('tokens')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    let backgroundBusy = false
-    const loadInBackground = (): void => {
-      if (controller.signal.aborted || backgroundBusy || document.visibilityState === 'hidden') return
-      backgroundBusy = true
-      void requestRequestsSnapshot(request.range, { signal: controller.signal }).then((result) => {
-        backgroundBusy = false
-        if (controller.signal.aborted || !result.ok) return
-        setState(previous => previous.snapshot?.range.id === request.range
-          ? { status: 'ready', snapshot: result.snapshot, error: null }
-          : previous)
-      })
-    }
-    setState(previous => ({
-      status: 'loading',
-      snapshot: previous.snapshot?.range.id === request.range ? previous.snapshot : null,
-      error: null,
-    }))
-    void requestRequestsSnapshot(request.range, {
-      refresh: request.refresh,
-      signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return
-      if (result.ok) {
-        setState({ status: 'ready', snapshot: result.snapshot, error: null })
-        return
-      }
-      const error = result.error
-      if (error === 'cancelled') return
-      const displayError: DisplayError = error
-      setState(previous => ({
-        status: 'error',
-        snapshot: previous.snapshot?.range.id === request.range ? previous.snapshot : null,
-        error: displayError,
-      }))
-    })
-    const timer = window.setInterval(loadInBackground, OVERVIEW_AUTO_REFRESH_MS)
-    const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') loadInBackground()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      controller.abort()
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [request])
+  const { snapshot, loading, error, held, contentProps } = useSnapshotView<RequestsSnapshot>({
+    sequence: request.sequence,
+    refresh: request.refresh,
+    active,
+    autoRefreshMs: OVERVIEW_AUTO_REFRESH_MS,
+    load: (signal, refresh) => requestRequestsSnapshot(request.range, { refresh, signal }),
+  })
 
   const chooseRange = (range: OverviewRangeId): void => {
-    setRequest(previous => previous.range === range
-      ? previous
-      : { range, refresh: false, sequence: previous.sequence + 1 })
+    setRequest(previous => {
+      const retry = error !== null && (snapshot === null || snapshot.range.id !== range)
+      if (previous.range === range && !retry) return previous
+      return { range, refresh: false, sequence: previous.sequence + 1 }
+    })
   }
 
   const refresh = (): void => {
@@ -440,8 +410,6 @@ export function RequestsView({ t }: { readonly t: Translate }): ReactNode {
     }))
   }
 
-  const loading = state.status === 'loading'
-  const snapshot = state.snapshot
   return (
     <>
       <UsagePageHeader
@@ -453,18 +421,28 @@ export function RequestsView({ t }: { readonly t: Translate }): ReactNode {
         onRefresh={refresh}
         t={t}
       />
-      <section className="damping-panel-content" aria-label={t('panel.section.requests')}>
+      <section
+        className="damping-panel-content"
+        aria-label={t('panel.section.requests')}
+        aria-busy={loading || undefined}
+        {...contentProps}
+      >
         <div className="damping-overview damping-requests">
-          {state.status === 'error' && state.error !== null && (
+          {error !== null && (
             <div className="damping-overview-state damping-overview-error" role="alert">
-              <span>{t(ERROR_KEYS[state.error])}</span>
+              <span>{t(ERROR_KEYS[error])}</span>
+              {snapshot !== null && snapshot.range.id !== request.range && (
+                <span className="damping-overview-stale-note">
+                  {t('overview.staleRange', { range: t(`overview.range.${snapshot.range.id}`) })}
+                </span>
+              )}
               <button type="button" className="damping-overview-retry" onClick={refresh}>
                 {t('overview.retry')}
               </button>
             </div>
           )}
 
-          {state.status === 'loading' && snapshot === null && (
+          {loading && snapshot === null && (
             <div className="damping-overview-state" role="status">
               <span className="damping-spinner" aria-hidden="true" />
               <span>{t('overview.loading')}</span>
@@ -476,7 +454,9 @@ export function RequestsView({ t }: { readonly t: Translate }): ReactNode {
               <div className="damping-overview-meta">
                 {loading
                   ? <span role="status">{t('overview.refreshing')}</span>
-                  : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
+                  : held
+                    ? <span>{t('overview.refreshPaused')}</span>
+                    : <span>{t('overview.updated', { time: formatClock(snapshot.generatedAt) })}</span>}
                 {snapshot.skippedSessions > 0 && (
                   <span className="damping-overview-note">
                     {t('overview.skipped', { count: formatCount(snapshot.skippedSessions) })}
@@ -523,9 +503,9 @@ export function RequestsView({ t }: { readonly t: Translate }): ReactNode {
                     )}
                     t={t}
                   />
+                  <RequestsDetailTable snapshot={snapshot} t={t} />
                   <RequestsModelTable models={snapshot.models} t={t} />
                   <RequestsHeatmap snapshot={snapshot} t={t} />
-                  <RequestsDetailTable snapshot={snapshot} t={t} />
                 </>
               )}
             </>

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import gsap from 'gsap'
 import { PanelMarkIcon } from '../src/components/icons'
 import { PanelNavTrigger, PanelPage } from '../src/components/panel'
 import { createPanelService } from '../src/core/panel-state'
 import { zh } from '../src/i18n/messages'
-import { installDom, mount, translator } from './support/test-env'
+import { installDom, mount, translator, waitFor } from './support/test-env'
 
 const removeDom = installDom()
 after(() => { removeDom() })
@@ -43,8 +44,27 @@ test('the panel page reads the active section from the shared panel service', as
   try {
     assert.equal(mounted.container.querySelector('h1')?.textContent, '星澜')
     assert.equal(mounted.container.querySelector('h2')?.textContent, '概览')
+    const week = [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-overview-range')]
+      .find(button => button.textContent === '7 天')
+    assert.ok(week)
+    await act(async () => { week.click() })
+    assert.equal(week.getAttribute('aria-pressed'), 'true')
     await act(async () => { panel.setSection('sessions') })
-    assert.equal(mounted.container.querySelector('h2')?.textContent, '会话')
+    assert.equal(mounted.container.querySelector('.damping-panel-view:not([hidden]) h2')?.textContent, '会话')
+    assert.equal(mounted.container.querySelectorAll('.damping-panel-view:not([hidden])').length, 1)
+    assert.equal(mounted.container.querySelectorAll('.damping-panel-view').length, 2)
+    assert.equal(
+      mounted.container.querySelector<HTMLButtonElement>('.damping-panel-view[hidden] .damping-overview-range[aria-pressed="true"]')?.textContent,
+      '7 天',
+    )
+    await act(async () => { panel.setSection('overview') })
+    assert.equal(mounted.container.querySelector('.damping-panel-view:not([hidden]) h2')?.textContent, '概览')
+    assert.equal(
+      mounted.container.querySelector<HTMLButtonElement>('.damping-overview-range[aria-pressed="true"]')?.textContent,
+      '7 天',
+    )
+    assert.equal(mounted.container.querySelectorAll('.damping-panel-view').length, 2)
+    await act(async () => { panel.setSection('sessions') })
     let notifications = 0
     panel.subscribe(() => { notifications += 1 })
     panel.setSection('overview')
@@ -127,6 +147,7 @@ test('the sidebar trigger opens a floating four-item menu instead of navigating'
     assert.equal(button.getAttribute('aria-expanded'), 'true')
     const menu = menuOf()
     assert.ok(menu)
+    assert.ok(gsap.getTweensOf(menu).length > 0)
     assert.equal(menu.getAttribute('role'), 'menu')
     assert.equal(menu.getAttribute('aria-label'), zh['panel.menuAria'])
     const items = menuItems()
@@ -144,14 +165,19 @@ test('the sidebar trigger opens a floating four-item menu instead of navigating'
     assert.equal(harness.hostClicks, 0)
     assert.equal(harness.openCalls, 1)
     assert.equal(harness.panel.getSnapshot().section, 'requests')
-    assert.equal(menuOf(), null)
+    const closing = menuOf()
+    assert.ok(closing)
+    assert.equal(closing.getAttribute('data-state'), 'closed')
+    assert.equal(closing.getAttribute('aria-hidden'), 'true')
+    assert.equal(closing.hasAttribute('inert'), true)
+    await waitFor(() => menuOf() === null)
     assert.equal(button.getAttribute('aria-expanded'), 'false')
     assert.equal(document.activeElement, button)
 
     await click(button)
     assert.equal(menuOf()?.querySelector('[aria-current="page"]')?.textContent, '请求')
     await click(button)
-    assert.equal(menuOf(), null)
+    await waitFor(() => menuOf() === null)
     assert.equal(harness.hostClicks, 0)
   } finally {
     await harness.mounted.unmount()
@@ -195,7 +221,7 @@ test('the floating menu supports arrow navigation, Escape, Tab, and outside dism
         key: 'Escape', bubbles: true, cancelable: true,
       }))
     })
-    assert.equal(menuOf(), null)
+    await waitFor(() => menuOf() === null)
     assert.equal(document.activeElement, button)
 
     await click(button)
@@ -204,14 +230,14 @@ test('the floating menu supports arrow navigation, Escape, Tab, and outside dism
         key: 'Tab', bubbles: true, cancelable: true,
       }))
     })
-    assert.equal(menuOf(), null)
+    await waitFor(() => menuOf() === null)
     assert.equal(document.activeElement, button)
 
     await click(button)
     await act(async () => {
       document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }))
     })
-    assert.equal(menuOf(), null)
+    await waitFor(() => menuOf() === null)
     assert.equal(harness.hostClicks, 0)
   } finally {
     await harness.mounted.unmount()

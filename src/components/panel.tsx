@@ -1,16 +1,20 @@
 import {
-  useCallback, useEffect, useId, useRef, useState, useSyncExternalStore,
+  useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type ComponentType, type CSSProperties, type ReactNode,
 } from 'react'
+import gsap from 'gsap'
 import { PANEL_SECTION_LABELS, PANEL_SECTION_ORDER, type PanelSectionId } from '../core/panel-sections'
 import type { PanelService } from '../core/panel-state'
 import type { Translate } from '../core/types'
+import { usePresence } from '../hook/use-presence'
+import { useReducedMotion } from '../hook/use-reduced-motion'
 import { STYLES } from '../styles/styles'
 import { ContextIcon, OverviewIcon, PanelMarkIcon, RequestsIcon, SessionsIcon } from './icons'
 import { OverviewView } from './overview'
 import { RequestsView } from './requests'
 import { SessionsView } from './sessions'
 import { ContextView } from './context'
+import { PanelViewActiveContext } from './panel-view-context'
 import {
   InlinePortal, PanelPortalContext, type DocumentPortal,
 } from './data-dialog'
@@ -38,19 +42,37 @@ function useInlinePortal(): DocumentPortal {
 export function PanelPage({ panel, t, useDocumentPortal }: PanelPageProps) {
   const state = useSyncExternalStore(panel.subscribe, panel.getSnapshot)
   const Portal = (useDocumentPortal ?? useInlinePortal)()
+  const [visited, setVisited] = useState<readonly PanelSectionId[]>([state.section])
+
+  useEffect(() => {
+    setVisited(previous => previous.includes(state.section) ? previous : [...previous, state.section])
+  }, [state.section])
+
+  const rendered = visited.includes(state.section) ? visited : [...visited, state.section]
+  const sections = PANEL_SECTION_ORDER.filter(section => rendered.includes(section))
+
   return (
     <PanelPortalContext.Provider value={Portal}>
       <div className="damping-panel">
         <style>{STYLES}</style>
-        {state.section === 'overview' ? (
-          <OverviewView t={t} />
-        ) : state.section === 'requests' ? (
-          <RequestsView t={t} />
-        ) : state.section === 'sessions' ? (
-          <SessionsView t={t} />
-        ) : (
-          <ContextView t={t} />
-        )}
+        {sections.map((section) => {
+          const active = section === state.section
+          return (
+            <PanelViewActiveContext.Provider key={section} value={active}>
+              <div className="damping-panel-view" hidden={!active}>
+                {section === 'overview' ? (
+                  <OverviewView t={t} active={active} />
+                ) : section === 'requests' ? (
+                  <RequestsView t={t} active={active} />
+                ) : section === 'sessions' ? (
+                  <SessionsView t={t} active={active} />
+                ) : (
+                  <ContextView t={t} active={active} />
+                )}
+              </div>
+            </PanelViewActiveContext.Provider>
+          )
+        })}
       </div>
     </PanelPortalContext.Provider>
   )
@@ -74,6 +96,8 @@ function restoreTriggerAttribute(button: TriggerAttributes, name: string, value:
 export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }: PanelNavTriggerProps) {
   const state = useSyncExternalStore(panel.subscribe, panel.getSnapshot)
   const [open, setOpen] = useState(false)
+  const reducedMotion = useReducedMotion()
+  const present = usePresence(open, 140, reducedMotion)
   const Portal = useDocumentPortal()
   const id = useId()
   const anchorName = `--damping-panel-${id.replace(/[^\w-]/g, '')}`
@@ -86,8 +110,9 @@ export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }
   const rootRef = useRef<HTMLSpanElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const menuShownRef = useRef(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const button = rootRef.current?.closest('button') ?? null
     if (button === null) return
     let entry: HTMLElement | null = rootRef.current
@@ -131,6 +156,35 @@ export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }
   useEffect(() => {
     triggerRef.current?.setAttribute('aria-expanded', open ? 'true' : 'false')
   }, [open])
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (menu === null) {
+      menuShownRef.current = false
+      return
+    }
+    gsap.killTweensOf(menu)
+    if (reducedMotion) {
+      gsap.set(menu, { opacity: open ? 1 : 0, y: open ? 0 : 4, scale: open ? 1 : 0.98 })
+      menuShownRef.current = open
+      return () => { gsap.killTweensOf(menu) }
+    }
+    if (open) {
+      if (menuShownRef.current) {
+        gsap.to(menu, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power3.out', overwrite: true })
+      } else {
+        gsap.fromTo(
+          menu,
+          { opacity: 0, y: 4, scale: 0.98 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power3.out', overwrite: true },
+        )
+      }
+      menuShownRef.current = true
+    } else if (menuShownRef.current) {
+      gsap.to(menu, { opacity: 0, y: 4, scale: 0.98, duration: 0.14, ease: 'power2.in', overwrite: true })
+    }
+    return () => { gsap.killTweensOf(menu) }
+  }, [open, present, reducedMotion])
 
   const closeMenu = useCallback((restoreFocus: boolean): void => {
     setOpen(false)
@@ -196,9 +250,19 @@ export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }
     <span ref={rootRef} className="damping-nav-root">
       <span className="damping-nav-anchor" aria-hidden="true" style={anchorStyle} />
       <PanelMarkIcon size={size} />
-      {open && (
+      {present && (
         <Portal>
-          <div ref={menuRef} id={menuId} className="damping-nav-menu" role="menu" aria-label={t('panel.menuAria')} style={anchorStyle}>
+          <div
+            ref={menuRef}
+            id={menuId}
+            className="damping-nav-menu"
+            role="menu"
+            aria-label={t('panel.menuAria')}
+            aria-hidden={open ? undefined : true}
+            data-state={open ? 'open' : 'closed'}
+            inert={open ? undefined : true}
+            style={anchorStyle}
+          >
             <div aria-hidden="true" className="damping-nav-menu-material" />
             {PANEL_SECTION_ORDER.map((section) => {
               const SectionIcon = SECTION_ICONS[section]

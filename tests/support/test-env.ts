@@ -106,3 +106,13 @@ export async function flush(): Promise<void> {
     await Promise.resolve()
   })
 }
+
+export async function waitFor(check: () => boolean, timeoutMs = 800): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error('observable UI condition did not arrive')
+    await act(async () => {
+      await new Promise<void>((resolve) => { setTimeout(resolve, 10) })
+    })
+  }
+}
