@@ -2,21 +2,23 @@
 
 DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGELOG.en.md)。
 
-## [未发布]
+## [0.1.4] - 2026-12-16
 
 ### 新增功能
 
 - **增强型自动上下文压缩**：Host 在 DSH 官方 `ctx.compaction` 与 `ctx.tokenMeter` 之上增加监督层。回合结束前通过官方 `compactIfNeeded('pressure')` 预检一次；会话空闲且上下文占用达到所选阈值时，先调用官方 `toolResultPruner.pruneSession` 做轻量剪枝并重新计量，仍超阈值才通过官方 `compactNow` 在维护任务中兜底压缩，并保留官方阈值、尾部保留、锁与溢出恢复。
-- **多触发与缓冲预警**：接近压缩阈值前 10 个百分点时，通过独立的 `dsh-damping:compaction-warning` 上下文提醒 Agent；新增无参数 `compress_context` 工具，可主动调度空闲时压缩，即使自动模式关闭或官方为 `auto: false` 仅手动模式也可使用。
-- **结构化摘要、约束与回退**：通过官方 `llm/stream` 为压缩调用追加五个结构化字段并做 probe 校验，拒绝工具调用/无文字/缺字段；`compaction/summary-error` 回退为先剪枝工具结果再让官方重试。自动提取用户原话约束并重复注入独立 system prompt 通道。
-- **滑动窗口、历史与笔记**：`compress_context` 和回合路径按 turn 边界保留最近 2 个用户轮次；新增 `search_session_history`、`write_handoff_note`、`read_handoff_notes` 工具及会话哈希命名的持久笔记。
+- **多触发与缓冲预警**：接近压缩阈值前 10 个百分点时，通过独立的 `dsh-damping:compaction-warning` 上下文提醒 Agent；新增无参数 `compress_context` 工具，优先按 turn 边界立即调用官方 `compactRegion`，条件不足或忙碌时调度空闲 `compactNow`，即使自动模式关闭或官方为 `auto: false` 仅手动模式也可使用。
+- **结构化摘要与验证回退**：通过官方 `llm/stream` 为压缩调用追加 `task_overview / current_state / important_discoveries / next_steps / context_to_preserve` 五个结构化字段；结构校验拒绝工具调用、无文字输出或缺失字段，随后通过 `purpose: 'compaction-probe'` 做 PASS/FAIL 语义复核；`compaction/summary-error` 回退为先剪枝工具结果再让官方重试。
+- **滑动窗口、保护与硬截断**：`compress_context` 和回合路径按 turn 边界保留最近 2 个用户轮次；自动提取用户原话约束并通过独立 system prompt 通道原样重注入；当官方摘要事务失败时，按保留轮次的窗口用 DSH 合法 `user/message` replacement 做硬截断兜底，只移除最旧消息组并保留可搜索日志。
+- **历史检索、交接笔记与 `new_context`**：新增 `search_session_history`、`write_handoff_note`、`read_handoff_notes` 工具，笔记以会话 SHA-256 命名持久保存在 `$DSH_HOME/data/dsh-damping/handoff-notes`；`new_context` 通过官方 `sessionController.create` 新建同工作区会话并复制笔记（返回新会话 id，需在界面打开）。
+- **提示词优化**：输入框发送按钮前新增与官方发送按钮同色、同白图标、同尺寸圆角及间距的蓝底白星 ✨ 圆形按钮（优化中显示独立 SVG 进度环和 1.8 秒缓入缓出的白色呼吸边框，完成后恢复普通状态），经当前会话模型生成优化草稿并以打字效果替换，支持确认发送、回退原文、失败保留原文与等待期间编辑保护；优化会读取当前草稿附带的图片，经 DSH 官方附件服务规范化后作为多模态输入交给模型；系统指令禁止描述附件本身，要求结合用户目标把图片元素改写成专业、自然口语化、AI 可直接执行的修改指令。
 - **避免抖动**：空闲兜底要求窗口至少 2%（最低 1024 tokens）的增长后才再次尝试；失败按 1 分钟起指数退避至 15 分钟；忙碌或已取消的压缩直接跳过。
-- **自动压缩偏好**：Plugins → dsh-damping → Configuration 新增「自动压缩」组，提供回合结束预检开关、空闲兜底阈值（90% / 85% / 80% / 关闭）与缓冲预警开关，实时生效。
+- **自动压缩偏好**：Plugins → dsh-damping → Configuration 新增「自动压缩」组，提供回合结束预检开关、空闲兜底阈值（90% / 85% / 80% / 关闭）、缓冲预警开关、结构化摘要开关与用户约束直达通道开关，实时生效。
 - 尊重官方压缩后端 `auto: false` 的仅手动模式。
 
 ### 其他变更
 
-- 自动化测试扩展至 **244 项**，新增结构化摘要/语义 probe/约束保护/历史检索/交接笔记/滑动窗口/硬截断及自动压缩策略覆盖。
+- 自动化测试扩展至 **257 项**，新增提示词优化路由、UI 交互、图片输入与压缩保护覆盖。
 
 ## [0.1.3] - 2026-12-16
 
