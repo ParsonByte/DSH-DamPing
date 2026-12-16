@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DamPing",
-    "description": "A UI, interaction, and local usage analytics upgrade for DeepSeek Harness: model and reasoning controls, agent teamwork, custom backgrounds, and ECharts dashboards backed by local session history."
+    "description": "DamPing (星澜) brings model and reasoning controls, agent teamwork, custom backgrounds, and local-only usage and context/team workbenches to DeepSeek Harness."
   }
 }

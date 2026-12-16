@@ -2,7 +2,7 @@
   "name": "dsh-damping",
   "version": "0.1.2",
   "license": "MIT",
-  "description": "DamPing (星澜): a UI, interaction, and local usage analytics plugin for DeepSeek Harness with model and reasoning controls, agent teamwork, custom backgrounds, and ECharts dashboards with local cost estimates.",
+  "description": "DamPing (星澜): a DeepSeek Harness UI and context workbench with model and reasoning controls, agent teamwork, custom backgrounds, and local usage and context/team dashboards.",
   "author": "ParsonByte",
   "icon": "icon.svg",
   "repository": {
@@ -31,7 +31,12 @@
     "analytics",
     "echarts",
     "token-usage",
-    "cost-estimate"
+    "cost-estimate",
+    "context",
+    "context-window",
+    "context-browser",
+    "conversation-insights",
+    "team-workbench"
   ],
   "type": "module",
   "publishConfig": {

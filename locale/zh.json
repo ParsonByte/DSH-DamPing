@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "星澜",
-    "description": "DeepSeek Harness 的界面、交互与用量洞察增强插件：模型与推理控制、智能体团队协作、静态与动态自定义背景，以及基于本地会话记录的 ECharts 用量工作台与估算费用。"
+    "description": "星澜（DamPing）为 DeepSeek Harness 提供模型与推理控制、智能体团队协作、自定义背景，以及基于本地会话日志的用量与上下文 / 团队工作台。"
   }
 }
