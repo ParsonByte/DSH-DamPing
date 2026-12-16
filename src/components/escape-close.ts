@@ -14,12 +14,8 @@ export function useEscapeClose(active: boolean, onClose: () => void, restoreFocu
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const onKey = (ev: KeyboardEvent): void => {
       if (layers[layers.length - 1] !== id) return
-      if (!isBareEscape(ev)) return
-      const target = ev.target
-      if (isClearableField(target) && (ev.isComposing || ownsClearEscape(target))) {
-        if (ev.isComposing) ev.stopPropagation()
-        return
-      }
+      if (!isBareEscape(ev) || ev.isComposing) return
+      if (isClearableField(ev.target) && ownsClearEscape(ev.target)) return
       ev.preventDefault()
       ev.stopPropagation()
       close.current()

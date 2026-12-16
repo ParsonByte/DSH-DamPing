@@ -4,7 +4,7 @@ import type { Root } from 'react-dom/client'
 import type { Translate } from '../../src/core/types'
 
 const domGlobals = [
-  'window', 'document', 'Node', 'HTMLElement', 'HTMLButtonElement', 'HTMLInputElement',
+  'window', 'document', 'Node', 'HTMLElement', 'HTMLButtonElement', 'HTMLInputElement', 'HTMLTextAreaElement',
   'HTMLDivElement', 'SVGElement', 'Event', 'MouseEvent', 'KeyboardEvent', 'FocusEvent',
   'MutationObserver', 'ResizeObserver',
   'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame',
