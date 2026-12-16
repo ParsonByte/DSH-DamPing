@@ -2,6 +2,12 @@
 
 Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANGELOG.md).
 
+## [Unreleased]
+
+### Bug Fixes
+
+- **Sidebar 星澜 float-menu flicker:** the menu enter/exit no longer animates the outer surface with GSAP opacity/translate/scale; instead, only children and the macOS backing layer use CSS opacity animations, avoiding repeated repaint and flicker of the `backdrop-filter` material. Menu items also gain smooth hover/selected light-gray background transitions and consistent icon size/spacing. Scope is limited to the four-item 星澜 global-panel floating menu; its structure, placement, commands, and other dialogs are unchanged.
+
 ## [0.1.4] - 2026-12-16
 
 ### New Features
@@ -17,10 +23,6 @@ Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANG
 - **Auto-compaction preferences:** the **Auto Compaction** group under Plugins → dsh-damping → Configuration provides turn-end precheck, idle fallback threshold (90% / 85% / 80% / off), buffer warning, structured summary, and user-constraint channel switches, applied live.
 - **Anti-thrash guards:** idle fallback requires at least 2% of the context window (minimum 1024 tokens) of further growth; failures back off exponentially from 1 minute to 15 minutes, and busy or cancelled attempts are skipped.
 - **Native-consistent composer experience:** the prompt optimizer reuses the official send button's tokens and geometry without modifying the official send/stop button; failures, revert, and progress feedback stay in the composer and respect reduced-motion settings.
-
-### Bug Fixes
-
-- **Sidebar 星澜 float-menu flicker:** the menu enter/exit no longer animates the outer surface with GSAP opacity/translate/scale; instead, only children and the macOS backing layer use CSS opacity animations, avoiding repeated repaint and flicker of the `backdrop-filter` material. Menu items also gain smooth hover/selected light-gray background transitions and consistent icon size/spacing. Scope is limited to the four-item 星澜 global-panel floating menu; its structure, placement, commands, and other dialogs are unchanged.
 
 ### Chores
 
