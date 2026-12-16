@@ -21,6 +21,8 @@ import { watchFleetChannel } from './fleet.js'
 import { createContextHeadersDefinition } from './headers.js'
 import { watchOverviewRoute } from './insight-overview.js'
 import { watchPromptInjection } from './prompt-injection.js'
+import { watchProactiveCompaction } from './proactive-compaction.js'
+import { watchCompactionProtection } from './compaction-protection.js'
 import { watchStepIdentity } from './step-identity.js'
 import { watchSkillCatalog } from './skills.js'
 import { watchSnapshotRoute } from './snapshot-route.js'
@@ -98,6 +100,8 @@ export function applyContextHost(ctx: Context, config: Config = {}): void {
   watchSnapshotRoute(ctx, backfill, cache, pricing)
   overview = watchOverviewRoute(ctx, pricing, backfill, { cache })
   watchPromptInjection(ctx, config)
+  watchProactiveCompaction(ctx, config)
+  watchCompactionProtection(ctx, config)
 }
 
 export { startFoldWorkerChannel }

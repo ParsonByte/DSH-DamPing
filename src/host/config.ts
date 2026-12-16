@@ -87,6 +87,11 @@ export const Config = z.object({
   fleetTab: volatileField(z.union(['show', 'hide']).default('show').loose()),
   sessionPanelCard: volatileField(z.union(['show', 'hide']).default('show').loose()),
   balanceSource: volatileField(z.union(['account', 'api']).default('account').loose()),
+  autoCompactTurnEnd: volatileField(z.union(['on', 'off']).default('on').loose()),
+  autoCompactIdleThreshold: volatileField(z.union(['off', '90', '85', '80']).default('90').loose()),
+  autoCompactWarning: volatileField(z.union(['on', 'off']).default('on').loose()),
+  structuredCompaction: volatileField(z.union(['on', 'off']).default('on').loose()),
+  protectConstraints: volatileField(z.union(['on', 'off']).default('on').loose()),
   promptPrefix: volatileField(z.string().default('').loose()),
   promptSuffix: volatileField(z.string().default('').loose()),
 })

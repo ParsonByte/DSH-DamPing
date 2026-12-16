@@ -206,6 +206,10 @@ export type FleetTab = ShowHide
 
 export type SessionPanelCard = ShowHide
 
+export type ToggleOnOff = 'on' | 'off'
+
+export type IdleCompactionThreshold = 'off' | '90' | '85' | '80'
+
 export interface PluginSettings {
   defaultPlacement: DefaultPlacement
   defaultGranularity: DefaultGranularity
@@ -220,6 +224,11 @@ export interface PluginSettings {
   fleetTab: FleetTab
   sessionPanelCard: SessionPanelCard
   balanceSource: BalanceSource
+  autoCompactTurnEnd: ToggleOnOff
+  autoCompactIdleThreshold: IdleCompactionThreshold
+  autoCompactWarning: ToggleOnOff
+  structuredCompaction: ToggleOnOff
+  protectConstraints: ToggleOnOff
   promptPrefix: string
   promptSuffix: string
 }
