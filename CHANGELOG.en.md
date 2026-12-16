@@ -4,7 +4,21 @@ Notable changes to DamPing are documented here. 简体中文: [CHANGELOG.md](CHA
 
 ## [Unreleased]
 
-No changes yet.
+### Improvements
+
+- **Steadier dashboard refresh:** Overview, Requests, Sessions, and Context keep the last snapshot while changing range, metric, or refresh, and failed background refreshes surface a non-blocking alert with retry. Background polling pauses while the pointer or keyboard focus rests in the content or the section is hidden, and returning to a visited section refreshes it immediately. Context pins the first successfully loaded session so the 8-second refresh no longer switches sessions; failed switches name the range or session still shown and allow retrying from the same option.
+- **Clearer layouts and readability:** Visited 星澜 sections stay mounted so filters, expansions, and scroll position survive switching. Requests places its log right after the trend and turns rows into a labelled card grid below 1020px. Sessions combines Projects / Models and Tools / time of day into tabbed cards that keep charts mounted; Overview shows five recent sessions by default with show-more. KPI grids adapt to their container, the narrow header drops the brand and subtitle while keeping an accessible refresh name, and secondary copy and the 12px minimum font size are unified. The Context request timeline gains time / value axes and a labelled latest point, and treemap leaves under 6% of used tokens hide their labels instead of truncating inside tiny tiles.
+- **Complete transitions and motion:** The model menu, 星澜 submenu, data dialogs, background settings dialog, and teamwork confirmation now animate out before unmounting; closed states use `data-state`, `aria-hidden`, and `inert`. Reopening the teamwork confirmation requires a fresh risk acknowledgement. Background replacements preload before crossfading, removal fades out before releasing the theme layer, and a cancelled replacement restores the current layer. ECharts uses unified 420ms enter / 360ms update timing and hidden sections stop resizing charts. The composer-left teamwork status is now static, without its first-appearance fade and slide or looping breathing icon, so text is sharp on first paint.
+
+### Bug Fixes
+
+- Fixed range changes and failed refreshes clearing the previous snapshot or hiding background failures, cancelled background replacements leaving the current layer translucent, delayed dialog unmount stealing focus back, and reopened teamwork confirmations reusing an earlier acknowledgement.
+- Fixed request details needing horizontal scrolling on narrow panels, a five-card Overview KPI grid staying three columns in a small container, 星澜 navigation menu items lacking a keyboard focus ring, and the Context timeline lacking axis labels or treemap labels clipping inside small tiles.
+
+### Chores
+
+- Expanded automated coverage to 194 tests, adding shared snapshot polling, section keep-alive, exit transitions and focus, background crossfades, chart motion, and responsive style coverage.
+- Synced `AGENTS.md` and both READMEs with snapshot retention, section keep-alive, light/dark contrast, and transition semantics.
 
 ## [0.1.2] - 2026-12-16
 

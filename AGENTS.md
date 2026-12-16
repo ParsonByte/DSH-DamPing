@@ -67,7 +67,8 @@ directory.
   focus, and keeps save failures inside the dialog. The plain-text status label for an enabled
   team is registered in the session-scoped `conversation.input.left` list slot with id
   `damping-team`, not inside the model trigger, and stays hidden for subagents or when the
-  projection is absent.
+  projection is absent. It renders statically without an entrance tween so the label stays sharp
+  on first paint.
 - The custom background lives in Settings → General Settings → general preferences
   (`settings.general.item`, id `damping-background`, order 12). Static and dynamic media are
   detected from bytes. The single active asset and its metadata are stored on the Host under
@@ -78,7 +79,9 @@ directory.
 - The background layer is rendered through `useDocumentPortal` into its own fixed, z-index -1
   subtree at the document body. It never reads or edits another plugin's DOM. The main DSH
   canvas is made translucent only through `ctx.theme.overrideTokens`; the override layer is
-  installed only while an effective background is visible and is removed with the layer.
+  installed only after the selected media has loaded and is kept while a replacement or
+  removal fades out. Replacements preload before crossfading; removal fades out before the
+  override is released. Edits use GSAP core and skip fades under reduced motion.
   Static and dynamic media use `object-fit: cover` with center positioning. Dynamic media is
   hidden and the override is removed under `prefers-reduced-motion: reduce`.
 - The 星澜 global panel registers `sidebar.panellist` id `damping` at order 30 and the root `main`
@@ -87,7 +90,9 @@ directory.
   positioned floating menu (`role="menu"`, 288px) with four icon-and-text entries: `overview`
   (概览), `requests` (请求), `sessions` (会话), and `context` (上下文). The shared
   `PanelService` owns the active section; choosing an entry calls
-  `ctx.layout.selectPanel('damping')`; all four sections render their dashboards. Because DSH's
+  `ctx.layout.selectPanel('damping')`; all four sections render their dashboards. Visited
+  sections stay mounted but hidden while inactive so range, metric, filter, and scroll state
+  survive switching; inactive sections stop their auto-refresh timers. Because DSH's
   public `sidebar.panellist` is icon-only and always
   renders More last, the trigger locates the host `button` immediately wrapping its slot root to
   attach a capture click listener and menu ARIA attributes (`aria-haspopup`, `aria-expanded`,
@@ -114,10 +119,13 @@ directory.
   rows, and the trend can switch among tokens, estimated cost, and calls. The trend is rendered
   with ECharts through the shared responsive wrapper: it reads DSH theme tokens, repaints on
   theme attribute changes, disables transitions under reduced motion, and opens the per-period
-  data table in an accessible modal dialog. While the page is
-  visible the snapshot silently refreshes
-  every 15 seconds in addition to the manual refresh and range changes; the interval, abort
-  controller, visibility listener, and ECharts instance are cleaned up with the view. The
+  data table in an accessible modal dialog. While the active page is visible the snapshot
+  silently refreshes every 15 seconds in addition to manual refresh and range changes. Range
+  changes and failed refreshes keep the last snapshot instead of collapsing the page; a
+  background failure stays visible as a non-blocking alert with retry. Silent refresh pauses
+  while the pointer or focus rests in the scrolling content and while the section is hidden;
+  the interval, abort controller, visibility listener, and ECharts instance are cleaned up
+  with the view. Recent sessions render five rows by default with show-more pagination. The
   overview view owns the shared panel header row: the 星澜 brand, a divider, the `概览` title and
   subtitle, and the range/refresh toolbar sit on one wrap-capable line; only its body is inside
   the scrolling content section.
@@ -129,13 +137,17 @@ directory.
   are absent—never invented. The snapshot carries totals, the trend series, performance averages,
   model-speed summaries, the newest 200 request rows, and a 371-cell (53-week) local-day heatmap
   independent of the selected range. The UI shows six KPI cards when the Host supplies estimated
-  cost, a Token/Cost/Requests ECharts bar-chart toggle (shared chart), a model-speed table, an
-  ECharts heatmap with its own Token/Requests
-  toggle and a per-day data table opened in an accessible modal dialog, and request details with client-side search, model
-  filter, and show-more batches of 40. The request log uses a fixed nine-column layout inside a
-  horizontal scroll container: session and model text ellipsize, while the time and numeric
-  columns—including the speed value—stay on one line at the default panel width.
-  It silently refreshes every 15 seconds and cleans up timers, requests, and ECharts instances. There
+  cost, a Token/Cost/Requests ECharts bar-chart toggle (shared chart), request details with
+  client-side search, model filter, and show-more batches of 40, a model-speed table, and an
+  ECharts heatmap with its own Token/Requests toggle and a per-day data table opened in an
+  accessible modal dialog. At wide widths the request log uses a fixed nine-column layout
+  inside a horizontal scroll container: session and model text ellipsize, while the time and
+  numeric columns—including the speed value—stay on one line. Below a 1020px panel container
+  each request row becomes a labelled card grid without horizontal scrolling. Chart and
+  heatmap data tables include an estimated-cost column when costs are present. The page keeps
+  the last snapshot while a range change or refresh is in flight, pauses silent refresh while
+  the pointer or focus rests in the content or the section is hidden, surfaces refresh
+  failures as non-blocking alerts, and cleans up timers, requests, and ECharts instances. There
   are no provider account, quota, or failed/retried status fields: session logs only contain
   completed responses, so do not fabricate them. Cost is only the local estimate above.
   Host-computed `estimatedCost` values are carried on totals, series buckets, model summaries,
@@ -148,20 +160,26 @@ directory.
   message and tool-call session shapes, active time/days, median/p90 per-session tokens, top
   token sessions, and recent session rows. `tools` keeps the top 8 by calls plus
   `otherToolCalls`; no full cwd, tool arguments, or raw bodies leave the Host. The UI shows six
-  KPIs when cost estimates are present, ECharts project/model distribution bars, ECharts tool usage bars with a stacked summary,
-  an ECharts 168-cell weekday×hour heatmap with an hourly data dialog, an ECharts
-  session-shape bar chart with Messages/Tool calls tabs, top sessions, and searchable recent
-  sessions in batches of 10. All page charts use ECharts through the shared theme-aware wrapper.
-  It silently refreshes every 15 seconds and cleans up timers and ECharts instances. There are no
+  KPIs when cost estimates are present, one ECharts distribution card with Projects/Models tabs,
+  one activity card with tabs for ECharts tool usage (and its stacked summary) and the
+  168-cell weekday×hour heatmap with an hourly data dialog, an ECharts session-shape bar chart
+  with Messages/Tool calls tabs, top sessions, and searchable recent sessions in batches of
+  10. All page charts use ECharts through the shared theme-aware wrapper with unified
+  enter/update animation timing; the tool stack chart merges keyed series in place. The page
+  keeps the last snapshot while a range change or refresh is in flight, pauses silent refresh
+  while the pointer or focus rests in the content or the section is hidden, surfaces refresh
+  failures as non-blocking alerts, and cleans up timers and ECharts instances. There are no
   skill-call or provider-billing fields because session logs expose neither; do not fabricate them.
   Estimated cost is carried on totals, project/model distributions, hourly cells, session rows,
   and model refs. Clicking a top or recent session row opens the profile (`SessionProfile`) in
   the shared centered modal dialog with token/call/tool/cache/duration/cost stats and model
   shares; no inline expansion shifts the page grid.
 - The `context` section fetches `GET /api/dsh-damping/context` with optional `session` and
-  `refresh=1`, sharing the cached collection. It selects the most recently used session that has
-  a recorded `request/context` window and a latest usage point (or the requested enumerated
-  session; unknown ids return 404). The Host exposes exact window size, latest prompt-token
+  `refresh=1`, sharing the cached collection. The Host selects the most recently used session
+  that has a recorded `request/context` window and a latest usage point when no session is
+  requested (unknown ids return 404); after the first successful load the Client pins that
+  session id so background refreshes do not switch sessions, and selecting the displayed
+  session also pins it. The Host exposes exact window size, latest prompt-token
   usage, cache hit rate, and request timeline totals. Composition is explicitly **estimated**:
   system, tool-definition, tool-result, and conversation character lengths are scaled to the
   latest prompt total; raw text, prompts, tool arguments, and tool results never leave the Host.
@@ -172,10 +190,14 @@ directory.
   (top 8 with show-all), and an ECharts area-line request timeline with a per-request data
   dialog. Free
   remaining space is excluded from the treemap (shown in the scope note and category table) so
-  the map visualizes actual content rather than a dominant empty block. The view refreshes live
-  every 8 seconds with `refresh=1` (plus visibility refresh), shows a Live pill, and merges
-  treemap/timeline options for animated updates; a session switch remounts the treemap by key.
-  It cleans up its timer/requests. There is no
+  the map visualizes actual content rather than a dominant empty block; labels for leaves under
+  6% of used tokens are hidden and remain available in the tooltip and category table. The
+  timeline shows time and value axes with a labelled latest point, and its summary follows the
+  selected metric. The view refreshes live every 8 seconds with `refresh=1` (plus visibility
+  refresh), shows a Live pill, keeps its last snapshot while a session switch or refresh is in
+  flight, pauses silent refresh while the pointer or focus rests in the content or the section
+  is hidden, and merges treemap/timeline options for animated updates; a session switch
+  remounts the treemap by key. It cleans up its timer/requests. There is no
   provider billing or quota truth data beyond the recorded window and usage.
   The window card also shows the session's estimated cost and approximate cache-read vs
   uncached tokens; the timeline can switch between context tokens, output tokens, and cache hit
@@ -233,6 +255,7 @@ and aggregation, and `index.ts` for the Host entry.
 | `src/core/context-control.ts` | Context fetch validation, session-aware request URL, and snapshot guard |
 | `src/core/pricing.ts` | Local DeepSeek CNY pricing eras and per-request cost/cache-saving estimates |
 | `src/core/echarts.ts` | Tree-shaken ECharts registration (bar, heatmap, line, pie, treemap, grid/tooltip/visualMap, SVG renderer) |
+| `src/core/chart-motion.ts` | Shared ECharts enter/update duration and easing constants |
 | `src/core/chart-theme.ts` | DSH theme-token palette reader, alpha color helper, and chart tooltip HTML helpers |
 | `src/core/types.ts` | Narrow runtime contracts for DSH Client services and directory state |
 | `src/components/background.tsx` | Background layer, Settings row, picker dialog, and previews |
@@ -241,12 +264,13 @@ and aggregation, and `index.ts` for the Host entry.
 | `src/components/model-list.tsx` | Provider-grouped model list and search |
 | `src/components/agent-team.tsx` | Agent teamwork header icon, official-style disable confirmation dialog, and composer-left status |
 | `src/components/panel.tsx` | Sidebar 星澜 trigger, portaled floating submenu with four icon entries, and section page |
+| `src/components/panel-view-context.ts` | Active-section context used by hidden panel views' charts and dialogs |
 | `src/components/overview.tsx` | Overview dashboard: KPI cards, trend chart, model list, session list, and states |
 | `src/components/requests.tsx` | Requests dashboard: KPIs, trend modes, model speed, heatmap, filterable request log |
 | `src/components/sessions.tsx` | Sessions dashboard: KPIs, distributions, tools, time-of-day heatmap, shape, recent sessions |
 | `src/components/context.tsx` | Context dashboard: session selector, window/cache metrics, composition map, items, request timeline |
-| `src/components/echart.tsx` | Shared responsive ECharts wrapper with theme observer, resize handling, reduced-motion animation, cleanup, merge updates, and serialized-option skip for unchanged refreshes |
-| `src/components/data-dialog.tsx` | Shared portal-aware modal dialog for chart/session data tables with GSAP entrance (instant under reduced motion), Escape, mask, focus trap, and focus return |
+| `src/components/echart.tsx` | Shared responsive ECharts wrapper with theme observer, active-view resize handling, reduced-motion animation, cleanup, merge/replace-merge updates, and serialized-option skip for unchanged refreshes |
+| `src/components/data-dialog.tsx` | Shared portal-aware modal dialog for chart/session data tables with GSAP entrance and exit (instant under reduced motion), Escape, mask, focus trap, and focus return |
 | `src/components/requests-heatmap.tsx` | Requests 53-week ECharts heatmap card with metric toggle, legend, and daily table |
 | `src/components/sessions-hourly.tsx` | Sessions weekday×hour ECharts heatmap card with legend and hourly table |
 | `src/components/sessions-shape.tsx` | Sessions ECharts shape bar chart with Messages/Tool calls toggle |
@@ -256,6 +280,8 @@ and aggregation, and `index.ts` for the Host entry.
 | `src/components/usage-bucket-chart.tsx` | Shared ECharts bucket bar chart with tooltip and expandable table |
 | `src/components/icons.tsx` | Self-drawn inline SVG icons |
 | `src/hook/use-reduced-motion.ts` | Shared `useReducedMotion` media-query hook for GSAP effects |
+| `src/hook/use-snapshot-view.ts` | Shared snapshot loading, last-good retention, hold-to-pause refresh, and error state |
+| `src/hook/use-presence.ts` | Shared overlay exit-presence timer |
 | `src/i18n/messages.ts` | Client-side zh/en copy |
 | `src/styles/styles.ts` | Scoped stylesheet string |
 | `scripts/build-client.mjs` | esbuild + DSH module-loader wrapper |
