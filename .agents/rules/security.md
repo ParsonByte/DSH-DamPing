@@ -71,6 +71,37 @@ that handles identity, credentials, secrets, or authorization decisions.
 - Model selection is delegated to DSH's public Client services. DamPing never reads credentials,
   calls provider APIs, collects analytics, or writes session logs.
 
+- DamPing also carries the context/fleet data plane under `/api/dsh-damping/context/*`:
+  - These POST routes are registered on DSH's `connection.fetch.register` carrier with its
+    default admission (`required`); they add no auth logic, CORS broadening, or public route.
+  - Read-only aggregation/query routes (`detail`, `delta`, `facts`, `history`, `heads`,
+    `commands`, `snapshot`, `overview`, `fleet`, `skills`) serve derived context/fleet data from
+    the caller's own DSH session logs: token composition, timing, request/event pages, titles,
+    tool names, file paths as DSH workspace addresses, command programs, attachment references
+    and model labels. The Context browser intentionally returns the requested session's own
+    prompt, message, reasoning, tool arguments and tool results to the authenticated
+    same-origin Client so it can render them as React text; never inject that content as HTML,
+    and never serve another session's data or raw log envelopes. Request bodies, session ids
+    and attachment ids are validated at the Host boundary; failures return stable codes without
+    Host paths or internal error text.
+  - `attachment` serves a read-only preview for the requested session attachment under the same
+    admission and never accepts a Host filesystem path from the Client. `backfill` only starts
+    a bounded Host-side fold pass; it is not a generic write API.
+  - Host-owned external catalogues stay server-side: the models.dev price book and npm version
+    lookup are fetched by the Host with a TTL and persisted under
+    `$DSH_HOME/storages/dsh-damping/`; the browser never receives the price table. The
+    overview cache and attachment preview cache live under the same plugin-owned DSH home
+    directories. No provider account, balance, sponsor, telemetry, or analytics endpoint is
+    registered (the optional version/balance/recom watchers remain disabled, while prompt injection is active for the preferences card's prefix/suffix settings).
+  - Context views read and write only their own React subtree and refs. Host-DOM lookups such
+    as `[data-conversation-scroll]` / `[data-session-panel]` and surface markers are not used;
+    keep it that way.
+  - The `/damping` command modal, session panel Context card, assistant reply jump button,
+    and plugin preferences card render only data already served by these authenticated routes.
+    The preferences card writes only the plugin's own `Config` fields through DSH's
+    `configForms`; `promptPrefix` / `promptSuffix` are applied Host-side by the prompt
+    injection section, which registers a system-prompt section and accepts only strings.
+
 ## Baseline
 
 - Follow least privilege and deny by default. Do not add a capability the plugin does not need.

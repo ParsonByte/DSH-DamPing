@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Context } from '@deepseek-ai/cordis'
+import { applyContextHost } from './host/context-host.js'
 import { BACKGROUND_META_ROUTE, BACKGROUND_ROUTE } from './core/background.js'
 import { OVERVIEW_ROUTE } from './core/overview.js'
 import { REQUESTS_ROUTE } from './core/requests.js'
@@ -11,6 +13,9 @@ import { OverviewService, type OverviewCatalog, type OverviewSource } from './ho
 import { handleRequestsRequest } from './host/requests-http.js'
 import { handleSessionsRequest } from './host/sessions-http.js'
 import { handleContextRequest } from './host/context-http.js'
+import type { Config as HostConfig } from './host/config.js'
+
+export { Config } from './host/config.js'
 
 export const name = 'DamPing'
 
@@ -41,9 +46,13 @@ export interface HostServices {
   readonly webServer: BackgroundWebServer
   readonly sessionQuery: OverviewSource
   readonly llm: OverviewCatalog
+  readonly sessionProjections?: unknown
 }
 
-export function apply(ctx: HostContext): void {
+export function apply(ctx: HostContext, config: HostConfig = {}): void {
+  ctx.inject(['sessionProjections'], (scope) => {
+    applyContextHost(scope as unknown as Context, config)
+  })
   const store = new BackgroundStore(resolveBackgroundDataDir())
   ctx.inject(['webServer'], (scope) => {
     const log = scope.logger === undefined
