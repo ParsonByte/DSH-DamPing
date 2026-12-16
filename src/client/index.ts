@@ -1,20 +1,27 @@
 import { en, zh } from './i18n/messages'
+import { createBackgroundService } from './core/background-control'
 import { isModelSelectable } from './core/model-control'
 import { AgentTeamComposerStatus } from './components/agent-team'
+import { BackgroundSettingsRow, BackgroundSurface } from './components/background'
 import { ModelSelector } from './components/selector'
 import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } from './core/types'
 
 const NS = 'damping'
 
-export const inject = ['slots', 'modelDirectories', 'sessions', 'locale']
+export const inject = ['slots', 'modelDirectories', 'sessions', 'locale', 'theme']
 
 export function apply(ctx: DshClientContext): void {
   let teamRemote: DshRemoteScope['remote']['agentTeams'] | null = null
+  const background = createBackgroundService()
   ctx.inject?.(['remote', 'remote.agentTeams'], (scope) => {
     teamRemote = scope.remote.agentTeams
     scope.effect(() => () => { teamRemote = null })
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
+  ctx.effect(() => {
+    void background.load()
+    return () => { background.dispose() }
+  })
   ctx.slots.inject('conversation.input.model', () => ctx.slots.register({
     name: 'conversation.input.model',
     locale: NS,
@@ -48,4 +55,16 @@ export function apply(ctx: DshClientContext): void {
     id: 'damping-team',
     locale: NS,
   }, AgentTeamComposerStatus))
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item',
+    id: 'damping-background',
+    order: 12,
+    locale: NS,
+    inject: () => ({ background }),
+  }, BackgroundSettingsRow))
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: 'damping-background',
+    inject: () => ({ background, theme: ctx.theme }),
+  }, BackgroundSurface))
 }

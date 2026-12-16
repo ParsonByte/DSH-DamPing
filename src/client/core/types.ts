@@ -80,6 +80,15 @@ export interface ThemeSnapshotLike {
   active: { colorScheme: 'light' | 'dark' }
 }
 
+export interface ThemeTokenModes {
+  light: string
+  dark: string
+}
+
+export interface ThemeServiceLike {
+  overrideTokens(source: string, tokens: Readonly<Record<string, ThemeTokenModes>>): () => void
+}
+
 export interface PortalProps {
   children?: ReactNode
 }
@@ -97,7 +106,26 @@ export interface TeamStatusSlotRegistration {
   locale: string
 }
 
-export type ClientSlotRegistration = ModelSlotRegistration | TeamStatusSlotRegistration
+export interface GeneralItemSlotRegistration {
+  name: 'settings.general.item'
+  id: string
+  order: number
+  locale: string
+  inject: () => Record<string, unknown>
+}
+
+export interface BackgroundLayerSlotRegistration {
+  name: 'shell.overlay'
+  id: string
+  order?: number
+  inject: () => Record<string, unknown>
+}
+
+export type ClientSlotRegistration =
+  | ModelSlotRegistration
+  | TeamStatusSlotRegistration
+  | GeneralItemSlotRegistration
+  | BackgroundLayerSlotRegistration
 
 export interface DshClientContext {
   effect(callback: () => void | (() => void)): void
@@ -105,6 +133,7 @@ export interface DshClientContext {
     register(namespace: string, dictionaries: Record<string, Record<string, string>>): () => void
     resolveText(text: string | Record<string, string>): string
   }
+  theme: ThemeServiceLike
   slots: {
     inject(name: string, callback: () => void): void
     register(options: ClientSlotRegistration, component: unknown): () => void

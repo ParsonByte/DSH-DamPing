@@ -59,6 +59,9 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
   let dictionaries: Record<string, Record<string, string>> | undefined
   let injectCallback: ((scope: DshRemoteScope) => void) | undefined
   const store: DirectoryStore = directory
+  const theme: DshClientContext['theme'] = {
+    overrideTokens() { return () => {} },
+  }
   const ctx: DshClientContext = {
     effect(callback) {
       const disposer = callback()
@@ -74,6 +77,7 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
         return text['zh'] ?? text['en'] ?? Object.values(text)[0] ?? ''
       },
     },
+    theme,
     slots: {
       inject(_name, callback) { callback() },
       register(options, component) {
@@ -105,6 +109,7 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
     registrations,
     effects,
     dictionaries,
+    theme,
     get injectCallback() { return injectCallback },
   }
 }
@@ -138,7 +143,7 @@ test('the client plugin registers a dictionary and the model seat at priority -1
   assert.equal(Object.hasOwn(captured.registration.options, 'children'), false)
   assert.equal(captured.dictionaries?.['zh']?.['trigger.fallback'], zh['trigger.fallback'])
   assert.ok(captured.dictionaries?.['en']?.['trigger.fallback'] !== undefined)
-  assert.equal(captured.effects.length, 1)
+  assert.equal(captured.effects.length, 2)
   assert.equal(typeof captured.registration.component, 'function')
 })
 
@@ -255,4 +260,29 @@ test('the optional agent teamwork remote is wired into the injected selector fac
   const blockedInjected = blocked.registration.options.inject('session-2')
   assert.equal(typeof blockedInjected.selectTeamMode, 'function')
   assert.equal(await blockedInjected.selectTeamMode(true), undefined)
+})
+
+test('the client plugin registers the background settings row and overlay layer', () => {
+  const captured = captureRegistration(new FakeDirectory())
+  assert.ok(captured.registrations.some(entry => entry.options.name === 'conversation.input.model'))
+  assert.ok(captured.registrations.some(entry => entry.options.name === 'conversation.input.left'))
+
+  const settings = captured.registrations.find(entry => entry.options.name === 'settings.general.item')
+  assert.ok(settings, 'apply registered the General settings background row')
+  if (settings.options.name !== 'settings.general.item') throw new Error('unexpected registration')
+  assert.equal(settings.options.id, 'damping-background')
+  assert.equal(settings.options.order, 12)
+  assert.equal(settings.options.locale, 'damping')
+  assert.equal(typeof settings.component, 'function')
+  const settingsFace = settings.options.inject()
+  assert.equal(typeof (settingsFace['background'] as { apply?: unknown } | undefined)?.apply, 'function')
+
+  const layer = captured.registrations.find(entry => entry.options.name === 'shell.overlay')
+  assert.ok(layer, 'apply registered the background overlay layer')
+  if (layer.options.name !== 'shell.overlay') throw new Error('unexpected registration')
+  assert.equal(layer.options.id, 'damping-background')
+  assert.equal(typeof layer.component, 'function')
+  const layerFace = layer.options.inject()
+  assert.equal(layerFace['background'], settingsFace['background'])
+  assert.equal(layerFace['theme'], captured.theme)
 })

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SLIDER_INSET, SLIDER_KNOB_SIZE, SLIDER_TRACK_HEIGHT } from '../src/client/core/model-control'
+import { BACKGROUND_SCRIM_PERCENT, BACKGROUND_THEME_OVERRIDES } from '../src/client/core/background-control'
 import { STYLES } from '../src/client/styles/styles'
 
 test('slider CSS uses the reference track and knob geometry', () => {
@@ -92,4 +93,92 @@ test('teamwork uses a header icon toggle and an official-style risk confirmation
   assert.doesNotMatch(STYLES, /\.damping-composer-team \{[^}]*border-radius/)
   assert.doesNotMatch(STYLES, /damping-composer-team-dot/)
   assert.doesNotMatch(STYLES, /\.damping-trigger-team/)
+})
+
+test('custom background styles scale media, portal behind the app, and keep accessible controls', () => {
+  assert.match(STYLES, /\.damping-background-layer \{[^}]*position: fixed[^}]*inset: 0[^}]*z-index: -1/)
+  assert.match(STYLES, /\.damping-background-media \{[^}]*object-fit: cover[^}]*object-position: center/)
+  assert.match(STYLES, /\.damping-background-scrim \{[^}]*var\(--dsw-static-neutral-bluish-00/)
+  assert.match(STYLES, /body\[data-ds-dark-theme\] \.damping-background-scrim \{[^}]*var\(--dsw-static-neutral-bluish-950/)
+  assert.match(STYLES, /body\[data-ds-dark-theme\] \.damping-background-layer \{[^}]*var\(--dsw-static-neutral-bluish-950/)
+  assert.match(STYLES, /\.damping-bg-row \{[^}]*container-type: inline-size[^}]*border-bottom: 0\.5px solid var\(--dsw-alias-border-l2\)/)
+  assert.match(STYLES, /\.damping-bg-thumb \{[^}]*width: 112px[^}]*height: 63px/)
+  assert.match(STYLES, /\.damping-bg-thumb-media \{[^}]*object-fit: cover[^}]*object-position: center/)
+  assert.match(STYLES, /\.damping-bg-button \{[^}]*corner-shape: round/)
+  assert.match(STYLES, /\.damping-bg-button:focus-visible \{[^}]*outline: 2px solid/)
+  assert.match(STYLES, /@container \(max-width: 430px\) \{[^}]*\.damping-bg-layout/)
+  assert.match(STYLES, /\.damping-bg-dialog \{[^}]*width: min\(492px, 100%\)/)
+  assert.match(STYLES, /\.damping-bg-drop \{[^}]*min-height: 190px[^}]*border: 1px dashed/)
+  assert.match(STYLES, /\.damping-bg-preview-media \{[^}]*height: 190px[^}]*object-fit: cover/)
+  assert.match(STYLES, /\.damping-bg-modal-error \{[^}]*color: var\(--dsw-alias-state-error-primary/)
+  assert.ok(STYLES.includes('.damping-bg-row * {'))
+  assert.doesNotMatch(STYLES, /damping-background-layer \{[^}]*background:[^;]*url\(/)
+})
+
+test('background scrim and label overrides keep primary, secondary, and tertiary text AA on extreme images', () => {
+  const palette: Record<string, readonly [number, number, number]> = {
+    '00': [255, 255, 255],
+    '50': [249, 250, 251],
+    '100': [235, 238, 242],
+    '200': [225, 229, 238],
+    '750': [67, 69, 74],
+    '800': [53, 54, 56],
+    '950': [21, 21, 23],
+    '1000': [15, 17, 21],
+  }
+  const luminance = (rgb: readonly [number, number, number]): number => {
+    const channels = rgb.map((channel) => {
+      const value = channel / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * (channels[0] ?? 0) + 0.7152 * (channels[1] ?? 0) + 0.0722 * (channels[2] ?? 0)
+  }
+  const contrast = (left: readonly [number, number, number], right: readonly [number, number, number]): number => {
+    const a = luminance(left)
+    const b = luminance(right)
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }
+  const mix = (
+    top: readonly [number, number, number],
+    bottom: readonly [number, number, number],
+    alpha: number,
+  ): [number, number, number] => [
+    Math.round(top[0] * alpha + bottom[0] * (1 - alpha)),
+    Math.round(top[1] * alpha + bottom[1] * (1 - alpha)),
+    Math.round(top[2] * alpha + bottom[2] * (1 - alpha)),
+  ]
+  const tokenColor = (token: string): [number, number, number] => {
+    const match = /^var\(--dsw-static-neutral-bluish-(\d+)\)$/.exec(token)
+    assert.ok(match !== null, `unexpected token value ${token}`)
+    const color = palette[match[1] ?? '']
+    assert.ok(color !== undefined, `unknown palette shade ${match[1] ?? ''}`)
+    return [color[0], color[1], color[2]]
+  }
+  const secondary = BACKGROUND_THEME_OVERRIDES['--dsw-alias-label-secondary']
+  const tertiary = BACKGROUND_THEME_OVERRIDES['--dsw-alias-label-tertiary']
+  assert.ok(secondary !== undefined && tertiary !== undefined)
+  assert.ok(STYLES.includes(`${BACKGROUND_SCRIM_PERCENT.light}%`))
+  assert.ok(STYLES.includes(`${BACKGROUND_SCRIM_PERCENT.dark}%`))
+
+  const cases = [
+    {
+      theme: 'light' as const,
+      scrim: palette['00'] as readonly [number, number, number],
+      source: [0, 0, 0] as readonly [number, number, number],
+      primary: [15, 17, 21] as readonly [number, number, number],
+    },
+    {
+      theme: 'dark' as const,
+      scrim: palette['950'] as readonly [number, number, number],
+      source: [255, 255, 255] as readonly [number, number, number],
+      primary: palette['50'] as readonly [number, number, number],
+    },
+  ]
+  for (const variant of cases) {
+    const alpha = BACKGROUND_SCRIM_PERCENT[variant.theme] / 100
+    const surface = mix(variant.scrim, variant.source, alpha)
+    assert.ok(contrast(variant.primary, surface) >= 4.5, `${variant.theme} primary contrast`)
+    assert.ok(contrast(tokenColor(secondary[variant.theme]), surface) >= 4.5, `${variant.theme} secondary contrast`)
+    assert.ok(contrast(tokenColor(tertiary[variant.theme]), surface) >= 4.5, `${variant.theme} tertiary contrast`)
+  }
 })

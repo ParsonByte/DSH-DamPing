@@ -92,3 +92,30 @@ export function WarningIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+export function ImageIcon({ className, ref }: IconProps) {
+  return (
+    <svg ref={ref} className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="2" y="3" width="12" height="10" rx="2.5" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="5.4" cy="6.5" r="1" fill="currentColor" />
+      <path d="m3 11.3 3.1-2.9 2.3 2.1 2-1.8 2.6 2.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function UploadIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8 2.2v7.4M5.2 4.9 8 2.2l2.8 2.7M3 9.4v2.4c0 .9.7 1.6 1.6 1.6h6.8c.9 0 1.6-.7 1.6-1.6V9.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function PauseIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="4.3" y="3" width="2.6" height="10" rx="1" fill="currentColor" />
+      <rect x="9.1" y="3" width="2.6" height="10" rx="1" fill="currentColor" />
+    </svg>
+  )
+}
