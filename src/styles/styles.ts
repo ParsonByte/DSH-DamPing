@@ -3733,7 +3733,6 @@ body[data-ds-dark-theme] .damping-background-scrim {
   position: fixed;
   anchor-name: var(--damping-panel-surface);
   position-anchor: var(--damping-panel-anchor);
-  transform-origin: 0 0;
   isolation: isolate;
   top: max(var(--damping-menu-window-top), calc(anchor(bottom) + 4px));
   bottom: 12px;
@@ -3777,6 +3776,36 @@ body[data-ds-dark-theme] .damping-background-scrim {
   display: none;
 }
 
+.damping-nav-menu[data-state='open'] > *,
+.damping-nav-menu-backing[data-state='open'] {
+  animation: damping-nav-menu-in 140ms ease-out;
+}
+
+.damping-nav-menu[data-state='closed'] > *,
+.damping-nav-menu-backing[data-state='closed'] {
+  animation: damping-nav-menu-out 140ms ease-in both;
+}
+
+@keyframes damping-nav-menu-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes damping-nav-menu-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .damping-nav-menu[data-state] > *,
+  .damping-nav-menu-backing[data-state] {
+    animation-duration: 0ms;
+  }
+  .damping-nav-menu-item {
+    transition: none;
+  }
+}
+
 html[data-platform='darwin'] .damping-nav-menu-backing {
   display: block;
   position: fixed;
@@ -3807,7 +3836,7 @@ html[data-platform='darwin'] .damping-nav-menu-backing {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-height: 34px;
   margin: 0;
@@ -3822,6 +3851,7 @@ html[data-platform='darwin'] .damping-nav-menu-backing {
   line-height: 20px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
 .damping-nav-menu-icon {
@@ -3829,14 +3859,14 @@ html[data-platform='darwin'] .damping-nav-menu-backing {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   color: var(--dsw-alias-menu-icon, currentColor);
 }
 
 .damping-nav-menu-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .damping-nav-menu-label {

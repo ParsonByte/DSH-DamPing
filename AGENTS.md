@@ -513,6 +513,9 @@ layers (see the table below).
   add another animation runtime or GSAP plugins. Run GSAP work from component refs/effects and
   kill or revert it on cleanup; honor `useReducedMotion()` in JS and the
   `prefers-reduced-motion` CSS rules so motion jumps to the end state and particles stay hidden.
+  The 星澜 sidebar float menu is the one documented exception: to keep its backdrop-filter
+  material stable like DSH `MenuSurface`, animate only its children/backing with CSS opacity
+  keyframes and do not tween the outer menu surface or add transforms.
 - Keep popover and pane presence semantics: menu presence is retained for the close animation
   and `data-state` drives open/closed interaction state. Never remount the trigger chevron when
   a selection becomes pending; show the loading ring around the arrow so the arrow stays put.

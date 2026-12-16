@@ -70,7 +70,10 @@ These rules apply to every Client UI, styling, copy, or slot change.
   fade, trigger chevron rotation, popover/pane/team-confirm entrance). Run every GSAP tween or
   timeline from a component effect and kill or revert it on cleanup. Hover/focus/checked color
   feedback and loading spinners may remain CSS transitions/keyframes; do not add another
-  animation runtime. Chart transitions and chart hover feedback use ECharts' built-in
+  animation runtime. The 星澜 sidebar float menu is the documented exception: its
+  backdrop-filter material must not sit under an animated opacity/transform container, so its
+  enter/exit uses the same child-opacity CSS keyframes as DSH `MenuSurface` (no surface tween).
+  Chart transitions and chart hover feedback use ECharts' built-in
   animation/tooltip, disabled or reduced to instant under `prefers-reduced-motion: reduce`, and
   charts read theme colors from DSH tokens (with a mutation observer so light/dark switches
   repaint). Keep an accessible text/table fallback for chart data.

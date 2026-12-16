@@ -2,7 +2,6 @@ import {
   useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type ComponentType, type CSSProperties, type ReactNode,
 } from 'react'
-import gsap from 'gsap'
 import { PANEL_SECTION_LABELS, PANEL_SECTION_ORDER, type PanelSectionId } from '../core/panel-sections'
 import type { PanelService } from '../core/panel-state'
 import type { Translate } from '../core/types'
@@ -112,7 +111,6 @@ export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }
   const rootRef = useRef<HTMLSpanElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
-  const menuShownRef = useRef(false)
 
   useLayoutEffect(() => {
     const button = rootRef.current?.closest('button') ?? null
@@ -158,35 +156,6 @@ export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }
   useEffect(() => {
     triggerRef.current?.setAttribute('aria-expanded', open ? 'true' : 'false')
   }, [open])
-
-  useLayoutEffect(() => {
-    const menu = menuRef.current
-    if (menu === null) {
-      menuShownRef.current = false
-      return
-    }
-    gsap.killTweensOf(menu)
-    if (reducedMotion) {
-      gsap.set(menu, { opacity: open ? 1 : 0, y: open ? 0 : 4, scale: open ? 1 : 0.98 })
-      menuShownRef.current = open
-      return () => { gsap.killTweensOf(menu) }
-    }
-    if (open) {
-      if (menuShownRef.current) {
-        gsap.to(menu, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power3.out', overwrite: true })
-      } else {
-        gsap.fromTo(
-          menu,
-          { opacity: 0, y: 4, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power3.out', overwrite: true },
-        )
-      }
-      menuShownRef.current = true
-    } else if (menuShownRef.current) {
-      gsap.to(menu, { opacity: 0, y: 4, scale: 0.98, duration: 0.14, ease: 'power2.in', overwrite: true })
-    }
-    return () => { gsap.killTweensOf(menu) }
-  }, [open, present, reducedMotion])
 
   const closeMenu = useCallback((restoreFocus: boolean): void => {
     setOpen(false)
@@ -288,7 +257,12 @@ export function PanelNavTrigger({ size, panel, openPanel, useDocumentPortal, t }
               )
             })}
           </div>
-          <div aria-hidden="true" className="damping-nav-menu-backing" style={anchorStyle} />
+          <div
+            aria-hidden="true"
+            className="damping-nav-menu-backing"
+            data-state={open ? 'open' : 'closed'}
+            style={anchorStyle}
+          />
         </Portal>
       )}
     </span>

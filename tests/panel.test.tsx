@@ -147,7 +147,8 @@ test('the sidebar trigger opens a floating four-item menu instead of navigating'
     assert.equal(button.getAttribute('aria-expanded'), 'true')
     const menu = menuOf()
     assert.ok(menu)
-    assert.ok(gsap.getTweensOf(menu).length > 0)
+    assert.equal(menu.getAttribute('data-state'), 'open')
+    assert.equal(gsap.getTweensOf(menu).length, 0)
     assert.equal(menu.getAttribute('role'), 'menu')
     assert.equal(menu.getAttribute('aria-label'), zh['panel.menuAria'])
     const items = menuItems()
@@ -157,7 +158,7 @@ test('the sidebar trigger opens a floating four-item menu instead of navigating'
       items.map(item => item.querySelector('.damping-nav-menu-label')?.textContent),
       ['概览', '请求', '会话', '上下文'],
     )
-    assert.ok(document.querySelector(".damping-nav-menu-backing[aria-hidden='true']") !== null)
+    assert.equal(document.querySelector(".damping-nav-menu-backing[aria-hidden='true']")?.getAttribute('data-state'), 'open')
     assert.equal(document.activeElement, items[0])
     assert.equal(items[0]?.getAttribute('aria-current'), 'page')
 
