@@ -161,7 +161,7 @@ npm run verify
 
 ### 费用估算与数据口径
 
-费用为**本地估算**，只根据会话日志中的 Token 用量、模型名称与请求时刻计算，不访问任何账户、余额或计费接口。估算使用 `src/core/pricing.ts` 中的 DeepSeek 公开单价时期与峰谷窗口（北京时间 09:00–12:00、14:00–18:00；2026-08-17 起峰谷价，2026-09-10 起 Flash 新价与工作日峰时，2026-09-14 起 v4-pro 按 Flash 承接价，未识别模型按 Pro 保守估算）；缓存写入按未命中输入价计算。折扣、赠金、官方账单与配额以 DeepSeek 为准；页面所有费用均标注「估算」。这套页面布局与指标思路参考了 [weibaohui/dsh-dashboard](https://github.com/weibaohui/dsh-dashboard)、[nzz0991999-ai/dsh-usage-dashboard](https://github.com/nzz0991999-ai/dsh-usage-dashboard) 与 [Cassius0924/dsh-usage-dashboard](https://github.com/Cassius0924/dsh-usage-dashboard) 的公开实现，但本插件保持本地、只读与无凭据访问。
+费用为**本地估算**，只根据会话日志中的 Token 用量、模型名称与请求时刻计算，不访问任何账户、余额或计费接口。估算使用 `src/core/pricing.ts` 中的 DeepSeek 公开单价时期与峰谷窗口（北京时间 09:00–12:00、14:00–18:00；2026-08-17 起峰谷价，2026-09-10 起 Flash 新价与工作日峰时，2026-09-14 起 v4-pro 按 Flash 承接价，未识别模型按 Pro 保守估算）；缓存写入按未命中输入价计算。折扣、赠金、官方账单与配额以 DeepSeek 为准；页面所有费用均标注「估算」。本插件保持本地、只读与无凭据访问。
 
 ## 开发
 

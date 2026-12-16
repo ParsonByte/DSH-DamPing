@@ -1,8 +1,8 @@
 /**
  * Local CNY cost estimates for DeepSeek API usage.
  *
- * Rates follow the public price tables documented by Cassius0924/dsh-usage-dashboard
- * (MIT) for DeepSeek's historical, peak/off-peak, and V4.1-Flash eras. They are
+ * Rates follow DeepSeek's public price tables across the historical, peak/off-peak, and
+ * V4.1-Flash eras. They are
  * estimates only: discounts, grants, and the provider's final bill always win.
  * Update this table when DeepSeek changes prices.
  */
