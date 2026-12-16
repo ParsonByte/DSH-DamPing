@@ -4,7 +4,23 @@ Notable changes to DamPing are documented here. 简体中文: [CHANGELOG.md](CHA
 
 ## [Unreleased]
 
-No changes yet.
+### New Features
+
+- Added a **Background** row to the default preferences group in **Settings → General Settings → General**, supporting static PNG, JPEG, WebP, AVIF, BMP, SVG, and ICO images plus dynamic GIF, APNG, animated WebP, MP4, and WebM media, with drag-and-drop or file selection, dialog preview, apply, replace, and remove actions.
+- Media formats are detected from actual bytes. Ultra-wide and low-resolution files use `object-fit: cover` to fill and center-crop the window; dynamic media loops, pauses under `prefers-reduced-motion`, and restores the default DSH surface. The dialog waits for a successful decoded preview before enabling Apply, and shows preview and save failures inline.
+- Added Host-side background storage and authenticated same-origin routes. The active asset lives under `$DSH_HOME/data/dsh-damping/background`, with content-addressed assets and atomically replaced metadata that survives reloads and restarts. Files are capped at 25 MB, and errors appear inline in Chinese and English.
+- The background picker traps and restores focus and closes on `Escape` or cancel. Cancelling or pressing `Escape` while saving aborts the upload and reloads Host state; requests also have a 60-second timeout. Removing a background now requires an inline confirmation and uses a danger style distinct from Change.
+- Follows DSH theme tokens and light/dark material, with the settings row stacking at narrow widths. The background scrim and label token layer are contrast-tested to WCAG AA against extreme pure-black/pure-white backgrounds.
+
+### Chores
+
+- Extended the Host half to register `/api/dsh-damping/background` and `/api/dsh-damping/background/meta` behind DSH's required admission; recorded the storage and HTTP boundaries in `AGENTS.md` and the security rules.
+- Added format/metadata, storage, HTTP, controller-store, component interaction, contrast, and style tests (118 tests total), and synced bilingual documentation and rules.
+
+### Branding and docs
+
+- Redrew the plugin icon as two stacked blue-violet rounded panes with a white flowing wave to express 层澜 ("layered waves"): the back pane reads as a replaceable custom background and the front pane as a composed DSH interface panel. It keeps the blue-violet palette while expanding "星澜" from a single reasoning slider into a multi-layer upgrade for DSH.
+- Rewrote both READMEs and plugin metadata to position DamPing as a UI and interaction upgrade for DeepSeek Harness, covering model and reasoning controls, agent teamwork, custom backgrounds, and native accessibility. Updated the `package.json` description and keywords to match.
 
 ## [0.1.1] - 2026-12-16
 

@@ -1,25 +1,17 @@
 <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="damping-track" x1="5" y1="24" x2="31" y2="24" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#67C8FF" />
-      <stop offset="0.5" stop-color="#6E86FF" />
-      <stop offset="1" stop-color="#9B5CF2" />
+    <linearGradient id="damping-pane-back" x1="12" y1="6" x2="30" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AD6FF" />
+      <stop offset="1" stop-color="#B58DFF" />
     </linearGradient>
-    <linearGradient id="damping-spark" x1="7" y1="6" x2="30" y2="16" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7CCBFF" />
-      <stop offset="1" stop-color="#8C70F4" />
+    <linearGradient id="damping-pane-front" x1="6" y1="12" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C8FF" />
+      <stop offset="0.5" stop-color="#5E7AFF" />
+      <stop offset="1" stop-color="#9959F2" />
     </linearGradient>
   </defs>
-  <g transform="translate(18 18) scale(0.85) translate(-18 -18)">
-    <rect x="4.5" y="19" width="27" height="10" rx="5" fill="url(#damping-track)" />
-    <g fill="#FFFFFF">
-      <circle cx="9" cy="23.6" r="0.8" fill-opacity="0.9" />
-      <rect x="12" y="21.9" width="3.4" height="1.6" rx="0.8" fill-opacity="0.85" />
-      <circle cx="16.1" cy="26.1" r="0.7" fill-opacity="0.7" />
-      <circle cx="12.6" cy="26.1" r="0.55" fill-opacity="0.6" />
-    </g>
-    <circle cx="24.5" cy="24" r="7" fill="#FFFFFF" stroke="#5863E8" stroke-width="1.4" />
-    <path d="M11.5 5.8C12.2 8.8 13.3 9.8 16.3 10.5C13.3 11.2 12.2 12.2 11.5 15.2C10.8 12.2 9.7 11.2 6.7 10.5C9.7 9.8 10.8 8.8 11.5 5.8Z" fill="url(#damping-spark)" />
-    <path d="M26.6 7.6C27 9.4 27.6 10 29.5 10.4C27.6 10.8 27 11.4 26.6 13.2C26.2 11.4 25.6 10.8 23.7 10.4C25.6 10 26.2 9.4 26.6 7.6Z" fill="url(#damping-spark)" fill-opacity="0.9" />
-  </g>
+  <rect x="12.4" y="6.5" width="17.2" height="17.8" rx="4.8" fill="url(#damping-pane-back)" fill-opacity="0.52" />
+  <rect x="6.4" y="11.3" width="21.6" height="18" rx="5" fill="url(#damping-pane-front)" />
+  <path d="M10.6 22.8C12.5 20.6 14.4 20.7 16.1 22.3C18.1 24.1 20 24.1 22.3 22.3C23.8 21.1 25 20.7 26.4 21" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M15.3 15.2H23.1" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
 </svg>

@@ -2,7 +2,7 @@
   "name": "dsh-damping",
   "version": "0.1.1",
   "license": "MIT",
-  "description": "DamPing: a blue-violet stardust reasoning slider and model selector for DeepSeek Harness.",
+  "description": "DamPing: a UI and interaction enhancement plugin for DeepSeek Harness with model and reasoning controls, agent teamwork, and persistent custom backgrounds.",
   "author": "ParsonByte",
   "icon": "icon.svg",
   "repository": {
@@ -21,7 +21,12 @@
     "reasoning",
     "reasoning-effort",
     "slider",
-    "model-selector"
+    "model-selector",
+    "background",
+    "wallpaper",
+    "ui-enhancement",
+    "personalization",
+    "teamwork"
   ],
   "type": "module",
   "publishConfig": {
