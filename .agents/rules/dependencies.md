@@ -33,7 +33,15 @@ The complete approved set lives in `package.json` and is locked by `package-lock
   Import only the needed chart types, components, and renderer from the tree-shakable
   `echarts/core` entry; do not add a second charting library or chart wrapper package. Charts
   use ECharts' own transitions/tooltips; GSAP remains for non-chart orchestrated motion.
-- No runtime dependencies.
+- Runtime dependencies: `zod` (`^4.6.7`) only for the DSH session projection unit state/view
+  schemas registered with `sessionProjections`; `@deepseek-ai/schemastery` (`^3.20.1`) only for
+  the exported Host plugin `Config` schema consumed by DSH config forms. Do not add other
+  runtime dependencies without changing this rule and `AGENTS.md`.
+- Dev/type/peer: `@deepseek-ai/dsh-session` and `@deepseek-ai/dsh-session-projection`
+  (`0.3.0-rc.2`) provide types for the Host fold and projection units; the session
+  package is also a peerDependency for runtime version detection. `diff` (`^9.0.0`) is bundled
+  into the Client for prompt/system-prompt diffs (never imported by the Host build or required
+  at runtime); `react-dom` is externalized and supplied by DSH's host module table.
 
 ## Versions
 
