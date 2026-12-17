@@ -13,6 +13,14 @@ import { OverviewService, type OverviewCatalog, type OverviewSource } from './ho
 import { handleRequestsRequest } from './host/requests-http.js'
 import { handleSessionsRequest } from './host/sessions-http.js'
 import { handleContextRequest } from './host/context-http.js'
+import { handleWorkspaceFoldersRequest } from './host/workspace-folders-http.js'
+import { applyWorkspaceFoldersPolicy, type WorkspaceFoldersPolicyScope } from './host/workspace-folders-policy.js'
+import {
+  WorkspaceFoldersStore,
+  resolveWorkspaceFoldersDataFile,
+  type WorkspaceRegistryLike,
+} from './host/workspace-folders-store.js'
+import { WORKSPACE_FOLDERS_ROUTE } from './core/workspace-folders.js'
 import type { Config as HostConfig } from './host/config.js'
 
 export { Config } from './host/config.js'
@@ -47,6 +55,8 @@ export interface HostServices {
   readonly sessionQuery: OverviewSource
   readonly llm: OverviewCatalog
   readonly sessionProjections?: unknown
+  readonly workspaceRegistry?: WorkspaceRegistryLike
+  readonly agents?: unknown
 }
 
 export function apply(ctx: HostContext, config: HostConfig = {}): void {
@@ -104,5 +114,27 @@ export function apply(ctx: HostContext, config: HostConfig = {}): void {
       auth: 'required',
       handler: (req, res) => handleContextRequest(req, res, overview, { log }),
     }))
+  })
+  const workspaceFolders = new WorkspaceFoldersStore(resolveWorkspaceFoldersDataFile())
+  void workspaceFolders.ensureLoaded().catch(() => {
+    ctx.logger?.warn(new Error('dsh-damping: workspace folder storage could not be loaded'))
+  })
+  ctx.inject(['webServer', 'workspaceRegistry'], (scope) => {
+    const log = scope.logger === undefined
+      ? undefined
+      : (error: Error) => { scope.logger?.warn(error) }
+    scope.effect(() => scope.webServer.register({
+      kind: 'exact',
+      path: WORKSPACE_FOLDERS_ROUTE,
+      auth: 'required',
+      handler: (req, res) => handleWorkspaceFoldersRequest(req, res, {
+        store: workspaceFolders,
+        registry: scope.workspaceRegistry as WorkspaceRegistryLike,
+        log,
+      }),
+    }))
+  })
+  ctx.inject(['workspaceRegistry', 'agents'], (scope) => {
+    applyWorkspaceFoldersPolicy(scope as unknown as WorkspaceFoldersPolicyScope, workspaceFolders)
   })
 }
