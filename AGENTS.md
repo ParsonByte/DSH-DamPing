@@ -112,16 +112,22 @@ directory.
   an existing directory on save, and the Host rejects malformed or oversized requests without
   echoing internal errors. The primary folder becomes the session working directory for new
   and blank sessions through `workingDirectory.set`; existing non-blank sessions keep their
-  directory. The Host enforces folder permissions in `tools/pre-execute`
-  for DSH path-bearing file tools (`read`, `read_image`, `write`, `edit`, `apply_patch`,
-  `glob`, `grep`, `str_replace_editor`) after canonicalizing each target, denies targets
-  outside the configured folders, denies command-execution tools while any folder is
-  restricted, registers write-capable folders as `sandboxPolicy` writable roots, and adds a
-  dynamic `systemPrompt.context` describing the folders and permissions to the model. This is
-  a DSH tool-level policy, not an OS sandbox; computer-use and unrelated tools stay under
-  their own DSH policies. The editor's footer exposes “移除工作区”, which delegates directly
-  to DSH's public `workspaces.delete` for the edited workspace id; it only removes the sidebar
-  registration (files and sessions are kept) and adds no plugin deletion route. The editor
+  directory. The Host enforces folder permissions in `tools/pre-execute` plus a monotonic
+  `tools.guard` for DSH path-bearing tools (`read`, `read_image`, `write`, `edit`,
+  `apply_patch`, `glob`, `grep`, `str_replace_editor`, `document_render`,
+  `document_convert`, `document_recalculate`, `present`) after canonicalizing each target the
+  way DSH resolves it: home-prefix expansion (`~` / `~/`, `~\` on Windows), real on-disk
+  path casing, symlinks, and `apply_patch` header whitespace matching the official parser.
+  It denies targets outside the configured folders, denies command-execution tools while any
+  folder is restricted, denies non-local `exec.host` calls while the policy is active, and
+  fails closed for guarded tools when the folder configuration cannot be loaded. It registers
+  write-capable folders as `sandboxPolicy` writable roots and adds a dynamic
+  `systemPrompt.context` describing the folders and permissions to the model. This is a DSH
+  tool-level policy, not an OS sandbox; computer-use and unrelated tools stay under their own
+  DSH policies. The editor's footer exposes “移除工作区” with an inline two-step confirmation
+  and disables it until the editor data is ready; it delegates directly to DSH's public
+  `workspaces.delete` for the edited workspace id and only removes the sidebar registration
+  (files and sessions are kept), adding no plugin deletion route. The editor
   mirrors ZCode's source-folder behavior (empty state, remove-last, automatic primary transfer,
   remove workspace) while keeping per-folder access modes as a DamPing extension. See
   `.agents/rules/security.md`.

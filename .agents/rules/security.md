@@ -45,21 +45,32 @@ that handles identity, credentials, secrets, or authorization decisions.
     contents and accepts no session ids, cwd overrides, or credentials.
   - Host-side agent policy is a tool-level permission gate, not an OS/kernel sandbox. It resolves
     each calling session to its workspace through `workspaceRegistry`, canonicalizes path-bearing
-    file-tool arguments (including symlinks and every path in `apply_patch`), allows reads and
-    writes only according to folder access, denies paths outside explicitly configured folders,
-    and denies command-execution tools (`bash`, `pwsh`, `terminal_open`, `terminal_send`,
-    `run_code`, worktree entry/exit) whenever any configured folder is restricted. Only
-    write-capable folders are registered with `sandboxPolicy.registerWritableRoot`; the policy
-    does not weaken or bypass any existing DSH sandbox or approval. Other tools, including
-    computer-use surfaces, remain governed by their own DSH policies and are not presented as
-    covered by this folder-level fence.
+    tool arguments the way DSH resolves them (home-prefix expansion, on-disk path casing,
+    symlinks, and every path in `apply_patch` with the official parser's whitespace-trimmed
+    headers), allows reads and writes only according to folder access, denies paths outside
+    explicitly configured folders, and denies command-execution tools (`bash`, `pwsh`,
+    `terminal_open`, `terminal_send`, `run_code`, worktree entry/exit) whenever any configured
+    folder is restricted. The guarded tools include the DSH file tools
+    (`read`, `read_image`, `write`, `edit`, `apply_patch`, `glob`, `grep`,
+    `str_replace_editor`), the Office tools (`document_render`, `document_convert`,
+    `document_recalculate`, treated as reads of their `input` path), and `present` (read of each
+    listed file). The check runs in `tools/pre-execute` and as a monotonic `tools.guard` so no
+    earlier extensible listener can turn a denial into an allow. A non-local `exec.host` call is
+    denied while a folder policy is active because local path checks cannot verify it. When the
+    saved folder configuration cannot be loaded, guarded tools fail closed (a stable
+    `DAMPING_WORKSPACE_FOLDER_DENIED` denial) until it can be read; the policy layer logs the
+    failure once per failure episode. Only write-capable folders are registered with
+    `sandboxPolicy.registerWritableRoot`; the policy does not weaken or bypass any existing DSH
+    sandbox or approval. Other tools, including computer-use surfaces, remain governed by their
+    own DSH policies and are not presented as covered by this folder-level fence.
   - When folders are configured, the primary folder is applied to new and blank sessions only
     through DSH's public `workingDirectory.set`; existing non-blank session directories are not
     rewritten. Folder permissions are also described to the model through a dynamic
     system-prompt context.
-  - The editor's “移除工作区” action calls DSH's public `workspaces.delete` for the edited
-    workspace id. DamPing adds no deletion route and does not delete files, session logs, or
-    workspace-folder records itself; the sidebar registration is removed by DSH.
+  - The editor's “移除工作区” action is disabled until the editor data is ready and requires an
+    inline two-step confirmation before it calls DSH's public `workspaces.delete` for the
+    edited workspace id. DamPing adds no deletion route and does not delete files, session logs,
+    or workspace-folder records itself; the sidebar registration is removed by DSH.
 - DamPing also has one read-only overview surface:
   - The exact same-origin `GET`/`HEAD` route `/api/dsh-damping/overview` is registered with the
     default `required` admission. Its only inputs are the validated `range` enum
