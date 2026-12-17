@@ -88,6 +88,43 @@ directory.
   `damping-team`, not inside the model trigger, and stays hidden for subagents or when the
   projection is absent. It renders statically without an entrance tween so the label stays sharp
   on first paint.
+- A workspace can configure multiple source folders through the DamPing context-menu action
+  “编辑工作区” on a DSH Workspace header. The Client contributes the action through the public
+  `ctx.contextMenus.register({ target: 'workspace' })` service and opens a `shell.overlay`
+  dialog; adding folders reuses DSH's public `directory.browser` Component Factory so the
+  composed native or browse picker owns the interaction. It never wraps, restyles, or shadows
+  the official `sidebar.workspaces` browser.
+  Host data lives in `$DSH_HOME/data/dsh-damping/workspace-folders.json` and is exposed to the
+  authenticated same-origin Client through the exact `GET`/`HEAD`/`PUT` route
+  `/api/dsh-damping/workspace-folders` (default `required` admission, `no-store` JSON). Each
+  configured folder has one of `read-only`, `write-only`, or `read-write`. A saved workspace may
+  have zero source folders: the primary path is then empty, the folder policy stays inactive,
+  and DSH's original workspace directory and default tool behavior remain in use. With one or
+  more folders exactly one is primary; the first added folder becomes primary, removing the
+  primary selects the first remaining folder, and removing every folder leaves no primary.
+  The primary folder is always `read-write`: the editor renders its access as a locked
+  Read & write badge instead of a select, making another folder primary or promoting the first
+  remaining folder after removing the primary automatically sets that folder to read-write.
+  Snapshot parsing, Client save validation, and Host save validation reject a non-read-write
+  primary (`primary-not-writable` on the wire); loading legacy records upgrades their primary
+  folder to read-write in memory.
+  A record is keyed by a live DSH workspace id, every folder is canonicalized and verified as
+  an existing directory on save, and the Host rejects malformed or oversized requests without
+  echoing internal errors. The primary folder becomes the session working directory for new
+  and blank sessions through `workingDirectory.set`; existing non-blank sessions keep their
+  directory. The Host enforces folder permissions in `tools/pre-execute`
+  for DSH path-bearing file tools (`read`, `read_image`, `write`, `edit`, `apply_patch`,
+  `glob`, `grep`, `str_replace_editor`) after canonicalizing each target, denies targets
+  outside the configured folders, denies command-execution tools while any folder is
+  restricted, registers write-capable folders as `sandboxPolicy` writable roots, and adds a
+  dynamic `systemPrompt.context` describing the folders and permissions to the model. This is
+  a DSH tool-level policy, not an OS sandbox; computer-use and unrelated tools stay under
+  their own DSH policies. The editor's footer exposes “移除工作区”, which delegates directly
+  to DSH's public `workspaces.delete` for the edited workspace id; it only removes the sidebar
+  registration (files and sessions are kept) and adds no plugin deletion route. The editor
+  mirrors ZCode's source-folder behavior (empty state, remove-last, automatic primary transfer,
+  remove workspace) while keeping per-folder access modes as a DamPing extension. See
+  `.agents/rules/security.md`.
 - The custom background lives in Settings → General Settings → general preferences
   (`settings.general.item`, id `damping-background`, order 12). Static and dynamic media are
   detected from bytes. The single active asset and its metadata are stored on the Host under
@@ -450,7 +487,15 @@ layers (see the table below).
 
 | Path | Role |
 | --- | --- |
-| `src/index.ts` | Host entry; registers authenticated background, overview, requests, sessions, and context routes |
+| `src/index.ts` | Host entry; registers authenticated background, overview, requests, sessions, context, and workspace-folder routes |
+| `src/core/workspace-folders.ts` | Shared workspace-folder access vocabulary, view builders, limits, route constant, and snapshot validation |
+| `src/core/workspace-folders-control.ts` | Browser-safe workspace-folder service: load, edit selection, save and remove-workspace operations, validation, and error mapping |
+| `src/host/workspace-folders-store.ts` | Host workspace-folder persistence, path canonicalization, validation, atomic writes, and snapshot defaults |
+| `src/host/workspace-folders-http.ts` | Authenticated same-origin `GET`/`HEAD`/`PUT` workspace-folder JSON route |
+| `src/host/workspace-folders-guard.ts` | Canonical-path permission checker for file tools, command-tool gate, and model prompt text |
+| `src/host/workspace-folders-policy.ts` | Host tool guard registration, primary-folder session directory application, writable-root grants, and prompt context |
+| `src/client/workspace-folders-register.ts` | Client workspace context-menu action, icon, and editor overlay registration |
+| `src/components/workspace-folders-dialog.tsx` | Portaled workspace-folder editor with empty state, permission selects, primary selector, add/remove and remove-workspace controls, loading/error states, focus trap, and focus return |
 | `src/core/background.ts` | Shared background metadata, format detection, limits, and route constants |
 | `src/core/overview.ts` | Shared overview range ids, wire types, route path, and snapshot contract |
 | `src/core/requests.ts` | Shared request-log wire types, heatmap/row limits, and route path |

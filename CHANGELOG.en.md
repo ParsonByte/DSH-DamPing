@@ -2,6 +2,13 @@
 
 Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANGELOG.md).
 
+## [Unreleased]
+
+### New Features
+
+- **Multiple folders and permissions for left-sidebar workspaces:** a workspace's right-click / **⋯** menu gains **Edit workspace**. The dialog supports renaming the workspace; adding and removing source folders, including removing all of them (which shows the “Choose folder” empty state and keeps DSH's original workspace directory and default tool behavior); choosing **Read-only / Write-only / Read & write** for non-primary folders; and selecting one **Primary** folder. **The primary folder is always read-write**: its row shows a locked “Read & write” badge with no permission dropdown; making another folder primary or promoting the first remaining folder after removing the primary automatically sets it to Read & write. The Host rejects read-only or write-only primary folders and upgrades legacy primary folders to Read & write on load. The first added folder becomes primary, removing the primary selects the first remaining folder, and removing every folder leaves no primary. When editing an existing workspace, **Remove workspace** at the bottom left only removes the sidebar registration and keeps files and sessions. The primary folder is applied to new and blank sessions through official DSH `workingDirectory.set`; existing non-empty sessions keep their directory. The Host verifies real directory paths and persists the configuration under `$DSH_HOME/data/dsh-damping/workspace-folders.json`, exposed through authenticated same-origin `GET / HEAD / PUT /api/dsh-damping/workspace-folders`.
+- **Folder permissions enforced by the Host:** `read` / `read_image` / `glob` / `grep` require read access, while `write` / `edit` / `apply_patch` require write access. Targets are matched by canonical real paths, including symlinks and every file in a patch; paths outside the configured folders are denied. When any folder is read-only or write-only, command-execution tools that could bypass the boundary are disabled; write-capable folders are also registered as DSH sandbox writable roots, and the model receives the folder list and permissions through dynamic prompt context. This is a DSH tool-level permission gate, not an OS kernel sandbox.
+
 ## [0.1.5] - 2026-12-16
 
 > Main update: [Issue #5 — /btw in-session side questions](https://github.com/ParsonByte/dsh-damping/issues/5).
