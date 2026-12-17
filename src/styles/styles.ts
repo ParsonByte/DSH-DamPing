@@ -6792,4 +6792,16 @@ body[data-ds-dark-theme] .damping-requests-select { background-image: url("data:
   .damping-workspace-folders-add { height: 42px; }
   .damping-workspace-folders-add--empty { height: auto; min-height: 140px; }
 }
+body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select {
+  color-scheme: dark;
+  color: var(--dsw-alias-label-primary, #f2f3f5);
+}
+body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select option {
+  background-color: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base, #1f1f23));
+  color: var(--dsw-alias-label-primary, #f2f3f5);
+}
+body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select option:checked {
+  background-color: var(--dsw-alias-state-business-primary, #3a83f7);
+  color: var(--dsw-alias-label-primary-foreground, #0f1115);
+}
 `

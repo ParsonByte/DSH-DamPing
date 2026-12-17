@@ -27,6 +27,11 @@ These rules apply to every Client UI, styling, copy, or slot change.
   content, requires its acknowledgement checkbox before enabling the primary action, traps Tab,
   closes on Escape, mask click, or cancel only while not saving, restores focus to the teamwork
   button (then the model trigger), and keeps save failures inline.
+- A documented host-plugin style exception is the DSH Timeline task-tree picker: dark-theme-only
+  `body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select` and `option` rules in
+  `styles.ts` may use DSH theme tokens for `color-scheme`, background, text, and checked state so
+  the native Windows dropdown stays legible. Keep the override limited to that picker; never
+  query or modify Timeline DOM from React.
 - Render the background layer through `useDocumentPortal` as its own fixed, pointer-transparent
   `z-index: -1` decorative subtree with `aria-hidden`; do not read or restyle host DOM. The
   background picker is a portaled modal with a document-capture Tab trap (it must still trap

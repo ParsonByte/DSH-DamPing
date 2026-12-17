@@ -131,6 +131,11 @@ directory.
   mirrors ZCode's source-folder behavior (empty state, remove-last, automatic primary transfer,
   remove workspace) while keeping per-folder access modes as a DamPing extension. See
   `.agents/rules/security.md`.
+- Another documented host-plugin styling exception is DSH's built-in Timeline task-tree picker:
+  the single `styles.ts` stylesheet carries dark-theme-only tokenized rules for
+  `body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select` and its `option`
+  children so the native Windows dropdown stays legible in dark mode (issue #8). No Timeline
+  DOM is queried or modified. See `.agents/rules/frontend-ui.md`.
 - The custom background lives in Settings → General Settings → general preferences
   (`settings.general.item`, id `damping-background`, order 12). Static and dynamic media are
   detected from bytes. The single active asset and its metadata are stored on the Host under
@@ -614,7 +619,8 @@ layers (see the table below).
   finally its `id`.
 - Never import DSH Client packages at runtime (including UI primitives). Require only React
   from the module table and write local markup, icons, and CSS. Do not read another plugin's
-  DOM, classes, or stylesheets; keep DOM work inside your own React subtree and refs.
+  DOM, classes, or stylesheets; keep DOM work inside your own React subtree and refs. The one
+  documented cross-plugin CSS exception is the dark-theme Timeline task-tree picker fix above.
 - Follow the local UI constraints in `.agents/rules/frontend-ui.md`, including theme tokens,
   keyboard behavior, reduced motion, and the light/dark effort palette.
 - The popover portals to the document body through `useDocumentPortal` and is positioned with

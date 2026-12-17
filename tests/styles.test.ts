@@ -357,3 +357,33 @@ test('the workspace folder dialog uses host tokens, visible focus, and a narrow 
   assert.match(STYLES, /\.damping-workspace-folders-primary:has\(input:checked\) \.damping-workspace-folders-star \{[^}]*var\(--dsw-alias-state-business-primary/)
   assert.match(STYLES, /\.damping-workspace-folders-row--primary \{[^}]*var\(--dsw-alias-state-business-primary/)
 })
+
+test('the dark-theme timeline task-tree picker keeps its native dropdown legible', () => {
+  assert.match(STYLES, /body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select \{[^}]*color-scheme: dark/)
+  assert.match(STYLES, /body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select \{[^}]*color: var\(--dsw-alias-label-primary/)
+  const option = STYLES.match(/body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select option \{[^}]*\}/)?.[0] ?? ''
+  assert.match(option, /background-color: var\(--dsw-alias-bg-layer-1, var\(--dsw-alias-bg-base/)
+  assert.match(option, /color: var\(--dsw-alias-label-primary/)
+  const checked = STYLES.match(/body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select option:checked \{[^}]*\}/)?.[0] ?? ''
+  assert.match(checked, /background-color: var\(--dsw-alias-state-business-primary/)
+  assert.match(checked, /color: var\(--dsw-alias-label-primary-foreground, #0f1115\)/)
+  const outside = STYLES.replace(/body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select[^{]*\{[^}]*\}/g, '')
+  assert.doesNotMatch(outside, /\.dsh-timeline\b/, 'the timeline override must stay scoped to the task-tree picker')
+  // Resolved DSH dark tokens: business-primary #7aaaff on label-primary-foreground #0f1115.
+  const channel = (value: number): number => {
+    const normalized = value / 255
+    return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = (hex: string): number => {
+    const value = Number.parseInt(hex.slice(1), 16)
+    return 0.2126 * channel((value >> 16) & 0xff)
+      + 0.7152 * channel((value >> 8) & 0xff)
+      + 0.0722 * channel(value & 0xff)
+  }
+  const ratio = (first: string, second: string): number => {
+    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a)
+    return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05)
+  }
+  assert.ok(ratio('#7aaaff', '#0f1115') >= 4.5)
+  assert.ok(ratio('#3a83f7', '#0f1115') >= 4.5)
+})
