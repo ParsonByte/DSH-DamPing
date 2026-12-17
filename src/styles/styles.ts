@@ -6779,6 +6779,9 @@ body[data-ds-dark-theme] .damping-requests-select { background-image: url("data:
 .damping-workspace-folders-footer { flex-wrap: wrap; padding-top: 2px; }
 .damping-workspace-folders-footer .damping-modal-button--primary { min-width: 72px; }
 .damping-workspace-folders-remove-workspace { margin-right: auto; padding: 0 10px; color: var(--dsw-alias-state-error-primary, #d93025); }
+.damping-workspace-folders-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-right: auto; }
+.damping-workspace-folders-confirm .damping-workspace-folders-remove-workspace { margin-right: 0; }
+.damping-workspace-folders-remove-workspace--confirm { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #d93025) 10%, transparent); font-weight: 500; }
 @media (hover: hover) { .damping-workspace-folders-remove-workspace:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #d93025) 9%, transparent); } }
 .damping-workspace-folders-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 560px) {

@@ -558,6 +558,18 @@ test('the footer remove-workspace action deletes through DSH and surfaces failur
     assert.ok(removeWorkspace)
     assert.match(removeWorkspace.getAttribute('title') ?? '', /不删除文件与会话/u)
     await act(async () => { removeWorkspace.click() })
+    assert.deepEqual(deleted, [])
+    const footerButton = (container: ParentNode, label: string): HTMLButtonElement | undefined =>
+      [...container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
+        .find(button => button.textContent === label)
+    const confirmCancel = footerButton(mounted.container, '取消')
+    const confirmRemove = footerButton(mounted.container, '确认移除工作区')
+    assert.ok(confirmCancel)
+    assert.ok(confirmRemove)
+    assert.equal(document.activeElement, confirmCancel)
+    assert.match(confirmRemove.getAttribute('title') ?? '', /不删除文件与会话/u)
+    assert.match(mounted.container.querySelector('.damping-workspace-folders-sr-only')?.textContent ?? '', /选择“确认移除工作区”/u)
+    await act(async () => { confirmRemove.click() })
     await waitFor(() => service.getSnapshot().editor === null)
     assert.deepEqual(deleted, ['ws-1'])
     assert.equal(mounted.container.querySelector('.damping-workspace-folders-dialog'), null)
@@ -596,23 +608,34 @@ test('the footer remove-workspace action deletes through DSH and surfaces failur
     await act(async () => { saveButton.click() })
     assert.match(mountedFail.container.querySelector('.damping-workspace-folders-error')?.textContent ?? '', /工作区名称不能为空/u)
     await act(async () => { removeWorkspace.click() })
+    assert.equal(mountedFail.container.querySelector('.damping-workspace-folders-error'), null)
+    const confirmRemove = [...mountedFail.container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
+      .find(button => button.textContent === '确认移除工作区')
+    assert.ok(confirmRemove)
+    await act(async () => { confirmRemove.click() })
     await waitFor(() => mountedFail.container.querySelector('.damping-workspace-folders-error') !== null)
     assert.match(mountedFail.container.querySelector('.damping-workspace-folders-error')?.textContent ?? '', /无法移除工作区/u)
     assert.doesNotMatch(mountedFail.container.querySelector('.damping-workspace-folders-error')?.textContent ?? '', /工作区名称不能为空/u)
     assert.equal(failing.getSnapshot().editor?.workspaceId, 'ws-1')
+    const restoredRemove = [...mountedFail.container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
+      .find(button => button.textContent === '移除工作区')
+    assert.ok(restoredRemove)
+    assert.equal(restoredRemove.disabled, false)
+    assert.equal(document.activeElement, restoredRemove)
   } finally {
     await mountedFail.unmount()
     failing.dispose()
   }
 })
 
-test('a delete failure during initial loading is still visible inline', async () => {
+test('the footer remove-workspace action stays disabled until the editor is ready', async () => {
   const initialView = makeWorkspaceFoldersView('ws-1', '/work/anchor', [
     { path: '/work/a', access: 'read-write' },
   ], '/work/a')
   let resolveLoad: (response: Response) => void = () => {}
   let loadStarted: (() => void) | undefined
   const started = new Promise<void>((resolve) => { loadStarted = resolve })
+  let deleteCalls = 0
   const service = createWorkspaceFoldersService({
     fetch: () => new Promise<Response>((resolve) => {
       resolveLoad = resolve
@@ -622,7 +645,7 @@ test('a delete failure during initial loading is still visible inline', async ()
   service.configure({
     listWorkspaces: () => [workspace('ws-1', 'Project', '/work/anchor')],
     renameWorkspace: async () => {},
-    deleteWorkspace: async () => { throw new Error('no') },
+    deleteWorkspace: async () => { deleteCalls += 1; throw new Error('no') },
   })
   service.openEditor('ws-1')
   await started
@@ -632,16 +655,158 @@ test('a delete failure during initial loading is still visible inline', async ()
   try {
     await flush()
     assert.equal(service.getSnapshot().phase, 'loading')
-    const removeWorkspace = [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
-      .find(button => button.textContent === '移除工作区')
+    const footerButton = (label: string): HTMLButtonElement | undefined =>
+      [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
+        .find(button => button.textContent === label)
+    const loadingRemove = footerButton('移除工作区')
+    assert.ok(loadingRemove)
+    assert.equal(loadingRemove.disabled, true)
+    await act(async () => { loadingRemove.click() })
+    assert.equal(deleteCalls, 0)
+    assert.equal(service.getSnapshot().deleting, false)
+    resolveLoad(jsonResponse(200, { workspaces: [initialView] }))
+    await waitFor(() => footerButton('移除工作区')?.disabled === false)
+    const removeWorkspace = footerButton('移除工作区')
     assert.ok(removeWorkspace)
-    assert.equal(removeWorkspace.disabled, false)
     await act(async () => { removeWorkspace.click() })
+    assert.equal(deleteCalls, 0)
+    const confirmRemove = footerButton('确认移除工作区')
+    assert.ok(confirmRemove)
+    await act(async () => { confirmRemove.click() })
     await waitFor(() => mounted.container.querySelector('.damping-workspace-folders-error') !== null)
     assert.match(mounted.container.querySelector('.damping-workspace-folders-error')?.textContent ?? '', /无法移除工作区/u)
+    assert.equal(deleteCalls, 1)
     assert.equal(service.getSnapshot().editor?.workspaceId, 'ws-1')
-    resolveLoad(jsonResponse(200, { workspaces: [initialView] }))
+  } finally {
+    await mounted.unmount()
+    service.dispose()
+  }
+})
+
+test('opening the editor shows cached folders while refreshing and adopts untouched fresh data', async () => {
+  const anchor = '/work/anchor'
+  const cached = makeWorkspaceFoldersView('ws-1', anchor, [
+    { path: '/work/a', access: 'read-write' },
+    { path: '/work/b', access: 'read-only' },
+  ], '/work/a')
+  const refreshed = makeWorkspaceFoldersView('ws-1', anchor, [
+    { path: '/work/a', access: 'read-write' },
+    { path: '/work/c', access: 'write-only' },
+  ], '/work/a')
+  let resolveSecond: (response: Response) => void = () => {}
+  let calls = 0
+  const service = createWorkspaceFoldersService({
+    fetch: async () => {
+      calls += 1
+      if (calls === 1) return jsonResponse(200, { workspaces: [cached] })
+      return await new Promise<Response>((resolve) => { resolveSecond = resolve })
+    },
+  })
+  service.configure({
+    listWorkspaces: () => [workspace('ws-1', 'Project', anchor)],
+    renameWorkspace: async () => {},
+    deleteWorkspace: async () => {},
+  })
+  service.openEditor('ws-1')
+  await service.load()
+  assert.equal(service.getSnapshot().phase, 'ready')
+  service.closeEditor()
+  service.openEditor('ws-1')
+  assert.equal(service.getSnapshot().phase, 'loading')
+  const mounted = await mount(
+    <WorkspaceFoldersDialog workspaceFolders={service} useDocumentPortal={() => TestPortal} t={t} />,
+  )
+  try {
     await flush()
+    const title = (): HTMLInputElement | null =>
+      mounted.container.querySelector<HTMLInputElement>('.damping-workspace-folders-name')
+    const titleInput = title()
+    assert.ok(titleInput)
+    assert.equal(titleInput.value, 'Project')
+    assert.match(mounted.container.textContent ?? '', /work\/b/u)
+    assert.match(mounted.container.textContent ?? '', /正在读取工作区文件夹/u)
+    const accessSelect = mounted.container.querySelector<HTMLSelectElement>('select.damping-workspace-folders-access')
+    assert.ok(accessSelect)
+    assert.equal(accessSelect.disabled, true)
+    const saveButton = (): HTMLButtonElement | undefined =>
+      [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
+        .find(button => button.textContent === '保存')
+    assert.equal(saveButton()?.disabled, true)
+    await setInputValue(titleInput, 'Renamed Project')
+    await act(async () => { resolveSecond(jsonResponse(200, { workspaces: [refreshed] })) })
+    await waitFor(() => (mounted.container.textContent ?? '').includes('work/c'))
+    assert.doesNotMatch(mounted.container.textContent ?? '', /work\/b/u)
+    const renamedTitle = title()
+    assert.ok(renamedTitle)
+    assert.equal(renamedTitle.value, 'Renamed Project')
+    const refreshedSelect = mounted.container.querySelector<HTMLSelectElement>('select.damping-workspace-folders-access')
+    assert.ok(refreshedSelect)
+    assert.equal(refreshedSelect.disabled, false)
+    assert.equal(saveButton()?.disabled, false)
+  } finally {
+    await mounted.unmount()
+    service.dispose()
+  }
+})
+
+test('the removal confirmation can be cancelled with Escape or an edit without closing the editor', async () => {
+  const initialView = makeWorkspaceFoldersView('ws-1', '/work/anchor', [
+    { path: '/work/a', access: 'read-write' },
+  ], '/work/a')
+  let deleteCalls = 0
+  const service = createWorkspaceFoldersService({
+    fetch: async () => jsonResponse(200, { workspaces: [initialView] }),
+  })
+  service.configure({
+    listWorkspaces: () => [workspace('ws-1', 'Project', '/work/anchor')],
+    renameWorkspace: async () => {},
+    deleteWorkspace: async () => { deleteCalls += 1 },
+  })
+  service.openEditor('ws-1')
+  await service.load()
+  const mounted = await mount(
+    <WorkspaceFoldersDialog workspaceFolders={service} useDocumentPortal={() => TestPortal} t={t} />,
+  )
+  const footerButton = (label: string): HTMLButtonElement | undefined =>
+    [...mounted.container.querySelectorAll<HTMLButtonElement>('.damping-workspace-folders-footer button')]
+      .find(button => button.textContent === label)
+  try {
+    await flush()
+    const removeWorkspace = footerButton('移除工作区')
+    assert.ok(removeWorkspace)
+    await act(async () => { removeWorkspace.click() })
+    assert.ok(footerButton('确认移除工作区'))
+    await act(async () => {
+      document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    assert.ok(footerButton('移除工作区'))
+    assert.equal(footerButton('确认移除工作区'), undefined)
+    assert.equal(service.getSnapshot().editor?.workspaceId, 'ws-1')
+    assert.equal(document.activeElement, footerButton('移除工作区'))
+    assert.equal(mounted.container.querySelector('.damping-workspace-folders-sr-only')?.textContent, '')
+
+    const armed = footerButton('移除工作区')
+    assert.ok(armed)
+    await act(async () => { armed.click() })
+    const titleInput = mounted.container.querySelector<HTMLInputElement>('.damping-workspace-folders-name')
+    assert.ok(titleInput)
+    await setInputValue(titleInput, 'Changed')
+    assert.ok(footerButton('移除工作区'))
+    assert.equal(footerButton('确认移除工作区'), undefined)
+    assert.equal(mounted.container.querySelector('.damping-workspace-folders-sr-only')?.textContent, '')
+
+    const again = footerButton('移除工作区')
+    assert.ok(again)
+    await act(async () => { again.click() })
+    const cancelConfirm = footerButton('取消')
+    assert.ok(cancelConfirm)
+    await act(async () => { cancelConfirm.click() })
+    assert.ok(footerButton('移除工作区'))
+    assert.equal(footerButton('确认移除工作区'), undefined)
+    assert.equal(service.getSnapshot().editor?.workspaceId, 'ws-1')
+    assert.equal(titleInput.value, 'Changed')
+    assert.equal(mounted.container.querySelector('.damping-workspace-folders-sr-only')?.textContent, '')
+    assert.equal(deleteCalls, 0)
   } finally {
     await mounted.unmount()
     service.dispose()

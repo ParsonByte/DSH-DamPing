@@ -106,6 +106,9 @@ export function WorkspaceFoldersDialog({
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const addButtonRef = useRef<HTMLButtonElement | null>(null)
   const retryButtonRef = useRef<HTMLButtonElement | null>(null)
+  const removeWorkspaceRef = useRef<HTMLButtonElement | null>(null)
+  const confirmCancelRef = useRef<HTMLButtonElement | null>(null)
+  const wasConfirmingDeleteRef = useRef(false)
   const pendingRemoveFocusRef = useRef<string | null>(null)
   const pickerWasOpenRef = useRef(false)
   const focusedEditorRef = useRef<WorkspaceFoldersEditor | null>(null)
@@ -117,6 +120,7 @@ export function WorkspaceFoldersDialog({
   const [hydrated, setHydrated] = useState(false)
   const [validationCode, setValidationCode] = useState<WorkspaceFoldersClientErrorCode | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
 
   const editor = snapshot.editor
@@ -124,12 +128,18 @@ export function WorkspaceFoldersDialog({
   const busy = snapshot.saving || snapshot.deleting || pickerOpen
   const errorCode = validationCode ?? snapshot.saveError ?? snapshot.deleteError
   const activeView = editor === null ? undefined : snapshot.views[editor.workspaceId]
-  const formReady = editor !== null && hydrated && snapshot.phase === 'ready' && activeView !== undefined
+  const formVisible = editor !== null && hydrated && activeView !== undefined && snapshot.phase !== 'error'
+  const formReady = formVisible && snapshot.phase === 'ready'
+  const folderControlsDisabled = busy || snapshot.phase !== 'ready'
   const missing = editor !== null && hydrated && snapshot.phase === 'ready' && activeView === undefined
   const policyActive = editor !== null && isWorkspaceFolderPolicyActive(folders, primaryPath, editor.anchorPath)
   const hintKey = folders.length === 0
     ? 'workspaceFolders.hintEmpty'
     : policyActive ? 'workspaceFolders.hintManaged' : 'workspaceFolders.hintDefault'
+  const clearDeleteConfirmation = (): void => {
+    setConfirmingDelete(false)
+    setStatusMessage(current => current === t('workspaceFolders.confirmRemoveWorkspaceAnnouncement') ? '' : current)
+  }
 
   useEffect(() => {
     if (editor === null) {
@@ -139,6 +149,7 @@ export function WorkspaceFoldersDialog({
       setHydrated(false)
       setValidationCode(null)
       setPickerOpen(false)
+      setConfirmingDelete(false)
       setStatusMessage('')
       pendingRemoveFocusRef.current = null
       focusedEditorRef.current = null
@@ -150,20 +161,50 @@ export function WorkspaceFoldersDialog({
     setHydrated(false)
     setValidationCode(null)
     setPickerOpen(false)
+    setConfirmingDelete(false)
     setStatusMessage('')
     pendingRemoveFocusRef.current = null
   }, [editor])
 
   useEffect(() => {
-    if (editor === null || hydrated || snapshot.phase !== 'ready') return
+    if (snapshot.phase !== 'ready' || snapshot.deleteError !== null) clearDeleteConfirmation()
+  }, [snapshot.phase, snapshot.deleteError])
+
+  useEffect(() => {
+    if (editor === null || snapshot.phase === 'error') return
     const view = snapshot.views[editor.workspaceId]
-    if (view !== undefined) {
-      setTitle(editor.title)
-      setFolders(emptyDraftFolders(view))
-      setPrimaryPath(view.primaryPath)
+    if (view === undefined) {
+      if (snapshot.phase === 'ready' && !hydrated) setHydrated(true)
+      return
     }
+    if (hydrated && snapshot.phase !== 'ready') return
+    if (!hydrated) setTitle(editor.title)
+    setFolders(emptyDraftFolders(view))
+    setPrimaryPath(view.primaryPath)
     setHydrated(true)
   }, [editor, hydrated, snapshot.phase, snapshot.views])
+
+  useEffect(() => {
+    if (confirmingDelete) {
+      wasConfirmingDeleteRef.current = true
+      confirmCancelRef.current?.focus({ preventScroll: true })
+      return
+    }
+    if (!wasConfirmingDeleteRef.current) return
+    wasConfirmingDeleteRef.current = false
+    if (document.activeElement === null || document.activeElement === document.body) {
+      removeWorkspaceRef.current?.focus({ preventScroll: true })
+    }
+  }, [confirmingDelete])
+
+  useEffect(() => {
+    if (snapshot.deleting || snapshot.deleteError === null) return
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    const active = document.activeElement
+    if (active !== null && active !== document.body && dialog.contains(active)) return
+    removeWorkspaceRef.current?.focus({ preventScroll: true })
+  }, [snapshot.deleting, snapshot.deleteError])
 
   useEffect(() => {
     if (!open) return
@@ -197,6 +238,10 @@ export function WorkspaceFoldersDialog({
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
+        if (confirmingDelete) {
+          clearDeleteConfirmation()
+          return
+        }
         if (!busy) service.closeEditor()
         return
       }
@@ -216,7 +261,7 @@ export function WorkspaceFoldersDialog({
     }
     document.addEventListener('keydown', onKeyDown)
     return () => { document.removeEventListener('keydown', onKeyDown) }
-  }, [busy, editor, open, pickerOpen, service])
+  }, [busy, confirmingDelete, editor, open, pickerOpen, service])
 
   useEffect(() => {
     const pendingPath = pendingRemoveFocusRef.current
@@ -243,6 +288,7 @@ export function WorkspaceFoldersDialog({
   }
 
   const changeAccess = (key: string, access: WorkspaceFolderAccess): void => {
+    clearDeleteConfirmation()
     setFolders(current => current.map(folder => {
       if (folder.key !== key) return folder
       return { ...folder, access: folder.path === primaryPath ? 'read-write' : access }
@@ -253,6 +299,7 @@ export function WorkspaceFoldersDialog({
   const choosePrimary = (path: string): void => {
     const chosen = folders.find(folder => folder.path === path)
     if (chosen === undefined) return
+    clearDeleteConfirmation()
     setPrimaryPath(path)
     setFolders(current => current.map(folder => (
       folder.path === path ? { ...folder, access: 'read-write' } : folder
@@ -266,6 +313,7 @@ export function WorkspaceFoldersDialog({
     const removed = folders.find(folder => folder.key === key)
     const remaining = folders.filter(folder => folder.key !== key)
     if (removed === undefined) return
+    clearDeleteConfirmation()
     const wasPrimary = primaryPath === removed.path
     const newPrimary = wasPrimary ? remaining[0] : undefined
     pendingRemoveFocusRef.current = remaining[Math.min(Math.max(removedIndex, 0), remaining.length - 1)]?.path ?? ''
@@ -295,6 +343,7 @@ export function WorkspaceFoldersDialog({
       return
     }
     const name = folderNameOf(picked)
+    clearDeleteConfirmation()
     setFolders(current => [...current, {
       key: nextFolderKey(),
       path: picked,
@@ -310,7 +359,8 @@ export function WorkspaceFoldersDialog({
   }, [])
 
   const addFolder = (): void => {
-    if (busy) return
+    if (busy || snapshot.phase !== 'ready') return
+    clearDeleteConfirmation()
     setValidationCode(null)
     if (folders.length >= WORKSPACE_FOLDER_LIMIT) {
       setValidationCode('too-many-folders')
@@ -325,6 +375,7 @@ export function WorkspaceFoldersDialog({
 
   const save = async (): Promise<void> => {
     if (editor === null || busy || !formReady) return
+    clearDeleteConfirmation()
     setValidationCode(null)
     const trimmedTitle = title.trim()
     if (trimmedTitle === '') {
@@ -343,12 +394,20 @@ export function WorkspaceFoldersDialog({
     if (!busy) service.closeEditor()
   }
 
+  const dismiss = (): void => {
+    if (confirmingDelete) {
+      clearDeleteConfirmation()
+      return
+    }
+    close()
+  }
+
   if (editor === null) return null
 
   return (
     <Portal>
       <div className="damping-modal-root damping-workspace-folders-root" role="presentation" data-state="open">
-        <div className="damping-modal-mask" aria-hidden="true" onClick={close} />
+        <div className="damping-modal-mask" aria-hidden="true" onClick={dismiss} />
         <div
           ref={dialogRef}
           className="damping-modal-dialog damping-workspace-folders-dialog"
@@ -356,7 +415,7 @@ export function WorkspaceFoldersDialog({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
-          aria-busy={busy || undefined}
+          aria-busy={busy || snapshot.phase === 'loading' || undefined}
           inert={pickerOpen || undefined}
           tabIndex={-1}
         >
@@ -369,7 +428,7 @@ export function WorkspaceFoldersDialog({
                 aria-label={t('workspaceFolders.close')}
                 title={t('workspaceFolders.close')}
                 disabled={busy}
-                onClick={close}
+                onClick={dismiss}
               >
                 <CloseIcon />
               </button>
@@ -400,7 +459,7 @@ export function WorkspaceFoldersDialog({
                   <span>{t('workspaceFolders.folderMissing')}</span>
                 </div>
               )}
-              {formReady && (
+              {formVisible && (
                 <>
                   <label className="damping-workspace-folders-label" htmlFor={titleInputId}>
                     {t('workspaceFolders.workspaceName')}
@@ -415,6 +474,7 @@ export function WorkspaceFoldersDialog({
                     disabled={busy}
                     aria-invalid={validationCode === 'invalid-title' || validationCode === 'duplicate-title' || snapshot.saveError === 'invalid-title' || snapshot.saveError === 'duplicate-title' || undefined}
                     onChange={(event) => {
+                      clearDeleteConfirmation()
                       setTitle(event.target.value)
                       setValidationCode(null)
                     }}
@@ -454,7 +514,7 @@ export function WorkspaceFoldersDialog({
                                 type="radio"
                                 name={radioName}
                                 checked={primary}
-                                disabled={busy}
+                                disabled={folderControlsDisabled}
                                 aria-label={t('workspaceFolders.setPrimaryAria', { name: folder.name })}
                                 onChange={() => { choosePrimary(folder.path) }}
                               />
@@ -478,7 +538,7 @@ export function WorkspaceFoldersDialog({
                                   <select
                                     className="damping-workspace-folders-access"
                                     value={folder.access}
-                                    disabled={busy}
+                                    disabled={folderControlsDisabled}
                                     aria-label={t('workspaceFolders.permissionAria', { name: folder.name })}
                                     onChange={(event) => {
                                       const access = event.target.value
@@ -502,7 +562,7 @@ export function WorkspaceFoldersDialog({
                               data-folder-path={folder.path}
                               aria-label={t('workspaceFolders.removeAria', { name: folder.name })}
                               title={t('workspaceFolders.removeAria', { name: folder.name })}
-                              disabled={busy}
+                              disabled={folderControlsDisabled}
                               onClick={() => { removeFolder(folder.key) }}
                             >
                               <CloseIcon />
@@ -517,7 +577,7 @@ export function WorkspaceFoldersDialog({
                     ref={addButtonRef}
                     type="button"
                     className={`damping-workspace-folders-add${folders.length === 0 ? ' damping-workspace-folders-add--empty' : ''}`}
-                    disabled={busy}
+                    disabled={folderControlsDisabled}
                     aria-busy={pickerOpen || undefined}
                     onClick={addFolder}
                   >
@@ -553,7 +613,7 @@ export function WorkspaceFoldersDialog({
               <p id={descriptionId} className="damping-workspace-folders-hint">
                 {t(hintKey)}
               </p>
-              {errorCode !== null && (formReady || snapshot.deleteError === errorCode) && (
+              {errorCode !== null && (formVisible || snapshot.deleteError === errorCode) && (
                 <div className="damping-modal-error damping-workspace-folders-error" role="alert">
                   {errorMessage(t, errorCode)}
                 </div>
@@ -561,36 +621,69 @@ export function WorkspaceFoldersDialog({
             </div>
           </div>
           <div className="damping-modal-footer damping-workspace-folders-footer">
-            <button
-              type="button"
-              className="damping-modal-button damping-workspace-folders-remove-workspace"
-              title={t('workspaceFolders.removeWorkspaceHint')}
-              disabled={busy}
-              onClick={() => {
-                setValidationCode(null)
-                setStatusMessage('')
-                void service.deleteEditor()
-              }}
-            >
-              {t(snapshot.deleting ? 'workspaceFolders.removingWorkspace' : 'workspaceFolders.removeWorkspace')}
-            </button>
-            <button
-              type="button"
-              className="damping-modal-button damping-modal-button--outline"
-              disabled={busy}
-              onClick={close}
-            >
-              {t('workspaceFolders.cancel')}
-            </button>
-            <button
-              type="button"
-              className="damping-modal-button damping-modal-button--primary"
-              disabled={busy || !formReady}
-              aria-busy={snapshot.saving || undefined}
-              onClick={() => { void save() }}
-            >
-              {t(snapshot.saving ? 'workspaceFolders.saving' : 'workspaceFolders.save')}
-            </button>
+            {confirmingDelete
+              ? (
+                <div className="damping-workspace-folders-confirm">
+                  <button
+                    ref={confirmCancelRef}
+                    type="button"
+                    className="damping-modal-button damping-modal-button--outline"
+                    disabled={busy}
+                    onClick={clearDeleteConfirmation}
+                  >
+                    {t('workspaceFolders.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="damping-modal-button damping-workspace-folders-remove-workspace damping-workspace-folders-remove-workspace--confirm"
+                    title={t('workspaceFolders.confirmRemoveWorkspaceHint')}
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmingDelete(false)
+                      setValidationCode(null)
+                      setStatusMessage('')
+                      void service.deleteEditor()
+                    }}
+                  >
+                    {t(snapshot.deleting ? 'workspaceFolders.removingWorkspace' : 'workspaceFolders.confirmRemoveWorkspace')}
+                  </button>
+                </div>
+              )
+              : (
+                <>
+                  <button
+                    ref={removeWorkspaceRef}
+                    type="button"
+                    className="damping-modal-button damping-workspace-folders-remove-workspace"
+                    title={t('workspaceFolders.removeWorkspaceHint')}
+                    disabled={busy || !formReady}
+                    onClick={() => {
+                      setValidationCode(null)
+                      setStatusMessage(t('workspaceFolders.confirmRemoveWorkspaceAnnouncement'))
+                      setConfirmingDelete(true)
+                    }}
+                  >
+                    {t(snapshot.deleting ? 'workspaceFolders.removingWorkspace' : 'workspaceFolders.removeWorkspace')}
+                  </button>
+                  <button
+                    type="button"
+                    className="damping-modal-button damping-modal-button--outline"
+                    disabled={busy}
+                    onClick={close}
+                  >
+                    {t('workspaceFolders.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="damping-modal-button damping-modal-button--primary"
+                    disabled={busy || !formReady}
+                    aria-busy={snapshot.saving || undefined}
+                    onClick={() => { void save() }}
+                  >
+                    {t(snapshot.saving ? 'workspaceFolders.saving' : 'workspaceFolders.save')}
+                  </button>
+                </>
+              )}
           </div>
         </div>
         {renderFactorySlot?.('directory.browser', {
