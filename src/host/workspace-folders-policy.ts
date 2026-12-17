@@ -1,10 +1,14 @@
 import { resolve as resolvePath } from 'node:path'
 import { accessAllowsWrite } from '../core/workspace-folders.js'
 import {
+  WORKSPACE_FOLDER_DENIED_CODE,
+  WORKSPACE_FOLDER_DENIED_NAME,
   activeWorkspaceFoldersForSession,
   createWorkspaceFolderGuard,
+  toolRequirement,
   workspaceFoldersPromptText,
   type FolderGuardSessionLike,
+  type WorkspaceFolderDenial,
   type WorkspaceFolderGuardExecution,
 } from './workspace-folders-guard.js'
 import type {
@@ -23,6 +27,15 @@ interface AgentsFace {
 interface WorkingDirectoryFace {
   get(session: FolderGuardSessionLike): string
   set(agent: PolicyAgentLike, path: string, signal?: AbortSignal): Promise<string>
+  ensure?(agent: PolicyAgentLike, signal?: AbortSignal): Promise<string>
+}
+
+interface ToolsGuardFace {
+  guard?(guard: (execution: WorkspaceFolderGuardExecution) => WorkspaceFolderDenial | undefined): () => void
+}
+
+interface GuardedToolExecution extends WorkspaceFolderGuardExecution {
+  readonly signal?: AbortSignal
 }
 
 interface SandboxPolicyFace {
@@ -102,6 +115,13 @@ function isBlankSession(session: FolderGuardSessionLike): boolean {
   return !messages.some(message => message.role === 'user')
 }
 
+function folderDenial(reason: string): WorkspaceFolderDenial {
+  return {
+    reason,
+    info: { name: WORKSPACE_FOLDER_DENIED_NAME, code: WORKSPACE_FOLDER_DENIED_CODE },
+  }
+}
+
 function ownEffect(scope: WorkspaceFoldersPolicyScope, callback: () => void | (() => void), label: string): void {
   if (typeof scope.effect === 'function') scope.effect(callback, label)
   else callback()
@@ -138,19 +158,68 @@ export function applyWorkspaceFoldersPolicy(
     },
   })
 
+  let storageFailureLogged = false
+  const warnStorageFailure = (): void => {
+    if (storageFailureLogged) return
+    storageFailureLogged = true
+    logger?.warn('dsh-damping: workspace folder policy storage could not be loaded; guarded tools are denied until it can be read')
+  }
   register('tools/pre-execute', async (execution, next) => {
+    const current = execution as GuardedToolExecution
+    const covered = toolRequirement(current.name, current.arguments) !== undefined
     try {
       await store.ensureLoaded()
+      storageFailureLogged = false
     } catch {
-      logger?.warn('dsh-damping: workspace folder policy storage could not be loaded; file tool checks are inactive')
-      return (next as () => Promise<PreToolDecision>)()
+      warnStorageFailure()
+      if (!covered) return (next as () => Promise<PreToolDecision>)()
+      return {
+        kind: 'deny',
+        reason: 'Workspace folder permissions are unavailable because the saved folder configuration could not be loaded.',
+        info: { name: WORKSPACE_FOLDER_DENIED_NAME, code: WORKSPACE_FOLDER_DENIED_CODE },
+      } satisfies PreToolDecision
     }
-    const denial = guard(execution as unknown as WorkspaceFolderGuardExecution)
+    const agent = current.agent
+    const session = agent?.session
+    const workingDirectory = workingDirectoryOf()
+    if (covered && agent !== undefined && session !== undefined && typeof workingDirectory?.ensure === 'function') {
+      const active = activeWorkspaceFoldersForSession(session, registry, store, {
+        workingDirectory: { get: currentSession => workingDirectory.get(currentSession) },
+      })
+      if (active !== undefined) {
+        try {
+          await workingDirectory.ensure(agent, current.signal)
+        } catch {
+          const failure = folderDenial('Workspace folder permissions could not verify the session working directory.')
+          return { kind: 'deny', reason: failure.reason, info: failure.info } satisfies PreToolDecision
+        }
+      }
+    }
+    const denial = guard(current)
     if (denial !== undefined) {
       return { kind: 'deny', reason: denial.reason, info: denial.info } satisfies PreToolDecision
     }
     return (next as () => Promise<PreToolDecision>)()
   }, { global: true })
+
+  const registerToolGuard = (guardScope: WorkspaceFoldersPolicyScope): void => {
+    const tools = serviceOf<ToolsGuardFace>(guardScope, 'tools')
+    if (tools === undefined) return
+    const registerGuard = tools.guard
+    if (typeof registerGuard !== 'function') return
+    ownEffect(guardScope, () => registerGuard.call(tools, (execution) => {
+      if (toolRequirement(execution.name, execution.arguments) === undefined) return undefined
+      if (!store.isLoaded) {
+        return folderDenial('Workspace folder permissions are unavailable because the saved folder configuration could not be loaded.')
+      }
+      return guard(execution)
+    }), 'dsh-damping: workspace folder guard')
+  }
+  if (typeof scope.inject === 'function') {
+    scope.inject(['tools'], registerToolGuard)
+  } else {
+    registerToolGuard(scope)
+  }
 
   const grants = new Map<PolicyAgentLike, GrantState>()
   const disposeGrants = (agent: PolicyAgentLike): void => {
@@ -229,8 +298,9 @@ export function applyWorkspaceFoldersPolicy(
     if (agent === undefined) return undefined
     try {
       await store.ensureLoaded()
+      storageFailureLogged = false
     } catch {
-      logger?.warn('dsh-damping: workspace folder policy storage could not be loaded for a new session')
+      warnStorageFailure()
       return undefined
     }
     try {
@@ -256,7 +326,7 @@ export function applyWorkspaceFoldersPolicy(
     for (const agent of agents.list()) safeSyncGrants(agent)
   }
   void store.ensureLoaded().then(seedLoadedAgents).catch(() => {
-    logger?.warn('dsh-damping: workspace folder policy storage could not be loaded')
+    warnStorageFailure()
   })
 
   ownEffect(scope, () => () => {

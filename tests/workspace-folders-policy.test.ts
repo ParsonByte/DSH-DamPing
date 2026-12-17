@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { FolderGuardSessionLike } from '../src/host/workspace-folders-guard'
@@ -58,13 +58,20 @@ async function setup(root: string) {
   return { anchor, anchor2, ro, wo, rw, workspaces, registry, store }
 }
 
-function makeScope(registry: WorkspaceRegistryLike, agentList: TestAgent[]) {
+function makeScope(
+  registry: WorkspaceRegistryLike,
+  agentList: TestAgent[],
+  overrides: Record<string, unknown> = {},
+) {
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
   const cleanups: Array<() => void> = []
   const logs: string[] = []
   const setCalls: Array<{ sessionId: string; path: string }> = []
   const grantCalls: Array<{ sessionId: string; directory: string }> = []
+  let ensureCalls = 0
   let disposedGrants = 0
+  let guardDisposed = 0
+  let toolGuard: ((execution: { name: string; arguments: unknown; agent?: TestAgent }) => unknown) | undefined
   let promptDisposed = 0
   let promptEntry: PromptContextEntry | undefined
   const cwd = new Map<string, string>()
@@ -77,6 +84,19 @@ function makeScope(registry: WorkspaceRegistryLike, agentList: TestAgent[]) {
         setCalls.push({ sessionId: agent.session.id, path })
         cwd.set(agent.session.id, path)
         return path
+      },
+      ensure: async (agent: TestAgent) => {
+        ensureCalls += 1
+        return cwd.get(agent.session.id) ?? agent.session.header?.cwd ?? ''
+      },
+    },
+    tools: {
+      guard: (guard: (execution: { name: string; arguments: unknown; agent?: TestAgent }) => unknown) => {
+        toolGuard = guard
+        return () => {
+          toolGuard = undefined
+          guardDisposed += 1
+        }
       },
     },
     sandboxPolicy: {
@@ -92,6 +112,7 @@ function makeScope(registry: WorkspaceRegistryLike, agentList: TestAgent[]) {
         return () => { promptDisposed += 1 }
       },
     },
+    ...overrides,
   }
   const scope: WorkspaceFoldersPolicyScope = {
     get: name => services[name],
@@ -112,6 +133,9 @@ function makeScope(registry: WorkspaceRegistryLike, agentList: TestAgent[]) {
     logs,
     setCalls,
     grantCalls,
+    ensureCalls: () => ensureCalls,
+    toolGuard: () => toolGuard,
+    guardDisposed: () => guardDisposed,
     disposedGrants: () => disposedGrants,
     promptDisposed: () => promptDisposed,
     promptEntry: () => promptEntry,
@@ -238,6 +262,157 @@ test('policy initialization tolerates missing optional services', async () => {
     }
     assert.doesNotThrow(() => { applyWorkspaceFoldersPolicy(scope, store) })
     await store.ensureLoaded()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('guarded tools are denied, and the failure is logged once, when workspace folder storage is unreadable', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'damping-workspace-folders-policy-')))
+  try {
+    const anchor = join(root, 'anchor')
+    const allowed = join(root, 'allowed')
+    await mkdir(anchor)
+    await mkdir(allowed)
+    await mkdir(join(root, 'state'))
+    const file = join(root, 'state', 'workspace-folders.json')
+    await writeFile(file, '{broken')
+    const workspace: WorkspaceLike = { id: 'ws-1', path: anchor, title: 'Project', sessionIds: ['s1'] }
+    const registry: WorkspaceRegistryLike = {
+      list: () => [workspace],
+      get: id => id === workspace.id ? workspace : undefined,
+    }
+    const store = new WorkspaceFoldersStore(file)
+    const agent: TestAgent = { session: session('s1', { cwd: allowed }) }
+    const fake = makeScope(registry, [agent])
+    applyWorkspaceFoldersPolicy(fake.scope, store)
+    await store.ensureLoaded().catch(() => {})
+    const preExecute = fake.handlers.get('tools/pre-execute') as (
+      execution: { name: string; arguments: unknown; agent: TestAgent },
+      next: () => Promise<{ kind: string }>,
+    ) => Promise<{ kind: string; info?: { code?: string } }>
+    const decision = await preExecute(
+      { name: 'write', arguments: { file_path: join(allowed, 'x.txt') }, agent },
+      async () => ({ kind: 'allow' }),
+    )
+    assert.equal(decision.kind, 'deny')
+    assert.equal(decision.info?.code, 'DAMPING_WORKSPACE_FOLDER_DENIED')
+    let nextCalls = 0
+    const unguarded = await preExecute(
+      { name: 'web_search', arguments: { queries: ['x'] }, agent },
+      async () => {
+        nextCalls += 1
+        return { kind: 'allow' }
+      },
+    )
+    assert.equal(unguarded.kind, 'allow')
+    assert.equal(nextCalls, 1)
+    const logged = fake.logs.length
+    await preExecute(
+      { name: 'write', arguments: { file_path: join(allowed, 'x.txt') }, agent },
+      async () => ({ kind: 'allow' }),
+    )
+    assert.equal(fake.logs.length, logged)
+    const guard = fake.toolGuard()
+    assert.ok(guard)
+    const guarded = guard({ name: 'write', arguments: { file_path: join(allowed, 'x.txt') }, agent }) as
+      | { info?: { code?: string } }
+      | undefined
+    assert.equal(guarded?.info?.code, 'DAMPING_WORKSPACE_FOLDER_DENIED')
+    for (const dispose of fake.cleanups) dispose()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the monotonic tool guard mirrors the folder decision and pre-execute ensures the working directory first', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'damping-workspace-folders-policy-')))
+  try {
+    const { ro, rw, registry, store } = await setup(root)
+    const agent: TestAgent = { session: session('s1', { cwd: join(root, 'anchor') }) }
+    const fake = makeScope(registry, [agent])
+    applyWorkspaceFoldersPolicy(fake.scope, store)
+    await store.ensureLoaded()
+    await Promise.resolve()
+    const guard = fake.toolGuard()
+    assert.ok(guard)
+    const guarded = guard({ name: 'write', arguments: { file_path: join(ro, 'x.txt') }, agent }) as
+      | { info?: { code?: string } }
+      | undefined
+    assert.equal(guarded?.info?.code, 'DAMPING_WORKSPACE_FOLDER_DENIED')
+    assert.equal(guard({ name: 'web_search', arguments: {}, agent }), undefined)
+    const preExecute = fake.handlers.get('tools/pre-execute') as (
+      execution: { name: string; arguments: unknown; agent: TestAgent },
+      next: () => Promise<{ kind: string }>,
+    ) => Promise<{ kind: string }>
+    const before = fake.ensureCalls()
+    assert.equal((await preExecute(
+      { name: 'read', arguments: { file_path: join(ro, 'x.txt') }, agent },
+      async () => ({ kind: 'allow' }),
+    )).kind, 'allow')
+    assert.equal(fake.ensureCalls(), before + 1)
+    await preExecute(
+      { name: 'web_search', arguments: {}, agent },
+      async () => ({ kind: 'allow' }),
+    )
+    assert.equal(fake.ensureCalls(), before + 1)
+    for (const dispose of fake.cleanups) dispose()
+    assert.equal(fake.guardDisposed(), 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('relative paths use the working directory restored by ensure when the old directory disappeared', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'damping-workspace-folders-policy-')))
+  try {
+    const anchor = join(root, 'anchor')
+    const rw = join(root, 'rw')
+    const other = join(root, 'other')
+    await mkdir(anchor)
+    await mkdir(rw)
+    await mkdir(other)
+    const workspace: WorkspaceLike = { id: 'ws-1', path: anchor, title: 'Project', sessionIds: ['s1'] }
+    const registry: WorkspaceRegistryLike = {
+      list: () => [workspace],
+      get: id => id === workspace.id ? workspace : undefined,
+    }
+    const store = new WorkspaceFoldersStore(join(root, 'state', 'workspace-folders.json'))
+    await store.save({
+      workspaceId: 'ws-1',
+      folders: [
+        { path: rw, access: 'read-write' },
+        { path: other, access: 'read-only' },
+      ],
+      primaryPath: rw,
+    }, registry)
+    await rm(rw, { recursive: true })
+    const agent: TestAgent = { session: session('s1', { cwd: anchor }) }
+    let current = rw
+    const fake = makeScope(registry, [agent], {
+      workingDirectory: {
+        get: () => current,
+        set: async () => current,
+        ensure: async () => {
+          current = anchor
+          return current
+        },
+      },
+    })
+    applyWorkspaceFoldersPolicy(fake.scope, store)
+    await store.ensureLoaded()
+    await Promise.resolve()
+    const preExecute = fake.handlers.get('tools/pre-execute') as (
+      execution: { name: string; arguments: unknown; agent: TestAgent },
+      next: () => Promise<{ kind: string }>,
+    ) => Promise<{ kind: string; info?: { code?: string } }>
+    const decision = await preExecute(
+      { name: 'write', arguments: { file_path: 'x.txt' }, agent },
+      async () => ({ kind: 'allow' }),
+    )
+    assert.equal(decision.kind, 'deny')
+    assert.equal(decision.info?.code, 'DAMPING_WORKSPACE_FOLDER_DENIED')
+    for (const dispose of fake.cleanups) dispose()
   } finally {
     await rm(root, { recursive: true, force: true })
   }
