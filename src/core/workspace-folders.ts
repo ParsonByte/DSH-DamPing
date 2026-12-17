@@ -1,6 +1,6 @@
 export const WORKSPACE_FOLDERS_ROUTE = '/api/dsh-damping/workspace-folders'
 export const WORKSPACE_FOLDER_LIMIT = 24
-export const WORKSPACE_FOLDERS_MAX_BODY_BYTES = 64 * 1024
+export const WORKSPACE_FOLDERS_MAX_BODY_BYTES = 256 * 1024
 export const WORKSPACE_FOLDER_PATH_MAX = 4096
 export const WORKSPACE_FOLDERS_WORKSPACE_ID_MAX = 200
 

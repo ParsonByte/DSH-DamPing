@@ -9,9 +9,16 @@ import {
   isWorkspaceFolderPolicyActive,
   makeWorkspaceFoldersView,
   parseWorkspaceFoldersSnapshot,
+  WORKSPACE_FOLDER_LIMIT,
+  WORKSPACE_FOLDER_PATH_MAX,
+  WORKSPACE_FOLDERS_MAX_BODY_BYTES,
   workspaceFolderPathKey,
   type WorkspaceFoldersSnapshot,
 } from '../src/core/workspace-folders'
+
+test('the request body cap accommodates the largest accepted folder list', () => {
+  assert.ok(WORKSPACE_FOLDERS_MAX_BODY_BYTES >= WORKSPACE_FOLDER_LIMIT * (WORKSPACE_FOLDER_PATH_MAX + 64) + 256)
+})
 
 test('workspace folder access helpers map read-only, write-only, and read-write explicitly', () => {
   assert.equal(isWorkspaceFolderAccess('read-only'), true)
