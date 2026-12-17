@@ -203,3 +203,38 @@ export function UndoIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+export function FolderIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.1 4.4c0-.8.6-1.4 1.4-1.4h2.7l1.3 1.5h4.9c.8 0 1.4.6 1.4 1.4v5.7c0 .8-.6 1.4-1.4 1.4H3.5c-.8 0-1.4-.6-1.4-1.4V4.4Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function FolderPlusIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.1 4.4c0-.8.6-1.4 1.4-1.4h2.7l1.3 1.5h4.9c.8 0 1.4.6 1.4 1.4v5.7c0 .8-.6 1.4-1.4 1.4H3.5c-.8 0-1.4-.6-1.4-1.4V4.4Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M8 6.8v4M6 8.8h4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function PrimaryStarIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="m8 2.3 1.7 3.5 3.9.5-2.8 2.8.7 3.9L8 11.2 4.5 13l.7-3.9-2.8-2.8 3.9-.5L8 2.3Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function LockIcon({ className }: IconProps) {
+  return (
+    <svg className={className} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="3.2" y="7" width="9.6" height="6.3" rx="1.7" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+      <circle cx="8" cy="10.1" r="0.8" fill="currentColor" />
+    </svg>
+  )
+}
