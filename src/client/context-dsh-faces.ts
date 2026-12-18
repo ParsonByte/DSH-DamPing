@@ -373,12 +373,16 @@ export function openResourceVia(ctx: ClientCtx): ((address: string, options?: Si
   }
 }
 
-export function openSessionVia(ctx: ClientCtx, id: string): void {
+export function openSessionVia(ctx: ClientCtx, id: string): boolean {
   try {
     const workspace = asRecord(ctx.get('uiWorkspace'))
     const open = workspace?.openSession
-    if (typeof open === 'function') open.call(workspace, id)
+    if (typeof open === 'function') {
+      open.call(workspace, id)
+      return true
+    }
   } catch {}
+  return false
 }
 
 export const CONTEXT_VIEW_ID = 'context'

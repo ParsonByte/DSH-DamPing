@@ -25,6 +25,8 @@ import { watchProactiveCompaction } from './proactive-compaction.js'
 import { watchCompactionProtection } from './compaction-protection.js'
 import { watchPromptOptimize } from './prompt-optimize.js'
 import { watchRecap } from './recap.js'
+import { watchHandoff } from './handoff-command.js'
+import { HandoffNoteStore, resolveHandoffNotesDir } from './handoff-notes.js'
 import { watchBtwSidePolicy } from './btw-side-policy.js'
 import { watchStepIdentity } from './step-identity.js'
 import { watchSkillCatalog } from './skills.js'
@@ -104,9 +106,11 @@ export function applyContextHost(ctx: Context, config: Config = {}): void {
   overview = watchOverviewRoute(ctx, pricing, backfill, { cache })
   watchPromptInjection(ctx, config)
   watchProactiveCompaction(ctx, config)
-  watchCompactionProtection(ctx, config)
+  const handoffNotes = new HandoffNoteStore(resolveHandoffNotesDir())
+  watchCompactionProtection(ctx, config, { notes: handoffNotes })
   watchPromptOptimize(ctx)
   watchRecap(ctx)
+  watchHandoff(ctx, { notes: handoffNotes })
   watchBtwSidePolicy(ctx)
 }
 

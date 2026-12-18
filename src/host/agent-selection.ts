@@ -5,7 +5,7 @@ export interface ModelSelectionLike {
 }
 
 export interface AgentLike {
-  readonly session?: { readonly id?: string }
+  readonly session?: { readonly id?: string; readonly header?: { readonly cwd?: unknown } }
   readonly id?: string
   readonly model?: { current?(): ModelSelectionLike | undefined }
   readonly options?: ModelSelectionLike

@@ -7,7 +7,7 @@ import {
   missingStructuredSummaryFields,
   STRUCTURED_SUMMARY_INSTRUCTION,
 } from '../core/compaction-guards.js'
-import { HandoffNoteStore, resolveHandoffNotesDir } from './handoff-notes.js'
+import { HandoffNoteLimitError, HandoffNoteStore, resolveHandoffNotesDir } from './handoff-notes.js'
 import { readLiveChoice } from './live-config.js'
 
 export interface CompactionProtectionOptions {
@@ -128,6 +128,12 @@ interface ProtectionScope {
   on(
     name: 'session/event',
     listener: (session: SessionLike, event: unknown) => void,
+    options?: { readonly global?: boolean },
+  ): () => void
+  on(
+    name: 'session/created',
+    listener: (session: SessionLike) => void,
+    options?: { readonly global?: boolean },
   ): () => void
   on(
     name: 'llm/stream',
@@ -422,11 +428,13 @@ export function watchCompactionProtection(
 
     for (const agent of scope.agents.list()) void seedSession(agent.session)
 
+    // Session-scoped event carriers do not reach a root plugin without the global option.
+    scope.on('session/created', (session) => { void seedSession(session) }, { global: true })
     scope.on('session/event', (session, event) => {
       rememberConstraints(session, event)
       if (!seeded.has(session)) void seedSession(session)
       else if (!notes.has(session) && !notesLoading.has(session)) void ensureNotes(session)
-    })
+    }, { global: true })
 
     scope.on('llm/stream', (requestOptions, next) => {
       if (requestOptions.purpose !== 'compaction' || readStructured() !== 'on') return next()
@@ -477,7 +485,7 @@ export function watchCompactionProtection(
       replacement: 'Handoff notes updated.',
       text: ({ session }) => {
         if (session === undefined) return ''
-        const items = notes.get(session) ?? []
+        const items = store.peek?.(session.id)?.notes ?? notes.get(session) ?? []
         if (items.length === 0) return ''
         return ['Handoff notes saved for this session:', ...items.map(item => `- ${item}`)].join('\n')
       },
@@ -545,14 +553,15 @@ export function watchCompactionProtection(
         const note = noteArgOf(args)
         const agent = exec.agent
         if (agent === undefined) throw new Error('write_handoff_note requires an active agent session')
-        await ensureNotes(agent.session)
-        const current = notes.get(agent.session) ?? []
-        if (current.includes(note)) return `Handoff note already saved (${current.length} total).`
-        if (current.length >= 20) throw new Error('handoff notes are limited to 20 entries')
-        const next = [...current, note]
-        await store.save(agent.session.id, next)
-        notes.set(agent.session, next)
-        return `Handoff note saved (${next.length} total).`
+        try {
+          const result = await store.appendNote(agent.session.id, note, 20)
+          notes.set(agent.session, [...result.state.notes])
+          if (!result.added) return `Handoff note already saved (${result.state.notes.length} total).`
+          return `Handoff note saved (${result.state.notes.length} total).`
+        } catch (error) {
+          if (error instanceof HandoffNoteLimitError) throw new Error('handoff notes are limited to 20 entries')
+          throw error
+        }
       },
     })
 
@@ -568,8 +577,9 @@ export function watchCompactionProtection(
         if (!hasNoArguments(args)) throw new Error('read_handoff_notes takes no arguments')
         const agent = exec.agent
         if (agent === undefined) throw new Error('read_handoff_notes requires an active agent session')
-        await ensureNotes(agent.session)
-        const current = notes.get(agent.session) ?? []
+        const state = await store.loadState(agent.session.id)
+        notes.set(agent.session, [...state.notes])
+        const current = state.notes
         if (current.length === 0) return 'No handoff notes saved for this session.'
         return current.map((note, index) => `${index + 1}. ${note}`).join('\n')
       },

@@ -12,6 +12,8 @@ import type { BtwCommandController } from './btw-command'
 import { modalStoreOf } from './context-modal-store'
 import { focusRecapComposer } from './recap-command'
 import { recapStoreOf } from './recap-store'
+import { handoffStoreOf } from './handoff-store'
+import { openHandoffResult } from './handoff-command'
 import { watchDesktopFiles } from './context-dsh-faces'
 import { watchHistoryFaces } from './context-history-page'
 import { registerCostRefresh, resetCostRefresh } from './context-cost-refresh'
@@ -25,6 +27,7 @@ import { STYLES } from '../styles/styles'
 import { makeInsightsComposition, makeInsightsOverview, makeInsightsSessions } from '../components/context-insights-panels'
 import { makeContextModal } from '../components/context-modal'
 import { makeRecapModal } from '../components/recap-modal'
+import { makeHandoffResult } from '../components/handoff-result'
 import { makeContextSection } from '../components/context-panel'
 import { makeContextJumpButton } from '../components/context-jump'
 import { makePluginConfigCard } from '../components/settings-card'
@@ -194,6 +197,31 @@ export function applyContextClient(raw: unknown, btw?: BtwCommandController): Co
           }
         } },
       props => h(RecapSurface, props as never),
+    ))
+
+  const HandoffResult = makeHandoffResult(kit.t)
+  const HandoffSurface = styled(props => h(HandoffResult, props as never))
+  ctx.slots.inject('conversation.input.overlay', () =>
+    ctx.slots.register(
+      { name: 'conversation.input.overlay',
+        id: 'handoff-result',
+        order: 30,
+        locale: NS,
+        inject: (sessionId = '') => {
+          const store = handoffStoreOf(sessionId)
+          return {
+            hooks: { handoff: store },
+            handoffActions: {
+              close: () => { store.close() },
+              cancel: () => { store.cancel() },
+              openSession: (newSessionId: string) => {
+                openHandoffResult(ctx, store, newSessionId)
+              },
+            },
+            focusComposer: () => { focusRecapComposer(ctx, sessionId) },
+          }
+        } },
+      props => h(HandoffSurface, props as never),
     ))
 
   const PluginConfigCard = makePluginConfigCard(kit)

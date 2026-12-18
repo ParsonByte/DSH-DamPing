@@ -6870,4 +6870,29 @@ body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select option:check
   .damping-recap-spinner, .damping-recap-skeleton span { animation: none; }
   .damping-recap-icon, .damping-recap-action { transition: none; }
 }
+
+.damping-handoff-result { display: flex; flex-direction: column; gap: 10px; min-width: min(420px, 100%); }
+.damping-data-dialog.damping-handoff-dialog { width: min(520px, 100%); }
+.damping-handoff-result-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.22)); border-radius: 10px; background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, 0.06)); }
+.damping-handoff-result-label { flex: none; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.damping-handoff-result-value { min-width: 0; overflow: hidden; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.damping-handoff-result-note { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }
+.damping-handoff-result-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.damping-handoff-action { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 12px; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.22)); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, 0.06)); color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 12px; line-height: 18px; cursor: pointer; transition: background-color 120ms ease; }
+.damping-handoff-action:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.1)); }
+.damping-handoff-action.is-primary { border-color: transparent; background: var(--dsw-alias-button-info-fill, #3a83f7); color: var(--dsw-alias-label-on-color, #ffffff); }
+.damping-handoff-action.is-primary:hover:not(:disabled) { background: var(--dsw-alias-button-info-hover, #2f70dc); }
+.damping-handoff-action:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #3a83f7); outline-offset: 1px; }
+.damping-handoff-pending-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.damping-handoff-pending-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.damping-handoff-pending-text { color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }
+.damping-handoff-spinner { flex: none; width: 18px; height: 18px; border: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3a83f7) 22%, transparent); border-top-color: var(--dsw-alias-brand-primary, #3a83f7); border-radius: 999px; corner-shape: round; animation: damping-recap-spin 800ms linear infinite; }
+@media (max-width: 640px) {
+  .damping-handoff-result { min-width: 0; }
+  .damping-handoff-result-row { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .damping-handoff-action { transition: none; }
+  .damping-handoff-spinner { animation: none; }
+}
 `

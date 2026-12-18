@@ -34,12 +34,14 @@ export interface DataDialogProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly t: Translate
+  /** Extra class for sizing a particular dialog without changing the shared surface. */
+  readonly dialogClassName?: string
   readonly children: ReactNode
 }
 
 const DIALOG_EXIT_MS = 140
 
-export function DataDialog({ title, subtitle, open, onClose, t, children }: DataDialogProps): ReactNode {
+export function DataDialog({ title, subtitle, open, onClose, t, dialogClassName, children }: DataDialogProps): ReactNode {
   const Portal = usePanelPortal()
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement | null>(null)
@@ -144,7 +146,7 @@ export function DataDialog({ title, subtitle, open, onClose, t, children }: Data
         />
         <div
           ref={dialogRef}
-          className="damping-modal-dialog damping-data-dialog"
+          className={"damping-modal-dialog damping-data-dialog" + (dialogClassName === undefined ? '' : ' ' + dialogClassName)}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}

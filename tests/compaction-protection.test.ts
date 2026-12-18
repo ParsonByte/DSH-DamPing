@@ -50,7 +50,18 @@ function harness(input: { events?: unknown[]; pruner?: { prune: () => number }; 
   const store = {
     dataDir: 'memory',
     load: async (id: string) => [...(saved.get(id) ?? [])],
+    loadState: async (id: string) => ({ notes: [...(saved.get(id) ?? [])] }),
     save: async (id: string, notes: readonly string[]) => { saved.set(id, [...notes]) },
+    saveState: async (id: string, state: { notes: readonly string[] }) => { saved.set(id, [...state.notes]) },
+    appendNote: async (id: string, note: string, maxNotes: number) => {
+      const current = [...(saved.get(id) ?? [])]
+      if (current.includes(note)) return { state: { notes: current }, added: false }
+      if (current.length >= maxNotes) throw new Error('handoff notes are limited to 20 entries')
+      const next = [...current, note]
+      saved.set(id, next)
+      return { state: { notes: next }, added: true }
+    },
+    peek: (id: string) => { const notes = saved.get(id); return notes === undefined ? undefined : { notes: [...notes] } },
   } as unknown as HandoffNoteStore
   const logs = { info: [] as string[], warn: [] as string[] }
   const probeCalls: Array<Record<string, unknown>> = []
@@ -125,7 +136,7 @@ function harness(input: { events?: unknown[]; pruner?: { prune: () => number }; 
       for (const chunk of chunks) yield chunk
     })
   }
-  return { session, agent, events, tools, sections, saved, logs, probeCalls, tool, section, emit, llm, listeners }
+  return { session, agent, events, tools, sections, saved, logs, probeCalls, tool, section, emit, llm, listeners, store }
 }
 
 async function collect(iterable: AsyncIterable<unknown>): Promise<unknown[]> {
@@ -253,4 +264,37 @@ test('history search finds shadowed records and handoff notes persist through th
   const created = await h.tool('new_context').execute({ handoff_note: 'Continue in fresh window.' }, { agent: h.agent, signal })
   assert.match(created, /session-2/)
   assert.deepEqual(h.saved.get('session-2'), ['Resume from step 7.', 'Continue in fresh window.'])
+})
+
+test('a note saved for a fresh session reaches its prompt section without a reload', async () => {
+  const h = harness()
+  await flushMicrotasks()
+  const fresh: TestSession = { id: 'session-2', surface: { replaceGeneration: 0 }, readEvents: async () => [] }
+  assert.equal(h.section('dsh-damping:handoff-notes').text({ session: fresh }), '')
+  await h.store.saveState('session-2', {
+    notes: ['Handoff from the other session'],
+    handoff: { note: 'Handoff from the other session', cursor: 7 },
+  })
+  assert.match(h.section('dsh-damping:handoff-notes').text({ session: fresh }), /Handoff from the other session/)
+})
+
+test('the note tools read the shared handoff store instead of a stale session cache', async () => {
+  const h = harness()
+  await flushMicrotasks()
+  await h.store.saveState('session-1', {
+    notes: ['Auto note from the handoff route'],
+    handoff: { note: 'Auto note from the handoff route', cursor: 7 },
+  })
+  const signal = new AbortController().signal
+  const read = await h.tool('read_handoff_notes').execute({}, { agent: h.agent, signal })
+  assert.match(read, /Auto note from the handoff route/)
+  const written = await h.tool('write_handoff_note').execute(
+    { note: 'Manual note written afterwards' },
+    { agent: h.agent, signal },
+  )
+  assert.match(written, /saved \(2 total\)/)
+  assert.deepEqual(h.saved.get('session-1'), [
+    'Auto note from the handoff route',
+    'Manual note written afterwards',
+  ])
 })
