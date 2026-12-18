@@ -387,3 +387,19 @@ test('the dark-theme timeline task-tree picker keeps its native dropdown legible
   assert.ok(ratio('#7aaaff', '#0f1115') >= 4.5)
   assert.ok(ratio('#3a83f7', '#0f1115') >= 4.5)
 })
+
+test('the recap and handoff overlays respect the macOS window-frame insets and stack above page chrome', () => {
+  const backdrop = STYLES.match(/\.damping-recap-backdrop \{[^}]*\}/)?.[0] ?? ''
+  assert.match(backdrop, /z-index: 1300/)
+  assert.match(backdrop, /padding: max\(24px, var\(--dsh-frame-overlay-top, 24px\)\) 24px 24px/)
+  assert.match(backdrop, /-webkit-backdrop-filter: blur\(3px\)/)
+  assert.match(STYLES, /@media \(max-width: 640px\) \{\s*\.damping-recap-backdrop \{[^}]*padding: max\(8px, var\(--dsh-frame-overlay-top, 8px\)\) 8px 8px/)
+  assert.match(STYLES, /\.damping-modal-root \{[^}]*padding: max\(24px, var\(--dsh-frame-overlay-top, 24px\)\) 24px/)
+})
+
+test('the handoff loading copy stacks its description and elapsed time instead of crowding one row', () => {
+  const copy = STYLES.match(/\.damping-handoff-pending-copy \{[^}]*\}/)?.[0] ?? ''
+  assert.match(copy, /display: flex/)
+  assert.match(copy, /flex-direction: column/)
+  assert.match(copy, /min-width: 0/)
+})
