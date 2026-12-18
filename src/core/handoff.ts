@@ -83,10 +83,16 @@ export function buildHandoffMessages(
 }
 
 export function handoffNoteWithExtra(note: string, extra: string): string {
-  const cleanNote = note.trim()
+  let base = note.trim()
+  const marker = '\n\n## Additional user notes\n'
+  for (;;) {
+    const index = base.lastIndexOf(marker)
+    if (index < 0) break
+    base = base.slice(0, index).trimEnd()
+  }
   const cleanExtra = extra.trim()
-  if (cleanExtra === '' || cleanNote.includes(cleanExtra)) return cleanNote
-  return `${cleanNote}\n\n## Additional user notes\n${cleanExtra}`
+  if (cleanExtra === '') return base
+  return `${base}${marker}${cleanExtra}`
 }
 
 export function parseHandoffExtra(args: string): string | null {

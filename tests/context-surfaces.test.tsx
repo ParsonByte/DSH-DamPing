@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyContextClient, type ContextRuntime } from '../src/client/context-register'
 import { en, zh } from '../src/i18n/messages'
-import { modalStoreOf } from '../src/client/context-modal-store'
+import { modalStoreOf, type ModalStore } from '../src/client/context-modal-store'
+import { disposeRetention } from '../src/client/context-retention'
+import { handoffStoreOf, type HandoffStore } from '../src/client/handoff-store'
+import { recapStoreOf, type RecapStore } from '../src/client/recap-store'
 import { Config } from '../src/host/config'
 
 interface Registration {
@@ -208,4 +211,59 @@ test('the host config schema exposes context preferences with defaults', () => {
   assert.equal(read(overridden.autoCompactWarning), 'off')
   assert.equal(read(overridden.structuredCompaction), 'off')
   assert.equal(read(overridden.protectConstraints), 'off')
+})
+
+test('slot-injected recap and handoff hooks stay bound after the store retention TTL', async (t) => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => {
+      reject(new DOMException('The operation was aborted.', 'AbortError'))
+    }, { once: true })
+  })) as typeof fetch
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  try {
+    const h = harness()
+    const injectOf = (id: string): ((sessionId?: string) => {
+      readonly hooks?: { readonly recap?: RecapStore; readonly handoff?: HandoffStore; readonly contextModal?: ModalStore }
+      readonly recapActions?: { close(): void }
+      readonly handoffActions?: { cancel(): void }
+    }) => {
+      const entry = h.registrations.find(item => item.options.name === 'conversation.input.overlay' && item.options.id === id)
+      assert.ok(entry, id + ' overlay registered')
+      return entry.options.inject as (sessionId?: string) => {
+        readonly hooks?: { readonly recap?: RecapStore; readonly handoff?: HandoffStore; readonly contextModal?: ModalStore }
+        readonly recapActions?: { close(): void }
+        readonly handoffActions?: { cancel(): void }
+      }
+    }
+    const sessionId = 'slot-retention-session'
+    const recapInjected = injectOf('recap-modal')(sessionId)
+    const handoffInjected = injectOf('handoff-result')(sessionId)
+    const modalInjected = injectOf('context-modal')(sessionId)
+    assert.equal(recapInjected.hooks?.recap, recapStoreOf(sessionId))
+    assert.equal(handoffInjected.hooks?.handoff, handoffStoreOf(sessionId))
+    assert.equal(modalInjected.hooks?.contextModal, modalStoreOf(sessionId))
+
+    t.mock.timers.tick(10 * 60_000 + 1)
+    assert.equal(recapStoreOf(sessionId), recapInjected.hooks?.recap)
+    assert.equal(handoffStoreOf(sessionId), handoffInjected.hooks?.handoff)
+    assert.equal(modalStoreOf(sessionId), modalInjected.hooks?.contextModal)
+    modalStoreOf(sessionId).set(true)
+    assert.equal(modalInjected.hooks?.contextModal?.getSnapshot(), true)
+    modalStoreOf(sessionId).set(false)
+
+    recapStoreOf(sessionId).open('all', 'en')
+    assert.equal(recapInjected.hooks?.recap?.getSnapshot().status, 'loading')
+    recapInjected.recapActions?.close()
+    assert.equal(recapInjected.hooks?.recap?.getSnapshot().status, 'closed')
+
+    handoffStoreOf(sessionId).begin(() => {})
+    assert.equal(handoffInjected.hooks?.handoff?.getSnapshot().status, 'pending')
+    handoffInjected.handoffActions?.cancel()
+    assert.equal(handoffInjected.hooks?.handoff?.getSnapshot().status, 'closed')
+  } finally {
+    disposeRetention()
+    t.mock.timers.reset()
+    globalThis.fetch = originalFetch
+  }
 })

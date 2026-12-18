@@ -18,6 +18,7 @@ import {
   HandoffNoteLimitError,
   HandoffNoteStore,
   resolveHandoffNotesDir,
+  type HandoffCompletion,
   type HandoffMemo,
   type HandoffNoteState,
 } from './handoff-notes.js'
@@ -89,16 +90,10 @@ type HandoffOutcome =
   | { readonly ok: true; readonly result: HandoffResult }
   | { readonly ok: false; readonly code: string; readonly message: string; readonly noteSaved: boolean }
 
-interface CompletedHandoff {
-  readonly result: HandoffResult
+interface CompletedHandoff extends HandoffCompletion {
   readonly sourceSessionId: string
-  readonly extra: string
-  readonly language: HandoffLanguage
-  readonly at: number
 }
 
-const COMPLETED_TTL_MS = 30 * 60_000
-const COMPLETED_MAX = 64
 const PENDING_MAX = 32
 const HANDOFF_MAX_NOTES = 20
 
@@ -138,17 +133,6 @@ function titleOfEvents(events: readonly unknown[]): string {
     firstUser = firstText(data.content).replace(/\s+/gu, ' ').slice(0, 60)
   }
   return title || firstUser || 'Handoff'
-}
-
-function trimCompleted(completed: Map<string, CompletedHandoff>, now: number): void {
-  for (const [id, entry] of completed) {
-    if (now - entry.at > COMPLETED_TTL_MS) completed.delete(id)
-  }
-  while (completed.size > COMPLETED_MAX) {
-    const oldest = completed.keys().next().value
-    if (oldest === undefined) break
-    completed.delete(oldest)
-  }
 }
 
 async function currentCursorOf(
@@ -225,7 +209,7 @@ export function watchHandoff(ctx: Context, options: HandoffWatchOptions = {}): v
       }
       const events = await observation.data.readEvents(0, cursor + 1)
       const title = titleOfEvents(events)
-      if (prior !== undefined && prior.cursor >= 0 && prior.cursor === cursor) {
+      if (prior !== undefined && prior.cursor >= 0 && prior.cursor === cursor && prior.language === language) {
         return {
           note: handoffNoteWithExtra(prior.note, extra),
           title,
@@ -336,6 +320,7 @@ export function watchHandoff(ctx: Context, options: HandoffWatchOptions = {}): v
       saved = await notes.replaceAutomaticNote(input.sessionId, {
         note: generated.note,
         cursor: generated.cursor,
+        language: input.language,
         ...(generated.truncated ? { truncated: true } : {}),
       }, HANDOFF_MAX_NOTES)
     } catch (error) {
@@ -393,6 +378,7 @@ export function watchHandoff(ctx: Context, options: HandoffWatchOptions = {}): v
       const merged = await notes.mergeCopiedNotes(record.newSessionId, copiedNotes, {
         note: record.note,
         cursor: -1,
+        language: input.language,
         ...(record.truncated ? { truncated: true } : {}),
       }, HANDOFF_MAX_NOTES)
       savedNotes = [...merged.notes]
@@ -409,17 +395,21 @@ export function watchHandoff(ctx: Context, options: HandoffWatchOptions = {}): v
       ...(record.truncated ? { transcriptTruncated: true } : {}),
     }
     pending.delete(input.sessionId)
-    const at = Date.now()
-    for (const handoffId of record.handoffIds) {
-      completed.set(completedKey(input.sessionId, handoffId), {
-        result,
+    const completions: HandoffCompletion[] = record.handoffIds.map(handoffId => ({
+      handoffId,
+      result,
+      extra: input.extra,
+      language: input.language,
+    }))
+    for (const completion of completions) {
+      completed.set(completedKey(input.sessionId, completion.handoffId), {
+        ...completion,
         sourceSessionId: input.sessionId,
-        extra: input.extra,
-        language: input.language,
-        at,
       })
     }
-    trimCompleted(completed, Date.now())
+    try {
+      await notes.recordCompleted(input.sessionId, completions)
+    } catch {}
     return { ok: true, result }
   }
 
@@ -431,9 +421,18 @@ export function watchHandoff(ctx: Context, options: HandoffWatchOptions = {}): v
     workspaceRegistry: WorkspaceRegistryLike | undefined,
     input: { sessionId: string; extra: string; handoffId: string; language: HandoffLanguage; signal: AbortSignal },
   ): Promise<HandoffOutcome> => {
-    trimCompleted(completed, Date.now())
     const doneKey = completedKey(input.sessionId, input.handoffId)
     let done = completed.get(doneKey)
+    if (done === undefined) {
+      try {
+        const state = await notes.loadState(input.sessionId)
+        const saved = state.completed?.find(entry => entry.handoffId === input.handoffId)
+        if (saved !== undefined) {
+          done = { ...saved, sourceSessionId: input.sessionId }
+          completed.set(doneKey, done)
+        }
+      } catch {}
+    }
     while (done !== undefined && done.sourceSessionId === input.sessionId
       && done.extra === input.extra && done.language === input.language) {
       const covered = done.result.coveredThroughSeq

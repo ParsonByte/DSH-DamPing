@@ -127,3 +127,47 @@ test('recap transcript counts multiple user messages in one turn as one user tur
   assert.match(result.text, /First message in the turn/)
   assert.match(result.text, /Follow-up in the same turn/)
 })
+
+test('recap transcript records file-only user turns with a placeholder', () => {
+  const file = { type: 'file', attachment: { attachmentId: 'att-file', name: 'spec.md', bytes: 12 } }
+  const result = buildRecapTranscript([
+    event('turn/start', { turn: 1 }, 1),
+    event('user/message', { content: [file], source: { kind: 'user' } }, 1),
+    event('assistant/message', { message: { content: [{ type: 'text', text: 'Read the attached file.' }] } }, 2),
+  ], 'all')
+  assert.equal(result.userTurns, 1)
+  assert.equal(result.selectedUserTurns, 1)
+  assert.equal(result.truncated, false)
+  assert.match(result.text, /User: \[file\]/)
+  assert.match(result.text, /Assistant: Read the attached file\./)
+})
+
+test('recap transcript counts mixed file turns when selecting the latest user turns', () => {
+  const file = { type: 'file', attachment: { attachmentId: 'att-file-2', name: 'spec.md', bytes: 24 } }
+  const result = buildRecapTranscript([
+    ...user(1, 'First question'),
+    event('assistant/message', { message: { content: [{ type: 'text', text: 'First answer' }] } }, 2),
+    event('turn/start', { turn: 2 }, 3),
+    event('user/message', { content: [file], source: { kind: 'user' } }, 3),
+    event('assistant/message', { message: { content: [{ type: 'text', text: 'Second answer' }] } }, 4),
+    ...user(3, 'Third question'),
+    event('assistant/message', { message: { content: [{ type: 'text', text: 'Third answer' }] } }, 6),
+  ], 'all')
+  assert.equal(result.userTurns, 3)
+  assert.equal(result.selectedUserTurns, 3)
+  assert.match(result.text, /User: \[file\]/)
+
+  const latestTwo = buildRecapTranscript([
+    ...user(1, 'First question'),
+    event('assistant/message', { message: { content: [{ type: 'text', text: 'First answer' }] } }, 2),
+    event('turn/start', { turn: 2 }, 3),
+    event('user/message', { content: [file], source: { kind: 'user' } }, 3),
+    event('assistant/message', { message: { content: [{ type: 'text', text: 'Second answer' }] } }, 4),
+    ...user(3, 'Third question'),
+  ], 2)
+  assert.equal(latestTwo.userTurns, 3)
+  assert.equal(latestTwo.selectedUserTurns, 2)
+  assert.doesNotMatch(latestTwo.text, /First question/)
+  assert.match(latestTwo.text, /User: \[file\]/)
+  assert.match(latestTwo.text, /Third question/)
+})

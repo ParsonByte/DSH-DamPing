@@ -30,6 +30,8 @@ function contentText(content: unknown): string {
       parts.push(block.text.trim())
     } else if (block.type === 'image') {
       parts.push('[image]')
+    } else if (block.type === 'file') {
+      parts.push('[file]')
     }
   }
   return parts.join('\n')

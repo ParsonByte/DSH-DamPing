@@ -7,7 +7,11 @@ export interface ModalStore {
   set(open: boolean): void
 }
 
-const stores = makeRetentionCache<string, ModalStore>('modalStores')
+const pinned = new Set<string>()
+
+const stores = makeRetentionCache<string, ModalStore>('modalStores', {
+  evictable: (_store, sessionId) => !pinned.has(sessionId),
+})
 
 export function modalStoreOf(sessionId: string): ModalStore {
   const existing = stores.get(sessionId)
@@ -30,6 +34,11 @@ export function modalStoreOf(sessionId: string): ModalStore {
   return store
 }
 
+export function modalStoreForSlot(sessionId: string): ModalStore {
+  pinned.add(sessionId)
+  return modalStoreOf(sessionId)
+}
+
 export type ConsumeGuard =
   | { kind: 'span'; span: TokenSpan }
   | { kind: 'bare-token'; token: string }
@@ -49,5 +58,6 @@ export function takePendingConsume(sessionId: string): ConsumeGuard | undefined 
 
 registerRetentionCleanup(() => {
   stores.dispose()
+  pinned.clear()
   pendingConsume.clear()
 })
