@@ -211,6 +211,47 @@ that handles identity, credentials, secrets, or authorization decisions.
     returned text through official `inputActions.setDraft`, keeps the original draft intact on
     failure, aborts pending requests on unmount, ignores stale responses, and never overwrites
     manual edits or attachment changes made while optimization is pending.
+  - The authenticated recap POST `/api/dsh-damping/recap` is registered through DSH's
+    `connection.fetch.register` carrier with its default admission. It accepts only JSON
+    `{sessionId, scope?, language?}`: a non-empty bounded session id, scope either `all` or a
+    positive integer user-turn count up to 10,000, and language `zh`/`en` (default English).
+    Reject other shapes before touching an Agent or model. The Host reads the active Agent's
+    own `model.current()` selection and the session's own durable events through official
+    `sessionQuery.observeSession(..., {projectionMode:'none'})`, builds a bounded transcript of
+    user and assistant messages plus tool and command names, and calls official
+    `ctx.llm.stream` with purpose `damping-recap`, 32,768 max tokens, a 300-second timeout, and an
+    AbortSignal linked to the request. Never accept provider, model, reasoning effort, prompt
+    text, file paths, or credentials from the Client. Accept only a finish reason `stop` and
+    output no longer than 20,000 characters; reject incomplete, empty, or oversized output with
+    fixed error codes. Errors must not include transcript text, model output, provider
+    diagnostics, or credentials. Never log, cache, persist, or write the transcript or recap to
+    a Session log; the only response is the in-memory `{ok:true, text}` or empty-result
+    envelope. The Client sends only the current session id, scope, and UI language, and renders
+    the returned Markdown as React text in a plugin-owned session overlay; it never writes a
+    `command/run` record or appends messages to the session.
+  - The authenticated handoff POST `/api/dsh-damping/handoff` is registered through DSH's
+    `connection.fetch.register` carrier with its default admission. It accepts only JSON
+    `{sessionId, extra?, handoffId, language?}`: a non-empty bounded session id, optional
+    additional notes of at most 2,000 characters, a bounded safe `handoffId`, and language
+    `zh`/`en` (default English). Reject other shapes before touching an Agent, model, note
+    store, or session controller. The Host reads the active Agent's own `model.current()`
+    selection and the session's own durable events through official
+    `sessionQuery.observeSession(..., {projectionMode:'none'})`, calls official
+    `ctx.llm.stream` with purpose `damping-handoff`, 32,768 max tokens, a 300-second timeout, and
+    an AbortSignal linked to the request, and accepts only finish reason `stop` plus at most
+    12,000 characters. It then saves the structured note through the existing
+    `HandoffNoteStore`, creates a same-workspace session with official
+    `sessionController.create`, and merges only the notes into that session without overwriting
+    manual notes already saved there. Idempotency phases keyed by source session and
+    `handoffId` must reuse a saved note after a session-creation or note-copy failure. A repeated
+    successful request may return the same result only while the request fingerprint and the
+    source cursor still match; later source events or changed extra notes are a new handoff.
+    Client attempt id/fingerprint pairs may persist only in per-tab sessionStorage and are cleared
+    when a result arrives. Never duplicate notes, sessions, or the additional note. Never accept provider, model,
+    reasoning effort, prompt text, file paths, or credentials from the Client. Never append a
+    Session message or `command/run` event, and never touch the old session's history, model,
+    or context. Errors must not include note text, transcript text, model output, provider
+    diagnostics, credentials, or internal paths.
   - `/damping btw` side questions add no plugin HTTP route and no plugin-owned persistence.
     The Client asks official `ctx.sessions.fork` for an `origin: 'side'` child Session of the
     current main Session (DSH records `parentSession`, copies the conversation, hides it from

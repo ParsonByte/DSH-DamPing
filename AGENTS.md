@@ -32,7 +32,14 @@ directory.
   optimizer adds POST `/api/dsh-damping/prompt/optimize`, accepting a session id, a bounded
   draft, and optional bounded image inputs (admitted through official `ctx.attachments`) and
   returning text from the session's own selected model via official `ctx.llm.stream` without
-  persisting prompt text or generated output. The `/damping btw` side-question feature adds no
+  persisting prompt text or generated output. The session recap adds POST
+  `/api/dsh-damping/recap`, accepting a session id, a bounded scope, and UI language, and
+  returning a read-only recap generated from the session's own durable events with official
+  `ctx.llm.stream`; it never persists the transcript or generated text. The handoff command adds
+  POST `/api/dsh-damping/handoff`, accepting a session id, optional bounded extra notes, an
+  idempotency `handoffId`, and UI language; it generates notes with official `ctx.llm.stream`,
+  saves them to the existing handoff-note store, and creates a same-workspace session through
+  official `sessionController.create`. The `/damping btw` side-question feature adds no
   HTTP route: the Client forks an `origin: 'side'` child Session through DSH's public
   `sessions.fork`, shows it in a plugin-owned floating overlay window (draggable/resizable
   header and corner; embeds official `conversation.content`), and sends the question through
@@ -368,7 +375,69 @@ directory.
   attachment itself (filename/dimensions/resolution/screenshot quality) and instructs the model
   to turn relevant image elements into professional, natural, conversational instructions an AI
   can execute directly from the user's goal.
-  `/damping btw` side questions (alias `/btw`) reuse DSH's native Chat inside a plugin-owned
+- `src/host/recap.ts` registers the authenticated POST `/api/dsh-damping/recap` through
+  `mountPostRoute` (`connection`, `agents`, `llm`, `sessionQuery`). It accepts only a bounded
+  session id, `scope` (`all` or a positive user-turn count up to 10,000), and optional UI
+  language (`zh`/`en`). It reads the session's own durable events through official
+  `sessionQuery.observeSession(..., { projectionMode: 'none' })`, builds a bounded transcript in
+  `src/host/recap-transcript.ts`, reads the active Agent's `model.current()` selection, and calls
+  official `ctx.llm.stream` with purpose `damping-recap`, 32,768 max output tokens, and a
+  300-second timeout/request abort signal. It accepts only a `finish` reason `stop`, a non-empty
+  recap of at most 20,000 characters, and returns the in-memory `{ok:true,text}` envelope with
+  stable failure codes; it never logs, stores, or otherwise persists transcript or generated
+  text, never appends a Session event, and never accepts a client-supplied provider, model,
+  prompt, path, or credential. `src/core/recap.ts` owns the shared route constants, scope and
+  language normalization, limits, and bilingual system instructions. On the Client,
+  `src/client/recap-command.ts` contributes `/recap`, `/recap <N>`, and `/recap all` through the
+  existing `damping` slash source and its `星澜` section. `src/client/recap-store.ts` keeps a
+  per-session request snapshot, `src/client/recap-client.ts` maps route failures to localized
+  keys, and `src/components/recap-modal.tsx` renders a session-scoped
+  `conversation.input.overlay` dialog with Markdown, copy feedback, regenerate, truncation and
+  scroll hints, retry, close, Escape, focus trap, and composer focus return; the recap stays
+  only in that overlay and never enters later main request context. The recap backdrop uses the
+  shared dialog z-index and the desktop frame top-safe-area variable so its card clears the
+  macOS window frame on macOS while remaining unchanged on Windows.
+- `src/host/handoff-command.ts` registers the authenticated POST `/api/dsh-damping/handoff`
+  through `mountPostRoute` (`connection`, `agents`, `llm`, `sessionQuery`,
+  `sessionController`). `/handoff` generates a structured note from the session's durable
+  events with purpose `damping-handoff`, saves it through the existing `HandoffNoteStore`,
+  and creates a same-workspace session with `sessionController.create` via the source
+  session's `workspaceId` (cwd fallback); only the notes are
+  copied to the new session. `src/core/handoff.ts` owns the route constants, limits, and
+  bilingual prompt. The Host keeps idempotency transactions keyed by source session and
+  `handoffId` with the phases `note-saved`, `session-created`, and `complete`; a retry
+  after a session-creation or note-copy failure reuses the saved note and existing session.
+  A completed id returns its result only when the request fingerprint (`extra`, language)
+  and the latest source cursor still match; later events or changed instructions start a new
+  handoff. The Client binds the attempt id to that fingerprint and keeps it in per-tab
+  sessionStorage until a result arrives, so a reload can resolve an unknown outcome without
+  silently reusing it for a different request. It never appends a Session event,
+  never touches the old session's history/model/context, and never accepts client provider or
+  model fields. On the Client, `src/client/handoff-command.ts` provides `/handoff` and
+  `/handoff <additional notes>` in the existing `damping` slash source, and
+  `src/client/handoff-command.ts` briefly shows the result, then switches to the new session through
+  `uiWorkspace.openSession` after 1.5 seconds; when that navigation service is unavailable the same
+  module falls back to the session-scoped `src/client/handoff-store.ts` +
+  `src/components/handoff-result.tsx` overlay, which shows the saved-note count, new session
+  title, and an Open-new-session action. That result also exposes `reusedNote`,
+  `coveredThroughSeq`, and `transcriptTruncated` so the overlay can distinguish an
+  unchanged-source reuse, state the covered event sequence, and flag a truncated
+  80,000-character excerpt. Failures
+  are reported as claim errors so the composer draft is preserved. Generation allows 32,768
+  output tokens and 300 seconds (the Client waits 10 seconds longer) because reasoning tokens
+  count against the completion budget; while pending, the overlay shows a cancellable
+  generating dialog whose cancel aborts the request and restores the draft (saved notes are
+  not rolled back). `HandoffNoteStore` records the latest automatic note and its source
+  event `cursor`; an unchanged source reuses that memo without calling `llm.stream`, and a
+  regenerated note replaces the previous automatic note while manual notes stay. Store writes
+  are serialized per session; copying into a new session merges the source notes with any
+  manual notes already saved there instead of replacing the whole file. Copied notes use
+  cursor -1 so a later handoff from it replaces rather than accumulates.
+  The handoff route and compaction protection share one `HandoffNoteStore`; its synchronous
+  `peek` cache feeds the `dsh-damping:handoff-notes` system-prompt section, and the
+  `session/event` listener is registered `{ global: true }` with a global `session/created` seed
+  so a handoff-created session has its notes in the first prompt without a plugin reload.
+  The `/damping btw` side questions (alias `/btw`) reuse DSH's native Chat inside a plugin-owned
   floating overlay window and add no plugin HTTP route. On the Client,
   `src/client/btw-native.ts` owns the native side-session controller: it serializes starts per
   main Session, maps each main Session to one reused side child, creates a child through public
@@ -527,10 +596,14 @@ layers (see the table below).
 | `src/host/handoff-notes.ts` | Hashed-session handoff note persistence under the plugin data directory |
 | `src/host/compaction-hard-truncate.ts` | Last-resort DSH surface-replacement hard truncation fallback |
 | `src/host/prompt-optimize.ts`, `src/core/prompt-optimize.ts` | Authenticated prompt optimization Host route, official `llm.stream` call, limits and message contract |
+| `src/host/recap.ts`, `src/host/recap-transcript.ts`, `src/core/recap.ts` | Authenticated read-only recap Host route, bounded session transcript selection, prompt contract and limits |
+| `src/host/handoff-command.ts`, `src/core/handoff.ts` | Authenticated idempotent handoff Host route: note generation, source-note save, same-workspace session creation, and note copy |
 | `src/host/btw-side-policy.ts` | Host read-only policy for `origin: 'side'` Agents: tool restriction/guard and prompt section |
 | `src/client/btw-native.ts`, `src/client/register-btw.ts`, `src/components/btw-tab.tsx` | Native side-conversation controller, resource provider, and plugin-owned floating window (drag/resize; header Minimize/Clear) embedding official `conversation.content` |
 | `src/client/btw-command.ts`, `src/core/btw.ts` | `/damping btw` (and `/btw` alias) slash-menu candidate, claim parsing, and shared command constants |
 | `src/client/prompt-optimize.ts`, `src/client/prompt-optimize-shortcuts.ts`, `src/components/prompt-optimize-button.tsx` | Client prompt-optimization fetch/error mapping, editable DSH shortcut registration/action dispatch, and composer activity button with pause/resume typewriter, revert and failure states |
+| `src/client/recap-command.ts`, `src/client/recap-client.ts`, `src/client/recap-store.ts`, `src/components/recap-modal.tsx` | `/recap` slash command, route client and per-session snapshot store, plus copy/close/Escape recap overlay |
+| `src/client/handoff-command.ts`, `src/client/handoff-client.ts`, `src/client/handoff-store.ts`, `src/components/handoff-result.tsx` | `/handoff` command, route client/store, and saved-notes/new-session result dialog with open action |
 | `src/host/insight-overview.ts` | Pre-aggregated overview/fleet/heads routes over the folded corpus |
 | `src/core/context-types.ts` | Shared context/fleet wire contracts; `price-book.ts` holds the models.dev cost book |
 | `src/core/compaction-policy.ts` | Shared auto-compaction setting guards and idle occupancy-threshold math |

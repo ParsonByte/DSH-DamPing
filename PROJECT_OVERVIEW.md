@@ -13,6 +13,8 @@ DamPing（星澜）是面向 **DeepSeek Harness（DSH）0.3.0-rc.2** 的开源�
 
 - 在输入框里更直观地切换模型、调节推理强度，并确认后启用或关闭团队协作。
 - 一键优化当前提示词草稿；可参考草稿中的图片，逐字预览结果，再决定发送或回退。
+- 用 `/recap`、`/recap <N>` 或 `/recap all` 在只读浮层中回顾当前会话，支持复制、关闭、Escape 与失败重试。
+- 用 `/handoff`（可附加说明）生成并保存交接笔记，创建只带笔记的新会话；结果浮层支持打开新会话，失败重试不会重复写笔记或建会话。
 - 回顾本地会话的 Token 消耗、估算费用、模型速度、活跃时段与上下文构成。
 - 检查上下文压缩、差异、工具调用与团队协作过程，定位长会话中的信息变化。
 - 个性化 DSH 界面，同时保持与深浅主题、键盘操作和减少动态效果设置的一致。
@@ -26,4 +28,4 @@ DamPing（星澜）是面向 **DeepSeek Harness（DSH）0.3.0-rc.2** 的开源�
 
 ## English summary
 
-DamPing (星澜) is an open-source DeepSeek Harness (DSH) plugin (`dsh-damping`) that enhances the everyday DSH interface without replacing it. It adds model and reasoning controls, agent teamwork controls, image-aware prompt optimization, persistent static/dynamic backgrounds, local usage dashboards, context/team workbenches, and context-compaction safeguards built over DSH's public services. Session data, prompt text, and cost estimates stay local; compaction and attachment handling delegate to DSH's official services.
+DamPing (星澜) is an open-source DeepSeek Harness (DSH) plugin (`dsh-damping`) that enhances the everyday DSH interface without replacing it. It adds model and reasoning controls, agent teamwork controls, image-aware prompt optimization, read-only session recaps, idempotent session handoffs, persistent static/dynamic backgrounds, local usage dashboards, context/team workbenches, and context-compaction safeguards built over DSH's public services. Session data, prompt text, and cost estimates stay local; compaction and attachment handling delegate to DSH's official services.
