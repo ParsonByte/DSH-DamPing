@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.svg" alt="星澜 icon: two blue-violet rounded windows with a wave" width="88" height="88">
+  <img src="icon.svg" alt="星澜 icon: two blue-violet rounded windows" width="88" height="88">
 </p>
 
 <h1 align="center">DamPing · 星澜</h1>

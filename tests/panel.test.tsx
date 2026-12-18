@@ -31,7 +31,7 @@ test('the sidebar icon is a linear monochrome drawing of the stacked-pane mark',
     const group = svg.querySelector('g')
     assert.equal(group?.getAttribute('stroke'), 'currentColor')
     assert.equal(group?.getAttribute('fill'), null)
-    assert.equal(svg.querySelectorAll('path').length, 3)
+    assert.equal(svg.querySelectorAll('path').length, 1)
     assert.equal(svg.querySelectorAll('rect').length, 1)
   } finally {
     await mounted.unmount()

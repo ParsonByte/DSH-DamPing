@@ -11,8 +11,6 @@ export function PanelMarkIcon({ className, size = 16 }: IconProps & { size?: num
       <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12.4 11.3a4.8 4.8 0 0 1 4.8-4.8h7.6a4.8 4.8 0 0 1 4.8 4.8v8.2a4.8 4.8 0 0 1-1.7 3.6" />
         <rect x="6.4" y="11.3" width="21.6" height="18" rx="5" />
-        <path d="M15.3 15.2h7.8" />
-        <path d="M10.6 22.8C12.5 20.6 14.4 20.7 16.1 22.3C18.1 24.1 20 24.1 22.3 22.3C23.8 21.1 25 20.7 26.4 21" />
       </g>
     </svg>
   )

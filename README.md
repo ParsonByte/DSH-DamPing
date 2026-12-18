@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.svg" alt="星澜图标：两层蓝紫圆角窗口与波纹" width="88" height="88">
+  <img src="icon.svg" alt="星澜图标：两层蓝紫圆角窗口" width="88" height="88">
 </p>
 
 <h1 align="center">DamPing · 星澜</h1>
