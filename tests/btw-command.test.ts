@@ -65,7 +65,7 @@ test('the btw candidate shares the 星澜 slash-menu source and section with /da
   assert.equal(h.source.order, 1)
   assert.equal(h.effects, 1)
   const all = await h.source.candidates({ sessionId: 'session-1' }, { query: '', position: 'leading', signal })
-  assert.deepEqual(all.map(candidate => candidate.name), ['damping', 'damping btw'])
+  assert.deepEqual(all.map(candidate => candidate.name), ['damping', 'damping btw', 'recap'])
   assert.equal(all[1]?.label, t('btw.command.label'))
   assert.equal(all[1]?.description, t('btw.command.desc'))
   assert.equal(all[0]?.section, t('cmd.section'))
