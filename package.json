@@ -1,6 +1,6 @@
 {
   "name": "dsh-damping",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "description": "DamPing (星澜): a DeepSeek Harness UI and context workbench with model and reasoning controls, agent teamwork, custom backgrounds, and local usage and context/team dashboards.",
   "author": "ParsonByte",

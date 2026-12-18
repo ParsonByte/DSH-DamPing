@@ -2,7 +2,7 @@
 
 Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANGELOG.md).
 
-## [Unreleased]
+## [0.1.6] - 2026-12-18
 
 ### New Features
 
