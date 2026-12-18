@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdtemp, readFile, readdir, rm, unlink, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   BackgroundStore,
   BackgroundStoreError,
@@ -25,7 +25,7 @@ async function temporaryStore(maxBytes?: number) {
 test('resolveBackgroundDataDir uses DSH_HOME and its documented fallback', () => {
   assert.equal(
     resolveBackgroundDataDir({ DSH_HOME: '/tmp/custom-dsh' }, '/home/tester'),
-    join('/tmp/custom-dsh', 'data', 'dsh-damping', 'background'),
+    join(resolve('/tmp/custom-dsh'), 'data', 'dsh-damping', 'background'),
   )
   assert.equal(
     resolveBackgroundDataDir({}, '/home/tester'),

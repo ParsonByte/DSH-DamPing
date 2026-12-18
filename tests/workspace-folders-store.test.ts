@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { WORKSPACE_FOLDER_LIMIT } from '../src/core/workspace-folders'
 import {
   WorkspaceFoldersError,
@@ -31,11 +31,11 @@ async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
 test('workspace folder storage resolves under the DSH home data directory', () => {
   assert.equal(
     resolveWorkspaceFoldersDataFile({ DSH_HOME: '/tmp/custom-home' }, '/Users/example'),
-    '/tmp/custom-home/data/dsh-damping/workspace-folders.json',
+    join(resolve('/tmp/custom-home'), 'data', 'dsh-damping', 'workspace-folders.json'),
   )
   assert.equal(
     resolveWorkspaceFoldersDataFile({}, '/Users/example'),
-    '/Users/example/.dsh/data/dsh-damping/workspace-folders.json',
+    join('/Users/example', '.dsh', 'data', 'dsh-damping', 'workspace-folders.json'),
   )
 })
 
