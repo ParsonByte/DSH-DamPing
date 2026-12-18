@@ -9,10 +9,10 @@ import { watchPlacement } from './context-placement'
 import { watchGate } from './context-toggle-gate'
 import { registerContextCommand } from './context-command'
 import type { BtwCommandController } from './btw-command'
-import { modalStoreOf } from './context-modal-store'
+import { modalStoreForSlot } from './context-modal-store'
 import { focusRecapComposer } from './recap-command'
-import { recapStoreOf } from './recap-store'
-import { handoffStoreOf } from './handoff-store'
+import { recapStoreForSlot } from './recap-store'
+import { handoffStoreForSlot } from './handoff-store'
 import { openHandoffResult } from './handoff-command'
 import { watchDesktopFiles } from './context-dsh-faces'
 import { watchHistoryFaces } from './context-history-page'
@@ -172,7 +172,7 @@ export function applyContextClient(raw: unknown, btw?: BtwCommandController): Co
         id: 'context-modal',
         order: 10,
         locale: NS,
-        inject: (sessionId = '') => ({ hooks: { contextModal: modalStoreOf(sessionId) }, warm: true }) },
+        inject: (sessionId = '') => ({ hooks: { contextModal: modalStoreForSlot(sessionId) }, warm: true }) },
       props => h(ModalSurface, props as never),
     ))
 
@@ -185,7 +185,7 @@ export function applyContextClient(raw: unknown, btw?: BtwCommandController): Co
         order: 20,
         locale: NS,
         inject: (sessionId = '') => {
-          const store = recapStoreOf(sessionId)
+          const store = recapStoreForSlot(sessionId)
           return {
             hooks: { recap: store },
             recapActions: {
@@ -208,7 +208,7 @@ export function applyContextClient(raw: unknown, btw?: BtwCommandController): Co
         order: 30,
         locale: NS,
         inject: (sessionId = '') => {
-          const store = handoffStoreOf(sessionId)
+          const store = handoffStoreForSlot(sessionId)
           return {
             hooks: { handoff: store },
             handoffActions: {

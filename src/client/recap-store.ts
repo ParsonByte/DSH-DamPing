@@ -26,9 +26,12 @@ export interface RecapStore {
 
 const CLOSED: RecapSnapshot = { status: 'closed', scope: 'all', text: '', errorKey: null, truncated: false, revision: 0 }
 
+// DSH caches slot inject results, so a slot-bound store must outlive the retention TTL.
+const pinned = new Set<string>()
+
 const stores = makeRetentionCache<string, RecapStore>('recapStores', {
   onEvict: store => { store.dispose() },
-  evictable: store => store.getSnapshot().status === 'closed',
+  evictable: (store, sessionId) => store.getSnapshot().status === 'closed' && !pinned.has(sessionId),
 })
 
 function createStore(sessionId: string): RecapStore {
@@ -112,4 +115,12 @@ export function recapStoreOf(sessionId: string): RecapStore {
   return store
 }
 
-registerRetentionCleanup(() => { stores.dispose() })
+export function recapStoreForSlot(sessionId: string): RecapStore {
+  pinned.add(sessionId)
+  return recapStoreOf(sessionId)
+}
+
+registerRetentionCleanup(() => {
+  stores.dispose()
+  pinned.clear()
+})

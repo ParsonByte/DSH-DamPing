@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { HandoffNoteStore } from '../src/host/handoff-notes'
+import { HandoffNoteStore, type HandoffCompletion } from '../src/host/handoff-notes'
 
 test('handoff note store round-trips the latest memo and keeps manual notes', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'damping-handoff-notes-'))
@@ -12,20 +12,20 @@ test('handoff note store round-trips the latest memo and keeps manual notes', as
   const store = new HandoffNoteStore(dir)
   await store.saveState('session-a', {
     notes: ['first automatic note'],
-    handoff: { note: 'first automatic note', cursor: 7 },
+    handoff: { note: 'first automatic note', cursor: 7, language: 'en' },
   })
   assert.deepEqual(await store.loadState('session-a'), {
     notes: ['first automatic note'],
-    handoff: { note: 'first automatic note', cursor: 7 },
+    handoff: { note: 'first automatic note', cursor: 7, language: 'en' },
   })
   await store.save('session-a', ['first automatic note', 'manual note'])
   assert.deepEqual(await store.load('session-a'), ['first automatic note', 'manual note'])
   assert.equal((await store.loadState('session-a')).handoff?.cursor, 7)
   await store.saveState('session-a', {
     notes: ['new automatic note', 'manual note'],
-    handoff: { note: 'new automatic note', cursor: 9 },
+    handoff: { note: 'new automatic note', cursor: 9, language: 'zh' },
   })
-  assert.deepEqual((await store.loadState('session-a')).handoff, { note: 'new automatic note', cursor: 9 })
+  assert.deepEqual((await store.loadState('session-a')).handoff, { note: 'new automatic note', cursor: 9, language: 'zh' })
 })
 
 test('handoff note store reads legacy records without a memo marker', async (t) => {
@@ -36,6 +36,60 @@ test('handoff note store reads legacy records without a memo marker', async (t) 
   assert.deepEqual(await store.loadState('session-b'), { notes: ['legacy note'] })
   const file = join(dir, createHash('sha256').update('session-b').digest('hex') + '.json')
   assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { version: 1, notes: ['legacy note'] })
+})
+
+test('handoff note store keeps legacy memos without language and rejects unknown language values', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'damping-handoff-notes-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = new HandoffNoteStore(dir)
+  await store.saveState('session-legacy-memo', {
+    notes: ['legacy automatic'],
+    handoff: { note: 'legacy automatic', cursor: 3 },
+  })
+  assert.deepEqual((await store.loadState('session-legacy-memo')).handoff, {
+    note: 'legacy automatic',
+    cursor: 3,
+  })
+  await store.saveState('session-bad-language', {
+    notes: ['automatic'],
+    handoff: { note: 'automatic', cursor: 3, language: 'fr' as never },
+  })
+  await assert.rejects(() => store.loadState('session-bad-language'), /invalid handoff memo/)
+})
+
+test('handoff note store persists completed handoff records across note updates and reloads', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'damping-handoff-notes-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = new HandoffNoteStore(dir)
+  const completion: HandoffCompletion = {
+    handoffId: 'handoff-saved-1',
+    extra: 'Keep this constraint.',
+    language: 'en',
+    result: {
+      sessionId: 'new-session-saved',
+      title: 'Handoff',
+      noteSaved: true,
+      copiedNotes: 1,
+      coveredThroughSeq: 4,
+    },
+  }
+  await store.recordCompleted('session-e', [completion])
+  assert.deepEqual((await store.loadState('session-e')).completed, [completion])
+  await store.replaceAutomaticNote('session-e', { note: 'automatic note', cursor: 4, language: 'en' }, 20)
+  await store.appendNote('session-e', 'manual note', 20)
+  assert.deepEqual((await store.loadState('session-e')).completed, [completion])
+  assert.deepEqual((await new HandoffNoteStore(dir).loadState('session-e')).completed, [completion])
+})
+
+test('handoff note store rejects an invalid completed handoff record', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'damping-handoff-notes-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = new HandoffNoteStore(dir)
+  await store.saveState('session-bad-completed', {
+    notes: [],
+    completed: [{ handoffId: 'handoff-bad' }] as never,
+  })
+  await assert.rejects(() => store.loadState('session-bad-completed'), /invalid completed handoffs/)
 })
 
 test('handoff note store serializes manual appends with an automatic-note replacement', async (t) => {

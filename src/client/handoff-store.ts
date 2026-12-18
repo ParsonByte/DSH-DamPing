@@ -22,6 +22,9 @@ export interface HandoffStore {
 
 const CLOSED: HandoffSnapshot = { status: 'closed', result: null }
 
+// DSH caches slot inject results, so a slot-bound store must outlive the retention TTL.
+const pinned = new Set<string>()
+
 interface StoredAttempt {
   readonly id: string
   readonly key: string
@@ -66,7 +69,7 @@ function writeStoredAttempt(sessionId: string, attempt: StoredAttempt | undefine
 
 const stores = makeRetentionCache<string, HandoffStore>('handoffStores', {
   onEvict: store => { store.dispose() },
-  evictable: store => store.getSnapshot().status === 'closed',
+  evictable: (store, sessionId) => store.getSnapshot().status === 'closed' && !pinned.has(sessionId),
 })
 
 function createStore(sessionId: string): HandoffStore {
@@ -147,4 +150,12 @@ export function handoffStoreOf(sessionId: string): HandoffStore {
   return store
 }
 
-registerRetentionCleanup(() => { stores.dispose() })
+export function handoffStoreForSlot(sessionId: string): HandoffStore {
+  pinned.add(sessionId)
+  return handoffStoreOf(sessionId)
+}
+
+registerRetentionCleanup(() => {
+  stores.dispose()
+  pinned.clear()
+})

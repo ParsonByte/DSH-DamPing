@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { HANDOFF_MAX_OUTPUT_TOKENS, HANDOFF_ROUTE, HANDOFF_TIMEOUT_MS } from '../src/core/handoff'
 import { RECAP_MAX_TRANSCRIPT_CHARS } from '../src/core/recap'
 import { watchHandoff } from '../src/host/handoff-command'
-import { HandoffNoteLimitError, type HandoffNoteStore, type HandoffNoteState } from '../src/host/handoff-notes'
+import {
+  HandoffNoteLimitError,
+  HandoffNoteStore,
+  type HandoffCompletion,
+  type HandoffMemo,
+  type HandoffNoteState,
+} from '../src/host/handoff-notes'
 
 interface HarnessOptions {
   readonly events?: readonly unknown[]
@@ -14,6 +23,7 @@ interface HarnessOptions {
   readonly delayMs?: number
   readonly beforeReply?: () => Promise<void>
   readonly workspaceRegistry?: { list(): readonly { id: string; sessionIds: readonly string[] }[] }
+  readonly notes?: HandoffNoteStore
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -22,7 +32,8 @@ function harness(options: HarnessOptions = {}) {
   const calls: Array<Record<string, unknown>> = []
   const saved = new Map<string, string[]>()
   const saves: Array<{ sessionId: string; notes: readonly string[] }> = []
-  const memos = new Map<string, { note: string; cursor: number; truncated?: boolean }>()
+  const memos = new Map<string, HandoffMemo>()
+  const completions = new Map<string, HandoffCompletion[]>()
   const persist = async (sessionId: string, notes: readonly string[]): Promise<void> => {
     if (options.save !== undefined) await options.save(sessionId, notes)
     saved.set(sessionId, [...notes])
@@ -31,14 +42,17 @@ function harness(options: HarnessOptions = {}) {
   const memoryNotes = {
     dataDir: 'memory',
     load: async (sessionId: string) => [...(saved.get(sessionId) ?? [])],
-    loadState: async (sessionId: string) => ({
+    loadState: async (sessionId: string): Promise<HandoffNoteState> => ({
       notes: [...(saved.get(sessionId) ?? [])],
       ...(memos.has(sessionId) ? { handoff: memos.get(sessionId) } : {}),
+      ...(completions.has(sessionId) ? { completed: [...(completions.get(sessionId) ?? [])] } : {}),
     }),
-    saveState: async (sessionId: string, state: { notes: readonly string[]; handoff?: { note: string; cursor: number; truncated?: boolean } }) => {
+    saveState: async (sessionId: string, state: HandoffNoteState) => {
       await persist(sessionId, state.notes)
       if (state.handoff === undefined) memos.delete(sessionId)
       else memos.set(sessionId, state.handoff)
+      if (state.completed === undefined || state.completed.length === 0) completions.delete(sessionId)
+      else completions.set(sessionId, [...state.completed])
     },
     save: async (sessionId: string, notes: readonly string[]) => { await persist(sessionId, notes) },
     appendNote: async (sessionId: string, note: string, maxNotes: number) => {
@@ -51,7 +65,7 @@ function harness(options: HarnessOptions = {}) {
     },
     replaceAutomaticNote: async (
       sessionId: string,
-      memo: { note: string; cursor: number; truncated?: boolean },
+      memo: { note: string; cursor: number; truncated?: boolean; language?: 'zh' | 'en' },
       maxNotes: number,
     ) => {
       const current = await memoryNotes.loadState(sessionId)
@@ -62,14 +76,14 @@ function harness(options: HarnessOptions = {}) {
       }
       if (!notes.includes(memo.note)) notes.push(memo.note)
       if (notes.length > maxNotes) throw new HandoffNoteLimitError(maxNotes)
-      const state: HandoffNoteState = { notes, handoff: memo }
+      const state: HandoffNoteState = { ...current, notes, handoff: memo }
       await memoryNotes.saveState(sessionId, state)
       return state
     },
     mergeCopiedNotes: async (
       sessionId: string,
       notes: readonly string[],
-      memo: { note: string; cursor: number; truncated?: boolean },
+      memo: { note: string; cursor: number; truncated?: boolean; language?: 'zh' | 'en' },
       maxNotes: number,
     ) => {
       const current = await memoryNotes.loadState(sessionId)
@@ -82,9 +96,15 @@ function harness(options: HarnessOptions = {}) {
         if (!merged.includes(note)) merged.push(note)
       }
       if (merged.length > maxNotes) throw new HandoffNoteLimitError(maxNotes)
-      const state: HandoffNoteState = { notes: merged, handoff: memo }
+      const state: HandoffNoteState = { ...current, notes: merged, handoff: memo }
       await memoryNotes.saveState(sessionId, state)
       return state
+    },
+    recordCompleted: async (sessionId: string, entries: readonly HandoffCompletion[]) => {
+      const current = await memoryNotes.loadState(sessionId)
+      const ids = new Set(entries.map(entry => entry.handoffId))
+      const kept = (current.completed ?? []).filter(entry => !ids.has(entry.handoffId))
+      await memoryNotes.saveState(sessionId, { ...current, completed: [...kept, ...entries] })
     },
   } as unknown as HandoffNoteStore
   const agent = {
@@ -151,7 +171,8 @@ function harness(options: HarnessOptions = {}) {
       effect: (callback: () => () => void) => callback(),
     }),
   }
-  watchHandoff(ctx as never, { notes: memoryNotes })
+  const noteStore = options.notes ?? memoryNotes
+  watchHandoff(ctx as never, { notes: noteStore })
   const route = routes[0]
   assert.ok(route)
   return {
@@ -163,7 +184,7 @@ function harness(options: HarnessOptions = {}) {
     createCalls: () => createCalls,
     createRequests,
     sourceEvents: events,
-    notes: memoryNotes,
+    notes: noteStore,
   }
 }
 
@@ -218,6 +239,43 @@ test('handoff route creates a note and new session, then reuses the completed re
   assert.equal(retryBody.result?.alreadyExisted, true)
   assert.equal(h.createCalls(), 1)
   assert.equal(h.calls.length, 1)
+})
+
+test('a completed handoff result survives a host restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'damping-handoff-restart-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const notes = new HandoffNoteStore(dir)
+  const events = userEvents()
+  const body = {
+    sessionId: 'session-1',
+    handoffId: 'handoff-restart-1',
+    extra: 'Keep this constraint.',
+    language: 'en',
+  }
+
+  const first = harness({ events, notes })
+  const firstResponse = await first.route.fetch(request(body))
+  const firstBody = await firstResponse.json() as {
+    ok?: boolean
+    result?: { sessionId?: string; alreadyExisted?: boolean }
+  }
+  assert.equal(firstBody.ok, true)
+  assert.equal(firstBody.result?.sessionId, 'new-session-1')
+  assert.equal(firstBody.result?.alreadyExisted, undefined)
+  assert.equal(first.createCalls(), 1)
+  assert.equal(first.calls.length, 1)
+
+  const restarted = harness({ events, notes: new HandoffNoteStore(dir) })
+  const retryResponse = await restarted.route.fetch(request(body))
+  const retryBody = await retryResponse.json() as {
+    ok?: boolean
+    result?: { sessionId?: string; alreadyExisted?: boolean }
+  }
+  assert.equal(retryBody.ok, true)
+  assert.equal(retryBody.result?.sessionId, firstBody.result?.sessionId)
+  assert.equal(retryBody.result?.alreadyExisted, true)
+  assert.equal(restarted.calls.length, 0, 'the restarted host must not call the model again')
+  assert.equal(restarted.createCalls(), 0, 'the restarted host must not create a second session')
 })
 
 test('handoff retries after session creation failure without regenerating or duplicating notes', async () => {
@@ -333,6 +391,46 @@ test('an unchanged source reuses the handoff memo without calling the model agai
   assert.equal(h.createCalls(), 2)
   assert.equal((h.saved.get('session-1') ?? []).length, 1, 'only the current automatic note remains')
   assert.equal(h.memos.get('session-1')?.cursor, 3)
+})
+
+test('a language switch regenerates the handoff memo instead of reusing the other language', async () => {
+  const h = harness({ events: userEvents() })
+  const first = await h.route.fetch(request({
+    sessionId: 'session-1',
+    handoffId: 'handoff-language-1',
+    language: 'en',
+  }))
+  assert.equal((await first.json() as { ok?: boolean }).ok, true)
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.memos.get('session-1')?.language, 'en')
+
+  const second = await h.route.fetch(request({
+    sessionId: 'session-1',
+    handoffId: 'handoff-language-2',
+    language: 'zh',
+  }))
+  const secondBody = await second.json() as {
+    ok?: boolean
+    result?: { sessionId?: string; reusedNote?: boolean }
+  }
+  assert.equal(secondBody.ok, true)
+  assert.equal(secondBody.result?.reusedNote, undefined)
+  assert.equal(secondBody.result?.sessionId, 'new-session-2')
+  assert.equal(h.calls.length, 2)
+  assert.equal(h.memos.get('session-1')?.language, 'zh')
+  const secondPrompt = h.calls[1]?.messages as Array<{ content: Array<{ text: string }> }>
+  assert.match(secondPrompt[0]?.content[0]?.text ?? '', /请全程使用简体中文/)
+
+  const third = await h.route.fetch(request({
+    sessionId: 'session-1',
+    handoffId: 'handoff-language-3',
+    language: 'zh',
+  }))
+  const thirdBody = await third.json() as { ok?: boolean; result?: { reusedNote?: boolean } }
+  assert.equal(thirdBody.ok, true)
+  assert.equal(thirdBody.result?.reusedNote, true)
+  assert.equal(h.calls.length, 2)
+  assert.equal(h.createCalls(), 3)
 })
 
 test('handoff marks whole-session excerpt truncation in its result and memo', async () => {
@@ -525,8 +623,9 @@ test('a completed handoff id with different extra notes runs as a new request', 
   assert.equal(h.calls.length, 1)
   const sourceNotes = await h.notes.load('session-1')
   assert.equal(sourceNotes.length, 1)
-  assert.match(sourceNotes[0] ?? '', /First requirement/)
+  assert.doesNotMatch(sourceNotes[0] ?? '', /First requirement/)
   assert.match(sourceNotes[0] ?? '', /Second requirement/)
+  assert.equal((sourceNotes[0] ?? '').split('## Additional user notes').length - 1, 1)
 })
 
 test('a retried note copy preserves manual notes already written in the new session', async () => {

@@ -227,7 +227,7 @@ npm run verify
 - **会话与压缩**：DamPing 不直接改写会话日志；自动压缩通过 DSH 公开的 `ctx.compaction` / `ctx.toolResultPruner` 服务委托官方后端，工具结果剪枝、压缩事件与摘要写入、锁、保留策略和溢出恢复都由官方后端负责。压缩监督器只解析当前 Agent 预设作用域内的官方服务，不复制摘要或保留策略。
 - **提示词优化**：路由只接收当前会话的 `sessionId`、草稿与可选图片；模型来自该会话当前 Agent 的选择，不接收客户端指定 provider、model 或文件路径。草稿中的图片由官方 `ctx.attachments.admitPromptContent` 校验并持久化；提示词正文与模型输出不落盘、不写会话日志。优化失败或取消不会发消息。
 - **`/recap` 会话回顾**：同源鉴权 POST `/api/dsh-damping/recap` 只接收 `sessionId`、`scope`（`all` 或正整数用户轮次）和 `language`（`zh` / `en`）；Host 通过官方 `sessionQuery.observeSession` 读取当前会话自己的事件，构造有界摘录后调用当前会话 Agent 的模型。转录和回顾不落盘、不写会话日志、不写入后续上下文；错误只返回固定错误码，不包含转录、模型输出或内部路径。
-- **`/handoff` 会话交接**：同源鉴权 POST `/api/dsh-damping/handoff` 只接收 `sessionId`、可选 `extra`（最多 2000 字）、`handoffId` 和 `language`；Host 读取当前会话事件生成交接笔记，保存到现有交接笔记目录，再创建同工作区新会话并复制笔记。`handoffId` 与“笔记已保存 / 会话已创建 / 完成”阶段用于幂等重试：同一写入不会被重复执行，额外说明不会重复，且不触碰旧会话日志、模型或上下文。
+- **`/handoff` 会话交接**：同源鉴权 POST `/api/dsh-damping/handoff` 只接收 `sessionId`、可选 `extra`（最多 2000 字）、`handoffId` 和 `language`；Host 读取当前会话事件生成交接笔记，保存到现有交接笔记目录，再创建同工作区新会话并复制笔记。`handoffId` 与“笔记已保存 / 会话已创建 / 完成”阶段用于幂等重试：同一写入不会被重复执行，附加说明只保留一个“Additional user notes”小节，且不触碰旧会话日志、模型或上下文。已完成的交接结果（含 `handoffId`、请求指纹与语言）随源会话笔记持久保存，Host 重启后相同 `handoffId` 仍返回原会话；生成中的暂存阶段仅保存在 Host 内存。自动笔记仅在 cursor 与界面语言都匹配时复用；文件附件占位也计为用户轮次。
 - **`/damping btw` 旁问**：不新增路由。Client 通过 DSH 公开的 `ctx.sessions.fork({ origin: 'side' })` 创建隐藏子会话，经官方 `Session.prompt` 发送问题，并在插件悬浮窗中嵌入官方 `conversation.content` / Chat 视图与输入框。Host 对所有 `origin: 'side'` 子 Agent 以 `tools.restrict({ allow: [] })`、`tools.guard` 和只读系统提示词限制为无工具只读；子会话日志由 DSH 管理，主会话日志与上下文不会被写入或修改。
 - **路由边界**：概览、请求、会话、上下文和上下文数据面均为只读同源路由；背景通过 `/api/dsh-damping/background` 与 `/meta` 提供；`/api/dsh-damping/prompt/optimize`、`/api/dsh-damping/recap` 与 `/api/dsh-damping/handoff` 为同源鉴权 POST；工作区文件夹通过同源鉴权 `GET` / `HEAD` / `PUT` `/api/dsh-damping/workspace-folders` 读写，仅返回目录路径、名称、权限与主文件夹状态，不读取文件内容，限制请求大小为 256 KiB、文件夹数最多 24 个，并只允许操作当前工作区注册表中存在的项目。全部路由依赖 DSH 的实时连接准入与来源校验，插件不自行实现认证或授权逻辑，自动压缩没有客户端 HTTP 触发入口。
 - **费用与上下文口径**：费用是根据会话日志 Token、模型名称与请求时刻计算的**本地估算**，不是官方账单。估算使用 `src/core/pricing.ts` 中的公开 DeepSeek 单价时期与北京时间峰谷窗口（09:00–12:00、14:00–18:00；含 2026-08-17、2026-09-10、2026-09-14 的价格规则；未识别模型按 Pro 保守估算），缓存写入按未命中输入价计算。上下文组成按文本长度归一化为估算，树图对占比不足 6% 的小块隐藏文字标签但保留在提示与分类表中。
@@ -245,7 +245,7 @@ npm run verify
 `npm run verify` 依次执行：
 
 - `npm run typecheck`：TypeScript 严格类型检查（Host、Client 与测试）；
-- `npm test`：Node 测试运行器 + `tsx` + `jsdom`，当前 **407 项测试** 覆盖模型目录与档位推导、滑块几何、指针与键盘交互、GSAP 动效清理、ECharts 渲染与主题、团队协作、背景格式与元数据、Host 存储与同源路由、上下文折叠 / 洞察 / 入口注册、自动压缩、提示词优化（含图片输入、暂停 / 继续与可编辑快捷键）、旁问（原生 side 会话控制器、斜杠命令、资源注册、悬浮窗拖动 / 调整大小和最小化恢复按钮交互和只读工具策略）`/recap` 会话回顾（轮次截取、Host 路由、命令声明、浮层复制 / 关闭 / Escape、卸载取消和空状态）与 `/handoff` 会话交接（幂等阶段、请求指纹、并发提交、合并复制、附加说明、命令和结果浮层）及真实 SlotCore 契约；
+- `npm test`：Node 测试运行器 + `tsx` + `jsdom`，当前 **418 项测试** 覆盖模型目录与档位推导、滑块几何、指针与键盘交互、GSAP 动效清理、ECharts 渲染与主题、团队协作、背景格式与元数据、Host 存储与同源路由、上下文折叠 / 洞察 / 入口注册、自动压缩、提示词优化（含图片输入、暂停 / 继续与可编辑快捷键）、旁问（原生 side 会话控制器、斜杠命令、资源注册、悬浮窗拖动 / 调整大小和最小化恢复按钮交互和只读工具策略）`/recap` 会话回顾（轮次截取、Host 路由、命令声明、浮层复制 / 关闭 / Escape、卸载取消和空状态）与 `/handoff` 会话交接（幂等阶段、请求指纹、并发提交、合并复制、附加说明、命令和结果浮层）及真实 SlotCore 契约；
 - `npm run build`：清理后由 `tsc` 编译 Host、`esbuild` 打包 Client，写入 DSH 的 `window.__ModuleLoader__.load` 包装；
 - `node --check dist/index.js` 与 `node --check dist/client.js` 检查入口语法。
 

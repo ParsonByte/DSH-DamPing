@@ -52,6 +52,7 @@ export function RecapModal(props: RecapModalProps): ReactElement | null {
   const cardRef = useRef<HTMLDivElement | null>(null)
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const backdropDown = useRef(false)
   const mountedRef = useRef(false)
   const actionsRef = useRef(props.recapActions)
   actionsRef.current = props.recapActions
@@ -118,9 +119,10 @@ export function RecapModal(props: RecapModalProps): ReactElement | null {
         return
       }
       const active = document.activeElement
-      if (active === null || !card.contains(active)) {
+      if (active === null || active === card || !card.contains(active)) {
         event.preventDefault()
-        first.focus()
+        if (event.shiftKey) last.focus()
+        else first.focus()
         return
       }
       if (!event.shiftKey && active === last) {
@@ -178,7 +180,17 @@ export function RecapModal(props: RecapModalProps): ReactElement | null {
       : t('recap.scopeTurns', { count: snapshot.scope })
   const copyState = copied ? t('recap.copied') : copyFailed ? t('recap.copyFailed') : ''
   return createPortal(
-    <div className="damping-recap-backdrop" onClick={close}>
+    <div
+      className="damping-recap-backdrop"
+      onPointerDown={(event) => { backdropDown.current = event.target === event.currentTarget }}
+      onMouseDown={(event) => { backdropDown.current = event.target === event.currentTarget }}
+      onClick={(event) => {
+        const startedOnBackdrop = backdropDown.current
+        backdropDown.current = false
+        if (!startedOnBackdrop || event.target !== event.currentTarget) return
+        close()
+      }}
+    >
       <div
         ref={cardRef}
         className="damping-recap-card"

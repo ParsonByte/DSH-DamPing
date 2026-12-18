@@ -292,3 +292,72 @@ test('unmounting the real recap overlay aborts its in-flight request', async () 
     store.dispose()
   }
 })
+
+test('Shift+Tab and Tab from the recap card stay inside the dialog', async () => {
+  const store = createRecapStore({
+    status: 'ready',
+    scope: 'all',
+    text: 'Recap',
+    errorKey: null,
+    truncated: false,
+    revision: 1,
+  })
+  const mounted = await mount(<Harness store={store} />)
+  try {
+    const card = document.querySelector<HTMLDivElement>('.damping-recap-card')
+    assert.ok(card)
+    const buttons = [...card.querySelectorAll<HTMLButtonElement>('button:not([disabled])')]
+    const first = buttons[0]
+    const last = buttons[buttons.length - 1]
+    assert.ok(first)
+    assert.ok(last)
+
+    card.focus()
+    assert.equal(document.activeElement, card)
+    await act(async () => {
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+    })
+    assert.equal(document.activeElement, last)
+
+    card.focus()
+    await act(async () => {
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    })
+    assert.equal(document.activeElement, first)
+  } finally {
+    await mounted.unmount()
+  }
+})
+
+test('releasing a drag outside the recap card does not close the dialog', async () => {
+  const store = createRecapStore({
+    status: 'ready',
+    scope: 'all',
+    text: 'Recap',
+    errorKey: null,
+    truncated: false,
+    revision: 1,
+  })
+  const mounted = await mount(<Harness store={store} />)
+  try {
+    const backdrop = document.querySelector<HTMLDivElement>('.damping-recap-backdrop')
+    const body = document.querySelector<HTMLDivElement>('.damping-recap-body')
+    assert.ok(backdrop)
+    assert.ok(body)
+    await act(async () => {
+      body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+      backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    assert.equal(store.counts().closeCalls, 0)
+    assert.ok(document.querySelector('[role="dialog"]'))
+
+    await act(async () => {
+      backdrop.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+      backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    assert.equal(store.counts().closeCalls, 1)
+    assert.equal(document.querySelector('[role="dialog"]'), null)
+  } finally {
+    await mounted.unmount()
+  }
+})

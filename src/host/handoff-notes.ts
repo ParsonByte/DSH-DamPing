@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import type { HandoffLanguage, HandoffResult } from '../core/handoff.js'
 
 export function resolveHandoffNotesDir(
   env: NodeJS.ProcessEnv = process.env,
@@ -20,11 +21,47 @@ export interface HandoffMemo {
   readonly note: string
   readonly cursor: number
   readonly truncated?: boolean
+  readonly language?: HandoffLanguage
 }
 
 export interface HandoffNoteState {
   readonly notes: readonly string[]
   readonly handoff?: HandoffMemo
+  readonly completed?: readonly HandoffCompletion[]
+}
+
+export interface HandoffCompletion {
+  readonly handoffId: string
+  readonly result: HandoffResult
+  readonly extra: string
+  readonly language: HandoffLanguage
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function completionOf(value: unknown): HandoffCompletion | null {
+  if (!isRecord(value)) return null
+  const { handoffId, extra, language, result } = value
+  if (typeof handoffId !== 'string' || handoffId === ''
+    || typeof extra !== 'string'
+    || (language !== 'zh' && language !== 'en')
+    || !isRecord(result)) return null
+  if (typeof result.sessionId !== 'string' || result.sessionId === ''
+    || typeof result.title !== 'string'
+    || result.noteSaved !== true
+    || typeof result.copiedNotes !== 'number' || !Number.isInteger(result.copiedNotes) || result.copiedNotes < 0) {
+    return null
+  }
+  if (result.alreadyExisted !== undefined && result.alreadyExisted !== true) return null
+  if (result.reusedNote !== undefined && result.reusedNote !== true) return null
+  if (result.transcriptTruncated !== undefined && result.transcriptTruncated !== true) return null
+  if (result.coveredThroughSeq !== undefined
+    && (typeof result.coveredThroughSeq !== 'number' || !Number.isFinite(result.coveredThroughSeq) || result.coveredThroughSeq < -1)) {
+    return null
+  }
+  return { handoffId, extra, language, result: result as unknown as HandoffResult }
 }
 
 export class HandoffNoteLimitError extends Error {
@@ -90,9 +127,36 @@ export class HandoffNoteStore {
       if (truncated !== undefined && typeof truncated !== 'boolean') {
         throw new TypeError('handoff notes store: invalid handoff memo')
       }
-      handoff = { note: memo.note, cursor: memo.cursor, ...(truncated === true ? { truncated: true } : {}) }
+      const language = (candidate as { language?: unknown }).language
+      if (language !== undefined && language !== 'zh' && language !== 'en') {
+        throw new TypeError('handoff notes store: invalid handoff memo')
+      }
+      handoff = {
+        note: memo.note,
+        cursor: memo.cursor,
+        ...(truncated === true ? { truncated: true } : {}),
+        ...(language === 'zh' || language === 'en' ? { language } : {}),
+      }
     }
-    const state: HandoffNoteState = { notes: [...record.notes], ...(handoff === undefined ? {} : { handoff }) }
+    let completed: readonly HandoffCompletion[] | undefined
+    const completedCandidate = (record as { completed?: unknown }).completed
+    if (completedCandidate !== undefined) {
+      if (!Array.isArray(completedCandidate)) {
+        throw new TypeError('handoff notes store: invalid completed handoffs')
+      }
+      const parsed: HandoffCompletion[] = []
+      for (const item of completedCandidate) {
+        const completion = completionOf(item)
+        if (completion === null) throw new TypeError('handoff notes store: invalid completed handoffs')
+        parsed.push(completion)
+      }
+      if (parsed.length > 0) completed = parsed
+    }
+    const state: HandoffNoteState = {
+      notes: [...record.notes],
+      ...(handoff === undefined ? {} : { handoff }),
+      ...(completed === undefined ? {} : { completed }),
+    }
     this.cached.set(sessionId, state)
     return state
   }
@@ -112,7 +176,8 @@ export class HandoffNoteStore {
 
   private async writeState(sessionId: string, state: HandoffNoteState): Promise<HandoffNoteState> {
     const target = this.fileOf(sessionId)
-    if (state.notes.length === 0 && state.handoff === undefined) {
+    const completed = state.completed !== undefined && state.completed.length > 0 ? state.completed : undefined
+    if (state.notes.length === 0 && state.handoff === undefined && completed === undefined) {
       await unlink(target).catch((error: NodeJS.ErrnoException) => {
         if (error.code !== 'ENOENT') throw error
       })
@@ -126,6 +191,7 @@ export class HandoffNoteStore {
       version: 1,
       notes: [...state.notes],
       ...(state.handoff === undefined ? {} : { handoff: state.handoff }),
+      ...(completed === undefined ? {} : { completed }),
     }, null, 2), { mode: 0o600 })
     try {
       await rename(temporary, target)
@@ -136,6 +202,9 @@ export class HandoffNoteStore {
     const stored: HandoffNoteState = {
       notes: [...state.notes],
       ...(state.handoff === undefined ? {} : { handoff: { ...state.handoff } }),
+      ...(completed === undefined
+        ? {}
+        : { completed: completed.map(entry => ({ ...entry, result: { ...entry.result } })) }),
     }
     this.cached.set(sessionId, stored)
     return stored
@@ -148,7 +217,7 @@ export class HandoffNoteStore {
   async save(sessionId: string, notes: readonly string[]): Promise<void> {
     await this.runExclusive(sessionId, async () => {
       const prior = await this.readState(sessionId).catch(() => undefined)
-      await this.writeState(sessionId, prior?.handoff === undefined ? { notes } : { notes, handoff: prior.handoff })
+      await this.writeState(sessionId, prior === undefined ? { notes } : { ...prior, notes })
     })
   }
 
@@ -188,7 +257,7 @@ export class HandoffNoteStore {
       }
       if (!notes.includes(memo.note)) notes.push(memo.note)
       if (notes.length > maxNotes) throw new HandoffNoteLimitError(maxNotes)
-      return this.writeState(sessionId, { notes, handoff: memo })
+      return this.writeState(sessionId, { ...current, notes, handoff: memo })
     })
   }
 
@@ -213,7 +282,20 @@ export class HandoffNoteStore {
         if (!merged.includes(note)) merged.push(note)
       }
       if (merged.length > maxNotes) throw new HandoffNoteLimitError(maxNotes)
-      return this.writeState(sessionId, { notes: merged, handoff: memo })
+      return this.writeState(sessionId, { ...current, notes: merged, handoff: memo })
+    })
+  }
+
+  async recordCompleted(
+    sessionId: string,
+    completions: readonly HandoffCompletion[],
+  ): Promise<void> {
+    if (completions.length === 0) return
+    await this.runExclusive(sessionId, async () => {
+      const current = await this.readState(sessionId)
+      const ids = new Set(completions.map(entry => entry.handoffId))
+      const kept = (current.completed ?? []).filter(entry => !ids.has(entry.handoffId))
+      await this.writeState(sessionId, { ...current, completed: [...kept, ...completions] })
     })
   }
 }

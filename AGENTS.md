@@ -386,7 +386,8 @@ directory.
   recap of at most 20,000 characters, and returns the in-memory `{ok:true,text}` envelope with
   stable failure codes; it never logs, stores, or otherwise persists transcript or generated
   text, never appends a Session event, and never accepts a client-supplied provider, model,
-  prompt, path, or credential. `src/core/recap.ts` owns the shared route constants, scope and
+  prompt, path, or credential. File content blocks become `[file]` placeholders so file-only
+  user turns count toward the selected scope. `src/core/recap.ts` owns the shared route constants, scope and
   language normalization, limits, and bilingual system instructions. On the Client,
   `src/client/recap-command.ts` contributes `/recap`, `/recap <N>`, and `/recap all` through the
   existing `damping` slash source and its `星澜` section. `src/client/recap-store.ts` keeps a
@@ -409,7 +410,9 @@ directory.
   after a session-creation or note-copy failure reuses the saved note and existing session.
   A completed id returns its result only when the request fingerprint (`extra`, language)
   and the latest source cursor still match; later events or changed instructions start a new
-  handoff. The Client binds the attempt id to that fingerprint and keeps it in per-tab
+  handoff. Completed results are persisted with the source session's note state, so the same
+  id resolves the existing session after a Host restart; in-progress phases stay in memory.
+  The Client binds the attempt id to that fingerprint and keeps it in per-tab
   sessionStorage until a result arrives, so a reload can resolve an unknown outcome without
   silently reusing it for a different request. It never appends a Session event,
   never touches the old session's history/model/context, and never accepts client provider or
@@ -427,12 +430,15 @@ directory.
   output tokens and 300 seconds (the Client waits 10 seconds longer) because reasoning tokens
   count against the completion budget; while pending, the overlay shows a cancellable
   generating dialog whose cancel aborts the request and restores the draft (saved notes are
-  not rolled back). `HandoffNoteStore` records the latest automatic note and its source
-  event `cursor`; an unchanged source reuses that memo without calling `llm.stream`, and a
+  not rolled back). `HandoffNoteStore` records the latest automatic note, its source
+  event `cursor`, and the UI language (optional in legacy files); an unchanged source in
+  the same language reuses that memo without calling `llm.stream`, and a
   regenerated note replaces the previous automatic note while manual notes stay. Store writes
   are serialized per session; copying into a new session merges the source notes with any
   manual notes already saved there instead of replacing the whole file. Copied notes use
   cursor -1 so a later handoff from it replaces rather than accumulates.
+  Recap, handoff, and context-modal stores handed to cached DSH slot injectors are pinned for
+  the plugin lifetime so the retention TTL/LRU cannot orphan the mounted overlay's store.
   The handoff route and compaction protection share one `HandoffNoteStore`; its synchronous
   `peek` cache feeds the `dsh-damping:handoff-notes` system-prompt section, and the
   `session/event` listener is registered `{ global: true }` with a global `session/created` seed
