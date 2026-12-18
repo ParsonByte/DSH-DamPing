@@ -24,6 +24,7 @@ import { watchPromptInjection } from './prompt-injection.js'
 import { watchProactiveCompaction } from './proactive-compaction.js'
 import { watchCompactionProtection } from './compaction-protection.js'
 import { watchPromptOptimize } from './prompt-optimize.js'
+import { watchRecap } from './recap.js'
 import { watchBtwSidePolicy } from './btw-side-policy.js'
 import { watchStepIdentity } from './step-identity.js'
 import { watchSkillCatalog } from './skills.js'
@@ -105,6 +106,7 @@ export function applyContextHost(ctx: Context, config: Config = {}): void {
   watchProactiveCompaction(ctx, config)
   watchCompactionProtection(ctx, config)
   watchPromptOptimize(ctx)
+  watchRecap(ctx)
   watchBtwSidePolicy(ctx)
 }
 

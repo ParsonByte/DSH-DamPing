@@ -2,6 +2,9 @@ import { CommandBrandIcon } from '../components/context-icon'
 import { BTW_COMMAND, BTW_COMMAND_PATH } from '../core/btw'
 import { btwCandidate, btwMenuClaim, matchBtwEnter, type BtwCommandController } from './btw-command'
 import { modalStoreOf, setPendingConsume } from './context-modal-store'
+import {
+  matchRecapEnter, recapCandidate, recapClaim,
+} from './recap-command'
 import type { ClientCtx, InputTriggersFace, TriggerCandidate } from './context-services'
 import type { ViewKit } from './context-viewkit'
 
@@ -32,9 +35,15 @@ export function registerContextCommand(ctx: ClientCtx, kit: ViewKit, btw?: BtwCo
         if (query === '' || BTW_COMMAND.startsWith(query) || BTW_COMMAND_PATH.startsWith(query)) {
           candidates.push(btwCandidate(kit.t))
         }
+        if (query === '' || 'recap'.startsWith(query)) {
+          candidates.push(recapCandidate(kit.t))
+        }
         return Promise.resolve(candidates)
       },
       onPick: (pick) => {
+        if (pick.candidate.name === 'recap') {
+          return { claim: recapClaim(ctx, kit.t, pick.session.sessionId, '/recap ') }
+        }
         if (pick.candidate.name === BTW_COMMAND_PATH) {
           return { claim: btwMenuClaim(pick.session.sessionId, kit.t, btw) }
         }
@@ -45,6 +54,8 @@ export function registerContextCommand(ctx: ClientCtx, kit: ViewKit, btw?: BtwCo
       matchEnter: async (session, line, _signal, envelope) => {
         const outcome = await matchBtwEnter(kit.t, session, line, envelope, btw)
         if (outcome !== undefined) return outcome
+        const recapOutcome = await matchRecapEnter(ctx, kit.t, session, line, envelope)
+        if (recapOutcome !== undefined) return recapOutcome
         if (line !== LINE) return Promise.resolve(undefined)
         setPendingConsume(session.sessionId, { kind: 'bare-token', token: LINE })
         modalStoreOf(session.sessionId).set(true)
