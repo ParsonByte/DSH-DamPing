@@ -2,6 +2,28 @@
 
 Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANGELOG.md).
 
+## [0.1.8] - 2026-12-24
+
+### New Features
+
+- **Upgraded to DSH `0.4.0-alpha.1`:** `engines.dsh` and the DSH development dependencies now target `^0.4.0-alpha.1` / `0.4.0-alpha.1`, including the Cordis associated service keys `remote:*` and the 0.4.0 public interfaces.
+- **`/damping btw` on 0.4.0:** no longer passes the removed `origin` to `sessions.fork`. The new authenticated same-origin POST `/api/dsh-damping/btw/fork` validates a bounded `sessionId` and title on the Host and calls official `sessionController.forkSession`, creating a child with `origin: 'side'` and `parentSession`, clearing inherited pending input, todos, plan mode, and goal before and after preset mounting, and applying a localized title. Subagent and side sources are refused; a `session/workspace-attach-failed` response still returns the created child id.
+
+### Improvements
+
+- **Chat snapshot and history paging migration:** the context browser, assistant jump, and history details now read the keyed `ChatSnapshot` (`order` / `nodes`) and derive finalized nodes instead of relying on the removed `ChatSnapshot.legacy`; history content backfill uses `remote.session.events`.
+- **Unified palette, geometry, and elevation with the DSH 0.4 semantic theme:** removed more than 800 stale token fallbacks and the duplicated local palette, and moved blue accents from `--dsw-alias-brand-primary` (now a neutral brand ink) to `--dsw-alias-state-business-primary`. Cards, menus, dialogs, inputs, filter controls, and chart tooltips now use DSH radius, elevation, typography, focus, and status semantic tokens. Neutral hairlines use 0.5px; floating surfaces use `border: 0` with native elevation; menus use an isolated translucent material layer.
+- **Removed theme branches and literal colors:** retired `--dsw-shadow-lv*`, `--dsw-font-family-mono`, `--dsw-alias-state-warning-primary`, and the local `--color-*` palette. Apart from the documented background layer and slider artwork, feature CSS contains no literal colors; apart from the Timeline picker exception it no longer branches on `data-ds-dark-theme`. Added `tests/native-theme-contract.test.ts` to lock the native token and styling contracts.
+- **Reused native DSH UI atoms:** through the 0.4 `PLATFORM_MODULES` baseline, the Client uses `@deepseek-ai/dsh-client-ui-primitives` for StateDot, Tooltip, MarkdownText, JsonTree, Menu, Tag, FileTypeIcon, useCodeHighlighter, writeClipboard, observeComposition, and the native syntax highlighter instead of local copies. The client build keeps the module external; Node tests load the published native browser bundle through a matching `window.__ModuleLoader__` shim.
+
+### Bug Fixes
+
+- **Fixed two regressions under native typography and overlay layering:** mission-pulse timeline lane height is now 84px instead of 68px, fitting a two-line 12px name plus the model, usage, and task/traffic metadata rows; ECharts containers now establish a local stacking context, so a heatmap tooltip cannot paint above an open data dialog.
+
+### Chores
+
+- **Removed the duplicate multi-folder workspace feature:** DSH 0.4.0 natively supports multiple workspace folders through workspace environments. DamPing's **Edit workspace** dialog, folder-access policy, Host persistence, and `/api/dsh-damping/workspace-folders` route are removed with their copy, styles, and tests; use DSH's own workspace editor. Backgrounds, overview, sessions, context, and other existing features are unaffected.
+
 ## [0.1.7] - 2026-12-18
 
 ### New Features

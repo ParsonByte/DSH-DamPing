@@ -2,6 +2,28 @@
 
 DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGELOG.en.md)。
 
+## [0.1.8] - 2026-12-24
+
+### 新增功能
+
+- **升级到 DSH `0.4.0-alpha.1`**：`engines.dsh` 与开发依赖统一到 `^0.4.0-alpha.1` / `0.4.0-alpha.1`，适配 Cordis 关联服务键 `remote:*` 与 0.4.0 公共接口。
+- **`/damping btw` 适配 0.4.0**：不再向 `sessions.fork` 传入已移除的 `origin`。新增同源鉴权 POST `/api/dsh-damping/btw/fork`，由 Host 校验有界的 `sessionId` / 标题并调用官方 `sessionController.forkSession`，创建带 `origin: 'side'` 与 `parentSession` 的子会话，在挂载预设前后清理继承的待处理输入、todo、计划模式与目标并写入本地化标题。拒绝子代理与 side 来源；`session/workspace-attach-failed` 时仍返回已创建的子会话 id。
+
+### 体验优化
+
+- **Chat 快照与历史分页迁移**：上下文浏览器、助手跳转与历史详情改为读取键控 `ChatSnapshot`（`order` / `nodes`）并派生最终节点，不再依赖已移除的 `ChatSnapshot.legacy`；历史内容回填改用 `remote.session.events`。
+- **配色、圆角与层级统一到 DSH 0.4 语义主题**：清除 800 余处旧 token fallback 与重复的本地色板，把蓝色强调从已变为中性色的 `--dsw-alias-brand-primary` 改为 `--dsw-alias-state-business-primary`；卡片、菜单、对话框、输入框、筛选项和图表 tooltip 改用 DSH 的 radius、elevation、typography、focus 与 status 语义 token。中性发丝边框统一为 0.5px，浮层改为 `border: 0` + 原生 elevation，菜单使用独立半透明材质层。
+- **移除主题分支与硬编码颜色**：删除全部 `--dsw-shadow-lv*`、`--dsw-font-family-mono`、`--dsw-alias-state-warning-primary` 及 `--color-*` 本地色板；除文档化的背景层与滑块 artwork 外，CSS 不再包含字面颜色，除 Timeline picker 例外外不再按 `data-ds-dark-theme` 分支。新增 `tests/native-theme-contract.test.ts` 锁定原生 token 与样式约束。
+- **复用 DSH 原生 UI 基础件**：通过 0.4 `PLATFORM_MODULES` 基线复用 `@deepseek-ai/dsh-client-ui-primitives` 的 StateDot、Tooltip、MarkdownText、JsonTree、Menu、Tag、FileTypeIcon、useCodeHighlighter、writeClipboard、observeComposition 及原生命令高亮，删除本地重复实现；客户端构建将这些模块保持 external，Node 测试用同构 `window.__ModuleLoader__` shim 加载已发布的原生浏览器 bundle。
+
+### 问题修复
+
+- **修正原生字号与浮层层级下的两处回归**：团队时间线泳道行高从 68px 调整为 84px，容纳 12px 字号下的两行名称与模型、用量、任务/流量三行元信息；ECharts 容器建立局部 stacking context，热力图 tooltip 不再盖住打开后的数据弹窗。
+
+### 其他变更
+
+- **移除重复的工作区多文件夹功能**：DSH 0.4.0 已原生支持工作区多文件夹（workspace environments）。删除星澜的“编辑工作区”弹窗、文件夹访问权限策略、Host 持久化与 `/api/dsh-damping/workspace-folders` 路由，以及对应文案、样式和测试；请使用 DSH 自带的工作区编辑入口。背景、概览、会话与上下文等既有功能不受影响。
+
 ## [0.1.7] - 2026-12-18
 
 ### 新增功能
