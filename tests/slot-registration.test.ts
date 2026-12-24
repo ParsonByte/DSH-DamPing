@@ -119,7 +119,7 @@ function captureRegistration(directory: FakeDirectory, subagent: { mode?: string
       subagentAddress: () => subagent,
     },
     inject(dependencies, callback) {
-      if (dependencies.includes('remote.agentTeams')) injectCallback = callback
+      if (dependencies.includes('remote:agentTeams')) injectCallback = callback
     },
   }
   apply(ctx)

@@ -10,6 +10,7 @@ import {
 } from './btw-native'
 import type { ClientCtx } from './context-services'
 import type { Translate } from '../i18n/messages'
+import { requestBtwFork } from './btw-client'
 
 interface BtwSlotsFace {
   inject(name: string, callback: () => unknown): unknown
@@ -84,7 +85,13 @@ export function registerBtwNative(ctx: ClientCtx, t: Translate, controller: BtwN
     const conversation = serviceOf<BtwConversationFace>(raw, 'conversation')
     if (sessions === undefined || resources === undefined || sidebarRight === undefined
       || uiConversation === undefined || uiWorkspace === undefined || conversation === undefined) return
-    controller.attach({ sessions, sidebarRight, uiWorkspace, conversation })
+    controller.attach({
+      sessions,
+      sidebarRight,
+      uiWorkspace,
+      conversation,
+      forkSideSession: sessionId => requestBtwFork(sessionId, t('btw.title')),
+    })
     const scopeEffect = (raw as BtwScopeEffect).effect
     const onScopeEffect = (callback: () => unknown, label: string): void => {
       if (typeof scopeEffect === 'function') scopeEffect.call(raw, callback, label)

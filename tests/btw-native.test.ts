@@ -9,6 +9,7 @@ import {
   type BtwSidebarRightFace,
   type BtwUiWorkspaceFace,
 } from '../src/client/btw-native'
+import { BtwForkError } from '../src/client/btw-client'
 
 interface SummaryShape {
   origin?: string
@@ -24,7 +25,8 @@ interface LegacyTab {
 
 function harness(initialTabs: readonly LegacyTab[] = []) {
   const byId: Record<string, SummaryShape | undefined> = { main: {} }
-  const forked: Array<{ sessionId: string; origin?: 'side'; onCreated?: (childId: string) => void }> = []
+  const forked: string[] = []
+  let forkImpl: ((sessionId: string) => Promise<string>) | undefined
   const closedTabs: string[] = []
   const archived: Array<{ id: string; options?: { stopActivity?: boolean } }> = []
   const prompts: Array<{ id: string; content: readonly unknown[]; mode: string }> = []
@@ -37,13 +39,6 @@ function harness(initialTabs: readonly LegacyTab[] = []) {
   const mountedListeners = new Set<() => void>()
   const sessions: BtwSessionsFace = {
     list: { getSnapshot: () => ({ byId }) },
-    fork: async (options) => {
-      forked.push({ sessionId: options.sessionId, origin: options.origin, onCreated: options.onCreated })
-      const childId = `side-${++nextChild}`
-      byId[childId] = { origin: 'side', parentId: options.sessionId }
-      options.onCreated?.(childId)
-      return childId
-    },
     retain: (id, options): BtwSessionReference => {
       retained.push({ id, options })
       return {
@@ -62,6 +57,13 @@ function harness(initialTabs: readonly LegacyTab[] = []) {
     binding: (id) => id === 'main'
       ? { session: { prompt: async () => ({ ok: true }) }, ctx: { marker: 'main-context' } }
       : undefined,
+  }
+  const forkSideSession = async (sessionId: string): Promise<string> => {
+    forked.push(sessionId)
+    if (forkImpl !== undefined) return await forkImpl(sessionId)
+    const childId = `side-${++nextChild}`
+    byId[childId] = { origin: 'side', parentId: sessionId }
+    return childId
   }
   const sidebarRight: BtwSidebarRightFace = {
     openTabs: { getSnapshot: () => tabs.slice() },
@@ -89,7 +91,7 @@ function harness(initialTabs: readonly LegacyTab[] = []) {
     },
   }
   const controller = new BtwNativeController()
-  controller.attach({ sessions, sidebarRight, uiWorkspace, conversation })
+  controller.attach({ sessions, sidebarRight, uiWorkspace, conversation, forkSideSession })
   const setMounted = (sessionId: string | undefined): void => {
     mountedSession = sessionId
     for (const listener of [...mountedListeners]) listener()
@@ -97,6 +99,7 @@ function harness(initialTabs: readonly LegacyTab[] = []) {
   return {
     controller, byId, forked, closedTabs, archived, prompts, retained, released, tabs, focused, setMounted,
     sessions, sidebarRight, uiWorkspace, conversation,
+    setFork: (impl: ((sessionId: string) => Promise<string>) | undefined) => { forkImpl = impl },
   }
 }
 
@@ -105,8 +108,7 @@ test('starting a side question forks a hidden side session, shows the overlay wi
   assert.equal(h.controller.available, true)
   assert.deepEqual(await h.controller.start('main', 'Why?'), { ok: true })
   assert.equal(h.forked.length, 1)
-  assert.equal(h.forked[0]?.sessionId, 'main')
-  assert.equal(h.forked[0]?.origin, 'side')
+  assert.equal(h.forked[0], 'main')
   assert.deepEqual(h.controller.getWindowSnapshot(), { ownerSessionId: 'main', childId: 'side-1', minimized: false })
   assert.deepEqual(h.retained[0], { id: 'side-1', options: { source: 'damping-btw', facets: { conversation: true } } })
   assert.deepEqual(h.prompts, [{ id: 'side-1', content: [{ type: 'text', text: 'Why?' }], mode: 'queue' }])
@@ -146,28 +148,17 @@ test('unavailable controllers and non-root sources report stable error keys', as
   assert.deepEqual(await h.controller.start('subagent-source', 'Why?'), { ok: false, errorKey: 'btw.errorUnavailable' })
 })
 
-test('fork failures map to a no-conversation or generic error, while a created child still opens', async () => {
+test('fork failures map to a no-conversation, unavailable, or generic error', async () => {
   const h = harness()
-  const originalFork = h.sessions.fork
-  h.sessions.fork = async () => {
-    const error = new Error('no completed turn')
-    error.name = 'SessionForkError'
-    Object.assign(error, { rpcError: { code: 'session/fork-unavailable' } })
-    throw error
-  }
+  h.setFork(async () => { throw new BtwForkError('dsh-damping/btw-no-conversation', 'no started turn') })
   assert.deepEqual(await h.controller.start('main', 'Why?'), { ok: false, errorKey: 'btw.errorNoConversation' })
   assert.equal(h.controller.getWindowSnapshot(), undefined)
   assert.equal(h.prompts.length, 0)
-  h.sessions.fork = async () => { throw new Error('transport failed') }
+  h.setFork(async () => { throw new Error('transport failed') })
   assert.deepEqual(await h.controller.start('main', 'Why?'), { ok: false, errorKey: 'btw.errorStart' })
-  h.sessions.fork = async (options) => {
-    options.onCreated?.('side-created')
-    throw new Error('workspace attach failed')
-  }
-  assert.deepEqual(await h.controller.start('main', 'Why?'), { ok: true })
-  assert.equal(h.controller.getWindowSnapshot()?.childId, 'side-created')
-  assert.equal(h.prompts[0]?.id, 'side-created')
-  h.sessions.fork = originalFork
+  h.setFork(async () => { throw new BtwForkError('dsh-damping/btw-unavailable', 'unavailable') })
+  assert.deepEqual(await h.controller.start('main', 'Why?'), { ok: false, errorKey: 'btw.errorUnavailable' })
+  h.setFork(undefined)
 })
 
 test('clear archives the old child and immediately closes the overlay window', async () => {

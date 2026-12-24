@@ -1,3 +1,5 @@
+import { btwForkErrorKey } from './btw-client'
+
 export const BTW_RESOURCE_PREFIX = 'dsh-resource://damping-btw/session/'
 const BTW_LEGACY_TAB_KIND = 'damping-btw'
 
@@ -52,12 +54,6 @@ export interface BtwSessionReference {
 
 export interface BtwSessionsFace {
   readonly list: { getSnapshot(): BtwSessionListState }
-  fork(options: {
-    readonly sessionId: string
-    readonly origin?: 'side'
-    readonly increaseTitle?: boolean
-    readonly onCreated?: (childId: string) => void
-  }): Promise<string>
   retain(sessionId: string, options: unknown): BtwSessionReference
   binding?(sessionId: string): BtwSessionBinding | undefined
 }
@@ -99,34 +95,19 @@ export interface BtwConversationFace {
 
 export interface BtwNativeServices {
   readonly sessions: BtwSessionsFace
+  readonly forkSideSession: (sessionId: string) => Promise<string>
   readonly sidebarRight: BtwSidebarRightFace
   readonly uiWorkspace?: BtwUiWorkspaceFace
   readonly conversation?: BtwConversationFace
 }
 
-function forkErrorKey(error: unknown): string {
-  if (error instanceof Error && error.name === 'SessionForkError') {
-    const rpcError = (error as { rpcError?: { code?: unknown } }).rpcError
-    if (rpcError?.code === 'session/fork-unavailable') return 'btw.errorNoConversation'
-    if (rpcError?.code === 'gateway/bad-request') return 'btw.errorUnavailable'
-  }
-  return 'btw.errorStart'
-}
-
-async function forkSideSession(sessions: BtwSessionsFace, sessionId: string): Promise<{ readonly ok: true; readonly childId: string } | { readonly ok: false; readonly errorKey: string }> {
-  let created: string | undefined
+async function forkSideSession(services: BtwNativeServices, sessionId: string): Promise<{ readonly ok: true; readonly childId: string } | { readonly ok: false; readonly errorKey: string }> {
   try {
-    const childId = await sessions.fork({
-      sessionId,
-      origin: 'side',
-      onCreated: (id) => { created = id },
-    })
+    const childId = await services.forkSideSession(sessionId)
     if (typeof childId === 'string' && childId !== '') return { ok: true, childId }
-    if (created !== undefined) return { ok: true, childId: created }
     return { ok: false, errorKey: 'btw.errorStart' }
   } catch (error) {
-    if (created !== undefined) return { ok: true, childId: created }
-    return { ok: false, errorKey: forkErrorKey(error) }
+    return { ok: false, errorKey: btwForkErrorKey(error) }
   }
 }
 
@@ -236,7 +217,7 @@ export class BtwNativeController {
     }
     let childId = this.resolveChild(services, sessionId)
     if (childId === undefined) {
-      const forked = await forkSideSession(services.sessions, sessionId)
+      const forked = await forkSideSession(services, sessionId)
       if (!forked.ok) return { ok: false, errorKey: forked.errorKey }
       childId = forked.childId
     }

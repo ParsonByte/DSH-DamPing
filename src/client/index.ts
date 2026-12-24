@@ -17,7 +17,6 @@ import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } f
 import { applyContextClient } from '../client/context-register'
 import { createBtwNativeController } from './btw-native'
 import { registerBtwNative } from './register-btw'
-import { registerWorkspaceFoldersClient } from './workspace-folders-register'
 import type { ClientCtx } from './context-services'
 
 const NS = 'damping'
@@ -46,7 +45,7 @@ export function apply(ctx: DshClientContext): void {
   }
   const background = createBackgroundService()
   const panel = createPanelService()
-  ctx.inject?.(['remote', 'remote.agentTeams'], (scope) => {
+  ctx.inject?.(['remote', 'remote:agentTeams'], (scope) => {
     teamRemote = scope.remote.agentTeams
     scope.effect(() => () => { teamRemote = null })
   })
@@ -62,11 +61,6 @@ export function apply(ctx: DshClientContext): void {
   const btwController = createBtwNativeController()
   const contextRuntime = applyContextClient(ctx, btwController)
   registerBtwNative(ctx as unknown as ClientCtx, t, btwController)
-  registerWorkspaceFoldersClient(
-    ctx as unknown as Parameters<typeof registerWorkspaceFoldersClient>[0],
-    t,
-    NS,
-  )
   ctx.effect(() => {
     void background.load()
     return () => { background.dispose() }

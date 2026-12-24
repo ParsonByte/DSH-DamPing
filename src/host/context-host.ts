@@ -28,6 +28,7 @@ import { watchRecap } from './recap.js'
 import { watchHandoff } from './handoff-command.js'
 import { HandoffNoteStore, resolveHandoffNotesDir } from './handoff-notes.js'
 import { watchBtwSidePolicy } from './btw-side-policy.js'
+import { watchBtwFork } from './btw-fork.js'
 import { watchStepIdentity } from './step-identity.js'
 import { watchSkillCatalog } from './skills.js'
 import { watchSnapshotRoute } from './snapshot-route.js'
@@ -112,6 +113,7 @@ export function applyContextHost(ctx: Context, config: Config = {}): void {
   watchRecap(ctx)
   watchHandoff(ctx, { notes: handoffNotes })
   watchBtwSidePolicy(ctx)
+  watchBtwFork(ctx)
 }
 
 export { startFoldWorkerChannel }

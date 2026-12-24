@@ -77,7 +77,6 @@ test('registerBtwNative registers overlay window, conversation slot, minimized i
   const sessionBinding = { session: { prompt: async () => ({ ok: true }) } }
   const sessions: BtwSessionsFace = {
     list: { getSnapshot: () => ({ byId: {} }) },
-    fork: async () => 'unused',
     retain: (id, options) => {
       retained.push({ id, options })
       reference = { binding: sessionBinding, release: () => { releases.push(id) } }

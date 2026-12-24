@@ -18,8 +18,76 @@ export function seatOf<T>(value: unknown, fallback: T): T {
 }
 
 const NO_CHAT = (() => {}) as UseChatLike
+const derivedLegacyNodes = new WeakMap<object, readonly ConversationNodeLike[]>()
 
 const SEAT_PROP = /^use[A-Z]/
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+function legacyNodesOfChat(raw: readonly unknown[]): readonly ConversationNodeLike[] {
+  const legacy: ConversationNodeLike[] = []
+  for (const item of raw) {
+    const node = recordOf(item)
+    if (node === undefined) continue
+    const kind = node.kind
+    const visibility = node.visibility
+    if (visibility !== 'visible' && kind !== 'assistant-step') continue
+    const data = recordOf(node.data)
+    switch (kind) {
+      case 'user':
+      case 'steering':
+      case 'context':
+      case 'command':
+      case 'turn-error':
+      case 'turn-max-tokens':
+      case 'unknown':
+        if (data !== undefined) legacy.push(data as unknown as ConversationNodeLike)
+        break
+      case 'compaction':
+        if (data !== undefined && data.kind !== 'compaction-progress') {
+          legacy.push(data as unknown as ConversationNodeLike)
+        }
+        break
+      case 'assistant-step': {
+        if (data === undefined || data.status === 'running') break
+        const finalNode = recordOf(data.finalNode)
+        if (finalNode !== undefined) legacy.push(finalNode as unknown as ConversationNodeLike)
+        break
+      }
+      case 'tool-call': {
+        const root = recordOf(data?.root)
+        if (root !== undefined && root.kind === 'tool-result') {
+          legacy.push(root as unknown as ConversationNodeLike)
+        }
+        break
+      }
+      case 'manual-compaction': {
+        const command = recordOf(data?.command)
+        if (command !== undefined) legacy.push(command as unknown as ConversationNodeLike)
+        const compaction = recordOf(data?.compaction)
+        if (compaction !== undefined) legacy.push(compaction as unknown as ConversationNodeLike)
+        break
+      }
+      case 'model-retry': {
+        const attempts = data?.attempts
+        if (!Array.isArray(attempts)) break
+        for (const attempt of attempts) {
+          const record = recordOf(attempt)
+          if (record !== undefined) legacy.push(record as unknown as ConversationNodeLike)
+        }
+        break
+      }
+      default:
+        break
+    }
+  }
+  legacy.sort((left, right) => left.seq - right.seq)
+  return legacy
+}
 
 export function seatKeyOf(props: object): string {
   let key = ''
@@ -36,10 +104,24 @@ export function conversationNodesOf(props: {
 }): readonly ConversationNodeLike[] | undefined {
   const read = seatOf(props.useChat, NO_CHAT)
   try {
-    const slice = read((s: unknown) =>
-      s !== null && typeof s === 'object' ? (s as { legacy?: unknown }).legacy : undefined)
-    const nodes = slice !== null && typeof slice === 'object' ? (slice as { nodes?: unknown }).nodes : undefined
-    return Array.isArray(nodes) ? nodes as readonly ConversationNodeLike[] : undefined
+    return read((s: unknown) => {
+      if (s === null || typeof s !== 'object') return undefined
+      const snapshot = s as {
+        legacy?: unknown
+        nodes?: { values?: () => readonly unknown[] }
+      }
+      const legacy = snapshot.legacy as { nodes?: unknown } | null | undefined
+      if (legacy !== null && typeof legacy === 'object' && Array.isArray(legacy.nodes)) {
+        return legacy.nodes as readonly ConversationNodeLike[]
+      }
+      const store = snapshot.nodes
+      if (store === null || typeof store !== 'object' || typeof store.values !== 'function') return undefined
+      const cached = derivedLegacyNodes.get(s)
+      if (cached !== undefined) return cached
+      const nodes = legacyNodesOfChat(store.values())
+      derivedLegacyNodes.set(s, nodes)
+      return nodes
+    })
   } catch {}
   return undefined
 }

@@ -69,20 +69,22 @@
     "build:host": "tsc -p tsconfig.host.json",
     "build:client": "node scripts/build-client.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts tests/*.test.tsx",
+    "test": "node --import tsx --import ./tests/support/native-primitives-loader.mjs --test tests/*.test.ts tests/*.test.tsx",
     "verify": "npm run typecheck && npm test && npm run build && node --check dist/index.js && node --check dist/client.js",
     "prepare": "npm run build",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "engines": {
-    "dsh": "^0.3.0-rc.2",
+    "dsh": "^0.4.0-alpha.1",
     "node": ">=24"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.2.0",
-    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-session": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-session-projection": "0.3.0-rc.2",
+    "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+    "@deepseek-ai/dsh-client-store": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-session": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-session-projection": "0.4.0-alpha.1",
     "@types/jsdom": "~30.0.0",
     "@types/node": "~26.6.12",
     "@types/react": "~19.3.4",
@@ -119,10 +121,10 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.20.1",
+    "@deepseek-ai/schemastery": "^3.20.2-alpha.3",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-session": ">=0.3.0-rc.2"
+    "@deepseek-ai/dsh-session": "^0.4.0-alpha.1"
   }
 }

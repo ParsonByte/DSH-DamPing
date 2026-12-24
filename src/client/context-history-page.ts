@@ -123,26 +123,26 @@ export function pageNodesOf(entries: readonly unknown[]): Map<number, Conversati
   return nodes
 }
 
-function readPageOf(face: unknown): SessionPageFace['page'] | undefined {
+function readPageOf(face: unknown): SessionPageFace['events'] | undefined {
   if (face === null || typeof face !== 'object') return undefined
   try {
-    const fn = (face as Record<string, unknown>).page
-    return typeof fn === 'function' ? (fn as SessionPageFace['page']).bind(face) : undefined
+    const fn = (face as Record<string, unknown>).events
+    return typeof fn === 'function' ? (fn as SessionPageFace['events']).bind(face) : undefined
   } catch {
     return undefined
   }
 }
 
-let declaredPage: SessionPageFace['page'] | undefined
+let declaredPage: SessionPageFace['events'] | undefined
 
 const faceListeners = new Set<() => void>()
 
-function setPageFace(page: SessionPageFace['page'] | undefined): void {
+function setPageFace(page: SessionPageFace['events'] | undefined): void {
   declaredPage = page
   for (const listener of [...faceListeners]) listener()
 }
 
-export function historyFace(): SessionPageFace['page'] | undefined {
+export function historyFace(): SessionPageFace['events'] | undefined {
   return declaredPage
 }
 
@@ -151,16 +151,16 @@ export function subscribeHistoryFace(listener: () => void): () => void {
   return () => { faceListeners.delete(listener) }
 }
 
-function faceSnapshot(): SessionPageFace['page'] | undefined {
+function faceSnapshot(): SessionPageFace['events'] | undefined {
   return declaredPage
 }
 
-export function useHistoryFace(): SessionPageFace['page'] | undefined {
+export function useHistoryFace(): SessionPageFace['events'] | undefined {
   return useSyncExternalStore(subscribeHistoryFace, faceSnapshot, faceSnapshot)
 }
 
 export function watchHistoryFaces(ctx: ClientCtx): void {
-  ctx.inject(['remote', 'remote.session'], (c) => {
+  ctx.inject(['remote', 'remote:session'], (c) => {
     try {
       const session = (c as ClientCtx & { remote?: { session?: SessionPageFace } }).remote?.session
       setPageFace(session !== undefined ? readPageOf(session) : undefined)
