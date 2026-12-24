@@ -7,7 +7,7 @@ import { useReducedMotion } from '../hook/use-reduced-motion'
 import {
   buildTrailParticles, fractionFromClientX, KNOB_DARK, KNOB_LIGHT, levelFraction, nearestLevelIndex,
   PARTICLE_PALETTE, PEAK_PALETTE_DARK, PEAK_PALETTE_LIGHT, particleBaseDuration, particleCountFor,
-  particleSpeedFactor, paletteForPosition, TRACK_DARK, TRACK_LIGHT,
+  particleSpeedFactor, paletteForPosition, TICK_ACTIVE, TICK_IDLE_DARK, TICK_IDLE_LIGHT, TRACK_DARK, TRACK_LIGHT,
   type EffortLevel,
 } from '../core/model-control'
 
@@ -66,8 +66,8 @@ export function ReasoningSlider({
     '--damping-fill': palette.fill,
     '--damping-track': dark ? TRACK_DARK : TRACK_LIGHT,
     '--damping-knob-bg': dark ? KNOB_DARK : KNOB_LIGHT,
-    '--damping-tick-idle': dark ? 'rgba(255, 255, 255, 0.38)' : '#b6b6b8',
-    '--damping-tick-active': 'rgba(255, 255, 255, 0.62)',
+    '--damping-tick-idle': dark ? TICK_IDLE_DARK : TICK_IDLE_LIGHT,
+    '--damping-tick-active': TICK_ACTIVE,
     '--damping-peak-from': peakPalette.from,
     '--damping-peak-mid': peakPalette.mid,
     '--damping-peak-to': peakPalette.to,

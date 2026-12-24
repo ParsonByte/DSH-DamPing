@@ -40,8 +40,6 @@ export function formOf(tool: string, path: string): FileForm {
 export interface FileGlyph {
   glyph: string
   tip: string
-  color?: string
-  text?: string
 }
 
 const DIR_BUCKETS: (readonly [readonly string[], string, string])[] = [
@@ -58,38 +56,32 @@ const LOCK_NAMES = ['package-lock.json', 'pnpm-lock.yaml', 'npm-shrinkwrap.json'
 const MAKE_NAMES = ['makefile', 'justfile', 'cmakelists.txt']
 const TEST_NAME = /(^|[^a-z0-9])test([^a-z0-9]|$)|\.test\./
 
-const CODE_LANGS: (readonly [readonly string[], string, string, string])[] = [
-  [['tsx'], 'TSX', '#3178c6', 'files.glyph.lang.ts'],
-  [['ts'], 'TS', '#3178c6', 'files.glyph.lang.ts'],
-  [['js', 'jsx', 'mjs', 'cjs'], 'JS', '#f7df1e', 'files.glyph.lang.js'],
-  [['py', 'pyi', 'pyw'], 'PY', '#3572a5', 'files.glyph.python'],
-  [['ipynb'], 'NB', '#da5b0b', 'files.glyph.notebook'],
-  [['go'], 'GO', '#00add8', 'files.glyph.lang.go'],
-  [['rs'], 'RS', '#dea584', 'files.glyph.lang.rust'],
-  [['java'], 'JV', '#b07219', 'files.glyph.lang.java'],
-  [['kt', 'kts'], 'KT', '#a97bff', 'files.glyph.lang.kotlin'],
-  [['rb'], 'RB', '#701516', 'files.glyph.lang.ruby'],
-  [['php'], 'PHP', '#4f5d95', 'files.glyph.lang.php'],
-  [['c', 'h'], 'C', '#555555', 'files.glyph.lang.c'],
-  [['cpp', 'cc', 'cxx', 'hpp'], 'C++', '#f34b7d', 'files.glyph.lang.cpp'],
-  [['cs'], 'C#', '#178600', 'files.glyph.lang.csharp'],
-  [['scala'], 'SC', '#c22d40', 'files.glyph.lang.scala'],
-  [['lua'], 'LUA', '#000080', 'files.glyph.lang.lua'],
-  [['dart'], 'DA', '#00b4ab', 'files.glyph.lang.dart'],
-  [['swift'], 'SW', '#f05138', 'files.glyph.lang.swift'],
-  [['vue'], 'VUE', '#41b883', 'files.glyph.lang.vue'],
-  [['svelte'], 'SV', '#ff3e00', 'files.glyph.lang.svelte'],
-  [['sh', 'bash', 'zsh', 'fish', 'ps1'], 'SH', '#89e051', 'files.glyph.shell'],
-  [['html', 'htm', 'xhtml'], 'HT', '#e34c26', 'files.glyph.lang.html'],
-  [['css', 'scss', 'sass', 'less', 'styl'], 'CSS', '#563d7c', 'files.glyph.style'],
-  [['sql'], 'SQL', '#e38c00', 'files.glyph.database'],
+const CODE_LANGS: (readonly [readonly string[], string, string])[] = [
+  [['tsx'], 'TSX', 'files.glyph.lang.ts'],
+  [['ts'], 'TS', 'files.glyph.lang.ts'],
+  [['js', 'jsx', 'mjs', 'cjs'], 'JS', 'files.glyph.lang.js'],
+  [['py', 'pyi', 'pyw'], 'PY', 'files.glyph.python'],
+  [['ipynb'], 'NB', 'files.glyph.notebook'],
+  [['go'], 'GO', 'files.glyph.lang.go'],
+  [['rs'], 'RS', 'files.glyph.lang.rust'],
+  [['java'], 'JV', 'files.glyph.lang.java'],
+  [['kt', 'kts'], 'KT', 'files.glyph.lang.kotlin'],
+  [['rb'], 'RB', 'files.glyph.lang.ruby'],
+  [['php'], 'PHP', 'files.glyph.lang.php'],
+  [['c', 'h'], 'C', 'files.glyph.lang.c'],
+  [['cpp', 'cc', 'cxx', 'hpp'], 'C++', 'files.glyph.lang.cpp'],
+  [['cs'], 'C#', 'files.glyph.lang.csharp'],
+  [['scala'], 'SC', 'files.glyph.lang.scala'],
+  [['lua'], 'LUA', 'files.glyph.lang.lua'],
+  [['dart'], 'DA', 'files.glyph.lang.dart'],
+  [['swift'], 'SW', 'files.glyph.lang.swift'],
+  [['vue'], 'VUE', 'files.glyph.lang.vue'],
+  [['svelte'], 'SV', 'files.glyph.lang.svelte'],
+  [['sh', 'bash', 'zsh', 'fish', 'ps1'], 'SH', 'files.glyph.shell'],
+  [['html', 'htm', 'xhtml'], 'HT', 'files.glyph.lang.html'],
+  [['css', 'scss', 'sass', 'less', 'styl'], 'CSS', 'files.glyph.style'],
+  [['sql'], 'SQL', 'files.glyph.database'],
 ]
-
-function badgeTextColor(hex: string): string {
-  const n = parseInt(hex.slice(1), 16)
-  const luminance = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
-  return luminance < 0.6 ? '#ffffff' : '#1f2328'
-}
 
 const EXT_BUCKETS: (readonly [readonly string[], string, string])[] = [
   [['yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'properties', 'env'], '⚙️', 'files.glyph.config'],
@@ -125,8 +117,8 @@ function fileGlyph(base: string): FileGlyph {
   if (name === 'license' || name.startsWith('license.') || name === 'copying') return { glyph: '⚖️', tip: 'files.glyph.license' }
   if (name === '.env' || name.startsWith('.env.')) return { glyph: '⚙️', tip: 'files.glyph.config' }
   if (ext !== '') {
-    for (const [exts, label, color, tip] of CODE_LANGS) {
-      if (exts.includes(ext)) return { glyph: label, tip, color, text: badgeTextColor(color) }
+    for (const [exts, label, tip] of CODE_LANGS) {
+      if (exts.includes(ext)) return { glyph: label, tip }
     }
     for (const [exts, glyph, tip] of EXT_BUCKETS) {
       if (exts.includes(ext)) return { glyph, tip }

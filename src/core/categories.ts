@@ -10,13 +10,13 @@ export interface PartsPart {
 }
 
 export const CATS: { key: Category | 'system' | 'tools'; color: string }[] = [
-  { key: 'system', color: 'var(--color-indigo-500)' },
-  { key: 'tools', color: 'var(--color-amber-500)' },
-  { key: 'user', color: 'var(--color-green-500)' },
-  { key: 'inject', color: 'var(--color-purple-500)' },
-  { key: 'skill', color: 'var(--color-orange-500)' },
-  { key: 'assistant', color: 'var(--color-blue-500)' },
-  { key: 'tool', color: 'var(--color-teal-500)' },
+  { key: 'system', color: 'color-mix(in srgb, var(--dsw-alias-state-business-primary) 60%, var(--dsw-alias-chart-tools))' },
+  { key: 'tools', color: 'var(--dsw-alias-state-warn-primary)' },
+  { key: 'user', color: 'var(--dsw-alias-state-success-primary)' },
+  { key: 'inject', color: 'color-mix(in srgb, var(--dsw-alias-chart-tools) 60%, var(--dsw-alias-state-business-primary))' },
+  { key: 'skill', color: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary) 72%, var(--dsw-alias-state-error-primary))' },
+  { key: 'assistant', color: 'var(--dsw-alias-state-business-primary)' },
+  { key: 'tool', color: 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))' },
 ]
 
 export const CAT_COLOR = Object.fromEntries(CATS.map(c => [c.key, c.color])) as Record<Category | 'system' | 'tools', string>
@@ -74,9 +74,9 @@ export function anchoredParts(parts: PartsPart[], target: number | null): PartsP
   return sourced.map(p => ({ ...p, value: Math.round(p.raw * scale) }))
 }
 
-const THINKING_COLOR = 'var(--color-violet-500)'
+const THINKING_COLOR = 'var(--dsw-alias-chart-tools)'
 
-const ANSWERS_COLOR = 'var(--color-pink-500)'
+const ANSWERS_COLOR = 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))'
 
 const countOf = (value: number | undefined): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
@@ -88,7 +88,7 @@ export const RING_COLOR: Record<string, string> = {
   toolCalls: CAT_COLOR.tool,
   thinking: THINKING_COLOR,
   answers: ANSWERS_COLOR,
-  unattributed: 'var(--color-gray-400)',
+  unattributed: 'var(--dsw-alias-label-secondary)',
 }
 
 export interface GeneratedTokens {

@@ -7,6 +7,7 @@ import {
 import type { ContextSettings, DefaultFileSort } from '../client/context-settings'
 import type { DetailState } from '../client/context-timeline-source'
 import type { ViewKit } from '../client/context-viewkit'
+import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives'
 import { IconWorkspaceTree } from './primitives'
 import { ClearableInput } from './clearable-input'
 import { makeDetailNote } from './detail-note'
@@ -267,13 +268,9 @@ export function makeFileCard(kit: ViewKit, settings: ContextSettings): Component
                         >
                           <span className={`damping-context-br-chev${open ? ' damping-context-br-chev-on' : ''}`} />
                           <span className="damping-context-fa-form" title={t(glyph.tip)}>
-                            {glyph.color !== undefined
-                              ? (
-                                <span className="damping-context-fa-lang" style={{ background: glyph.color, color: glyph.text }}>
-                                  {glyph.glyph}
-                                </span>
-                              )
-                              : glyph.glyph}
+                            {e.form === 'dir'
+                              ? <FileTypeIcon kind="folder" size={16} />
+                              : <FileTypeIcon path={e.path} size={16} />}
                           </span>
                         </button>
                         <span className="damping-context-fa-path damping-context-u-flex-1 damping-context-u-card380-basis-46">

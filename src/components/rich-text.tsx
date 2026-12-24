@@ -12,7 +12,7 @@ interface MarkdownChrome {
   footnotes: string
 }
 
-const Markdown = MarkdownText as (props: { text: string; labels?: MarkdownChrome }) => ReactElement
+const Markdown = MarkdownText
 
 export function jsonOf(text: string): object | unknown[] | null {
   const s = text.trim()

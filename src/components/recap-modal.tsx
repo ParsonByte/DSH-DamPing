@@ -1,5 +1,5 @@
 import {
-  useCallback, useEffect, useId, useLayoutEffect, useRef, useState,
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type ReactElement,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -46,6 +46,10 @@ export function RecapModal(props: RecapModalProps): ReactElement | null {
   const useRecap = props.useRecap ?? fallbackUseRecap
   const snapshot = useRecap(value => value)
   const t = props.t ?? fallbackTranslate
+  const markdownLabels = useMemo(() => ({
+    code: { copyLabel: t('rich.md.copy'), copiedLabel: t('rich.md.copied') },
+    footnotes: t('rich.md.footnotes'),
+  }), [t])
   const reducedMotion = useReducedMotion()
   const titleId = useId()
   const scopeId = useId()
@@ -247,7 +251,7 @@ export function RecapModal(props: RecapModalProps): ReactElement | null {
                 {snapshot.truncated
                   ? <p className="damping-recap-note" role="note">{t('recap.truncated')}</p>
                   : null}
-                <MarkdownText text={snapshot.text} />
+                <MarkdownText text={snapshot.text} labels={markdownLabels} />
               </div>
             ) : null}
             {snapshot.status === 'empty' ? (

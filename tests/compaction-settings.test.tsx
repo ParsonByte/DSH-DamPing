@@ -79,7 +79,7 @@ test('the preferences card renders the automatic compaction group and its values
     const turnEndTrigger = turnEndRow?.querySelector('button')
     assert.ok(turnEndTrigger)
     await act(async () => { turnEndTrigger.click() })
-    const turnEndOption = [...mounted.container.querySelectorAll('[role="menuitemradio"]')]
+    const turnEndOption = [...document.querySelectorAll('[role="menuitem"]')]
       .find(element => element.textContent === '关闭')
     assert.ok(turnEndOption)
     await act(async () => { (turnEndOption as HTMLButtonElement).click() })
@@ -90,7 +90,7 @@ test('the preferences card renders the automatic compaction group and its values
     const trigger = row?.querySelector('button')
     assert.ok(trigger)
     await act(async () => { trigger.click() })
-    const option = [...mounted.container.querySelectorAll('[role="menuitemradio"]')]
+    const option = [...document.querySelectorAll('[role="menuitem"]')]
       .find(element => element.textContent === '≥ 85% 窗口')
     assert.ok(option)
     await act(async () => { (option as HTMLButtonElement).click() })

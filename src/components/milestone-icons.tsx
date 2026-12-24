@@ -3,21 +3,21 @@ import type { MilestoneKind } from './timeline-milestones'
 
 export const MILESTONE_COLOR: Record<MilestoneKind, string> = {
   compaction: 'var(--dsw-alias-state-error-primary)',
-  prune: 'var(--color-violet-500)',
-  skill: 'var(--color-orange-500)',
-  agent: 'var(--color-purple-500)',
+  prune: 'var(--dsw-alias-chart-tools)',
+  skill: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary) 72%, var(--dsw-alias-state-error-primary))',
+  agent: 'color-mix(in srgb, var(--dsw-alias-chart-tools) 60%, var(--dsw-alias-state-business-primary))',
   spawn: 'var(--dsw-alias-state-success-primary)',
   model: 'var(--dsw-alias-label-secondary)',
-  longest: 'var(--color-blue-500)',
-  growth: 'var(--color-teal-500)',
-  'goal-create': 'var(--color-blue-500)',
+  longest: 'var(--dsw-alias-state-business-primary)',
+  growth: 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
+  'goal-create': 'var(--dsw-alias-state-business-primary)',
   'goal-complete': 'var(--dsw-alias-state-success-primary)',
-  'todo-add': 'var(--color-indigo-500)',
-  'todo-done': 'var(--color-teal-500)',
+  'todo-add': 'color-mix(in srgb, var(--dsw-alias-state-business-primary) 60%, var(--dsw-alias-chart-tools))',
+  'todo-done': 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
   ask: 'var(--dsw-alias-state-warn-primary)',
-  'team-task-create': 'var(--color-pink-500)',
-  'team-task-complete': 'var(--color-violet-500)',
-  cua: 'var(--color-blue-500)',
+  'team-task-create': 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))',
+  'team-task-complete': 'var(--dsw-alias-chart-tools)',
+  cua: 'var(--dsw-alias-state-business-primary)',
 }
 
 const GLYPHS: Record<MilestoneKind, ReactElement> = {

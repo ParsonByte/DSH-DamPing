@@ -354,22 +354,22 @@ function BlameDiff({ ops, format, t, labels }: { ops: readonly DiffOp[]; format:
 
 function accentOf(block: EffectiveSection): string {
   const accents: Record<string, string> = {
-    'harness:identity': 'var(--color-violet-500)',
-    'deployment:persona-prefix': 'var(--color-blue-500)',
-    'timeline:planning': 'var(--color-teal-500)',
-    'tool:read': 'var(--color-amber-500)',
-    'tool:write': 'var(--color-pink-500)',
-    'tool:edit': 'var(--color-pink-500)',
-    'tool:apply_patch': 'var(--color-violet-500)',
-    'tool:glob': 'var(--color-teal-500)',
-    'tool:grep': 'var(--color-teal-500)',
-    'tool:jobs': 'var(--color-slate-400)',
-    'tool:web_search': 'var(--color-blue-500)',
-    'tool:web_fetch': 'var(--color-blue-500)',
-    'tool:goal': 'var(--color-violet-500)',
-    'tool:schedule': 'var(--color-amber-500)',
-    'tool:workflow': 'var(--color-pink-500)',
-    'tool:subagent': 'var(--color-teal-500)',
+    'harness:identity': 'var(--dsw-alias-chart-tools)',
+    'deployment:persona-prefix': 'var(--dsw-alias-state-business-primary)',
+    'timeline:planning': 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
+    'tool:read': 'var(--dsw-alias-state-warn-primary)',
+    'tool:write': 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))',
+    'tool:edit': 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))',
+    'tool:apply_patch': 'var(--dsw-alias-chart-tools)',
+    'tool:glob': 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
+    'tool:grep': 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
+    'tool:jobs': 'var(--dsw-alias-label-secondary)',
+    'tool:web_search': 'var(--dsw-alias-state-business-primary)',
+    'tool:web_fetch': 'var(--dsw-alias-state-business-primary)',
+    'tool:goal': 'var(--dsw-alias-chart-tools)',
+    'tool:schedule': 'var(--dsw-alias-state-warn-primary)',
+    'tool:workflow': 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))',
+    'tool:subagent': 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
   }
   return accents[block.name] ?? 'var(--dsw-alias-border-l3)'
 }

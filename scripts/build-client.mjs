@@ -14,7 +14,12 @@ const result = await build({
   platform: 'browser',
   target: 'es2022',
   jsx: 'automatic',
-  external: ['react', 'react/jsx-runtime', 'react-dom'],
+  external: [
+    'react',
+    'react/jsx-runtime',
+    'react-dom',
+    '@deepseek-ai/dsh-client-ui-primitives',
+  ],
   define: {
     __DSH_CTX_VERSION__: JSON.stringify(pkg.version),
     __DSH_CTX_REPO__: JSON.stringify(pkg.repository?.url?.replace(/^git\+/, '').replace(/\.git$/, '') ?? ''),

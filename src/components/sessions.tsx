@@ -53,7 +53,7 @@ function modelLabel(model: string, name: string | null, t: Translate): string {
 }
 
 function toolTone(index: number): string {
-  const base = 'var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #3a83f7))'
+  const base = 'var(--dsw-alias-state-business-primary)'
   const percent = TOOL_TONE_PERCENT[index % TOOL_TONE_PERCENT.length] ?? 18
   return index === 0 ? base : `color-mix(in srgb, ${base} ${percent}%, transparent)`
 }

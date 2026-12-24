@@ -172,7 +172,7 @@ function SelectorBody(props: ModelSelectorProps) {
       return
     }
     if (!present) return
-    const timer = window.setTimeout(() => { setPresent(false) }, 180)
+    const timer = window.setTimeout(() => { setPresent(false) }, 80)
     return () => { window.clearTimeout(timer) }
   }, [open, present])
 
@@ -184,23 +184,21 @@ function SelectorBody(props: ModelSelectorProps) {
     }
     gsap.killTweensOf(menu)
     if (reducedMotion) {
-      gsap.set(menu, { opacity: open ? 1 : 0, y: open ? 0 : 6, scale: open ? 1 : 0.98 })
+      gsap.set(menu, { opacity: open ? 1 : 0 })
       menuShownRef.current = open
       return
     }
     if (open) {
       if (menuShownRef.current) {
-        gsap.to(menu, { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power3.out', overwrite: true })
+        gsap.to(menu, { opacity: 1, duration: 0.04, ease: 'none', overwrite: true })
       } else {
-        gsap.fromTo(
-          menu,
-          { opacity: 0, y: 6, scale: 0.98 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.18, ease: 'power3.out', overwrite: true },
-        )
+        // Menu surfaces fade in place: transforms would turn the blurred
+        // material into its own backdrop root and hide the page behind it.
+        gsap.fromTo(menu, { opacity: 0 }, { opacity: 1, duration: 0.04, ease: 'none', overwrite: true })
       }
       menuShownRef.current = true
     } else if (menuShownRef.current) {
-      gsap.to(menu, { opacity: 0, y: 6, scale: 0.98, duration: 0.16, ease: 'power2.in', overwrite: true })
+      gsap.to(menu, { opacity: 0, duration: 0.08, ease: 'none', overwrite: true })
     }
     return () => { gsap.killTweensOf(menu) }
   }, [open, present, reducedMotion])
@@ -510,6 +508,7 @@ function SelectorBody(props: ModelSelectorProps) {
               inert={open ? undefined : true}
               style={anchorStyle}
             >
+              <div aria-hidden="true" className="damping-menu-material" />
               {errorText !== null && (
                 <div className="damping-banner damping-banner--error" role="alert">
                   <span>{errorText}</span>

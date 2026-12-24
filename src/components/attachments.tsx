@@ -5,7 +5,7 @@ import { MAX_IMAGE_TOKENS, estimateImageTokens } from '../core/image-tokens'
 import { fmtBytes } from '../client/context-format'
 import type { AttachmentOpener, ImageLoader, ImageRefLike } from '../client/context-services'
 import type { ViewKit } from '../client/context-viewkit'
-import { FileTypeGlyph } from './primitives'
+import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Section } from './section'
 
 export interface AttachmentKit {
@@ -133,7 +133,7 @@ function AttachmentCard(props: {
             )
           : (
             <>
-              <FileTypeGlyph path={name} size={28} />
+              <FileTypeIcon path={name} size={28} />
               <span className="damping-context-att-ext">{typeOf(attachment, t)}</span>
             </>
           )}

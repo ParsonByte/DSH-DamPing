@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import { CheckIcon, ChevronLeftIcon, CloseIcon, SearchIcon } from './icons'
 import { filterModelGroups, flattenModels, providerDisplayName } from '../core/model-control'
 import type {
@@ -15,12 +16,10 @@ export function ModelBadge({ model, resolveText, className }: ModelBadgeProps) {
   if (model.badge === undefined) return null
   const text = resolveText(model.badge.text)
   if (text === '') return null
-  const validTones = ['outline', 'solid', 'neutral', 'quiet', 'success', 'info', 'warning', 'danger']
+  const validTones: readonly string[] = ['outline', 'solid', 'neutral', 'quiet', 'success', 'info', 'warning', 'danger']
   const tone = model.badge.tone !== undefined && validTones.includes(model.badge.tone) ? model.badge.tone : 'outline'
   return (
-    <span className={className === undefined ? 'damping-badge' : `damping-badge ${className}`} data-tone={tone}>
-      {text}
-    </span>
+    <Tag tone={tone as TagTone} className={className}>{text}</Tag>
   )
 }
 

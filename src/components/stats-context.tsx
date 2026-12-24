@@ -186,8 +186,8 @@ const IO_COLOR: Record<'inputs' | 'read' | 'write' | 'search' | 'image', string>
 }
 
 const TOOL_SHADE = (rank: number): string =>
-  `color-mix(in srgb, var(--color-teal-500) ${Math.max(38, 100 - rank * 21)}%, transparent)`
-const TOOL_REST = 'color-mix(in srgb, var(--color-neutral-500) 40%, transparent)'
+  `color-mix(in srgb, color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary)) ${Math.max(38, 100 - rank * 21)}%, transparent)`
+const TOOL_REST = 'color-mix(in srgb, var(--dsw-alias-label-secondary) 40%, transparent)'
 
 const CHIP_GAP = 3
 

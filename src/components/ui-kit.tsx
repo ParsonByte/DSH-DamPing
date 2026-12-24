@@ -1,254 +1,37 @@
-import {
-  cloneElement, useEffect, useMemo, useRef, useState,
-  type CSSProperties, type ReactElement, type ReactNode, type RefObject,
-} from 'react'
+import type { ReactElement, ReactNode } from 'react'
+
+// DSH 0.4 exposes ui-primitives as a baseline browser module (see the web
+// client's PLATFORM_MODULES). Keep the shared atoms re-exported under the
+// call-site names used by the plugin so its UI follows the native controls.
+export {
+  IconAgentPresetOutlineRegular,
+  IconChecklistOutlineRegular,
+  IconPanelLeftOutlineRegular,
+  IconQueueOutlineRegular,
+  IconRightUpOutlineRegular,
+  IconUsersOutlineRegular,
+  JsonTree,
+  MarkdownText,
+  Menu,
+  StateDot,
+  Tooltip,
+  observeComposition,
+  useCodeHighlighter,
+  useDismissOnOutsidePointer,
+  writeClipboard,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+export type {
+  CodeHighlighter,
+  HighlightSpan,
+  JsonTreeLabels,
+  MarkdownLabels,
+  MenuItem,
+  StateDotState,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 
 export interface IconProps {
   size?: number
   className?: string
-}
-
-export type StateDotState = 'done' | 'warning' | 'ongoing' | 'error' | 'idle'
-
-export function StateDot({ state, size = 10, className }: {
-  state: StateDotState
-  size?: number
-  className?: string
-}): ReactElement {
-  const classes = className === undefined ? 'damping-ui-state-dot' : `damping-ui-state-dot ${className}`
-  return (
-    <span
-      className={classes}
-      data-state={state}
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    />
-  )
-}
-
-export interface HighlightSpan {
-  text: string
-  style: CSSProperties
-}
-
-export type CodeHighlighter = (code: string) => HighlightSpan[][] | undefined
-
-export function useCodeHighlighter(_grammar: string): CodeHighlighter {
-  return useMemo<CodeHighlighter>(() => (code: string) => {
-    if (code === '') return []
-    return code.split('\n').map(line => (line === '' ? [] : [{ text: line, style: {} }]))
-  }, [])
-}
-
-export async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
-    if (clipboard !== undefined && typeof clipboard.writeText === 'function') {
-      await clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    return fallbackCopy(text)
-  }
-  return fallbackCopy(text)
-}
-
-function fallbackCopy(text: string): boolean {
-  if (typeof document === 'undefined' || document.body === null) return false
-  const area = document.createElement('textarea')
-  area.value = text
-  area.setAttribute('readonly', '')
-  area.style.position = 'fixed'
-  area.style.opacity = '0'
-  document.body.append(area)
-  area.select()
-  try {
-    return document.execCommand('copy')
-  } catch {
-    return false
-  } finally {
-    area.remove()
-  }
-}
-
-export interface JsonTreeLabels {
-  copyValue: string
-  copyJson: string
-  copyPath: string
-  copyPrettyJson: string
-  copyCompactJson: string
-  copied: string
-  copyFailed: string
-  collapseNode: string
-  expandNode: string
-  copyButtonTitle: (action: string) => string
-}
-
-export function JsonTree({ data, label, className }: {
-  data: object | unknown[]
-  label?: string
-  className?: string
-  labels?: JsonTreeLabels
-}): ReactElement {
-  const pretty = useMemo(() => JSON.stringify(data, null, 2) ?? '', [data])
-  return (
-    <pre className={className === undefined ? 'damping-ui-json' : `damping-ui-json ${className}`} aria-label={label}>
-      <code>{pretty}</code>
-    </pre>
-  )
-}
-
-export interface MarkdownLabels {
-  code?: { copyLabel: string; copiedLabel: string }
-  footnotes?: string
-}
-
-function safeHref(href: string): string | undefined {
-  const trimmed = href.trim()
-  if (/^(https?:|mailto:)/i.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed
-  return undefined
-}
-
-function inlineMarkdown(text: string, prefix: string): ReactNode[] {
-  const nodes: ReactNode[] = []
-  const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\))/g
-  let last = 0
-  let match: RegExpExecArray | null
-  let index = 0
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > last) nodes.push(text.slice(last, match.index))
-    const token = match[0]
-    if (token.startsWith('`')) {
-      nodes.push(<code key={`${prefix}-c${index}`}>{token.slice(1, -1)}</code>)
-    } else if (token.startsWith('**')) {
-      nodes.push(<strong key={`${prefix}-b${index}`}>{token.slice(2, -2)}</strong>)
-    } else {
-      const close = token.indexOf('](')
-      const label = token.slice(1, close)
-      const href = safeHref(token.slice(close + 2, -1))
-      nodes.push(href === undefined
-        ? <span key={`${prefix}-l${index}`}>{label}</span>
-        : <a key={`${prefix}-l${index}`} href={href} rel="noreferrer noopener" target="_blank">{label}</a>)
-    }
-    last = match.index + token.length
-    index += 1
-  }
-  if (last < text.length) nodes.push(text.slice(last))
-  return nodes
-}
-
-function markdownBlocks(text: string): ReactElement[] {
-  const lines = text.replace(/\r\n/g, '\n').split('\n')
-  const blocks: ReactElement[] = []
-  let paragraph: string[] = []
-  let listItems: string[] = []
-  let ordered = false
-  let key = 0
-  const flushParagraph = (): void => {
-    if (paragraph.length === 0) return
-    const value = paragraph.join(' ')
-    blocks.push(<p key={`p${key++}`}>{inlineMarkdown(value, `p${key}`)}</p>)
-    paragraph = []
-  }
-  const flushList = (): void => {
-    if (listItems.length === 0) return
-    const items = listItems.map((item, index) => <li key={index}>{inlineMarkdown(item, `l${key}-${index}`)}</li>)
-    blocks.push(ordered ? <ol key={`list${key++}`}>{items}</ol> : <ul key={`list${key++}`}>{items}</ul>)
-    listItems = []
-  }
-  for (let at = 0; at < lines.length; at += 1) {
-    const line = lines[at] ?? ''
-    const fence = /^```\s*([\w-]*)/.exec(line)
-    if (fence !== null) {
-      flushParagraph()
-      flushList()
-      const code: string[] = []
-      at += 1
-      while (at < lines.length && !(lines[at] ?? '').startsWith('```')) {
-        code.push(lines[at] ?? '')
-        at += 1
-      }
-      blocks.push(
-        <pre key={`code${key++}`} data-language={fence[1] === '' ? undefined : fence[1]}>
-          <code>{code.join('\n')}</code>
-        </pre>,
-      )
-      continue
-    }
-    if (line.trim() === '') {
-      flushParagraph()
-      flushList()
-      continue
-    }
-    const heading = /^(#{1,6})\s+(.+)$/.exec(line)
-    if (heading !== null) {
-      flushParagraph()
-      flushList()
-      const level = Math.min(6, heading[1]?.length ?? 1)
-      const content = inlineMarkdown(heading[2] ?? '', `h${key}`)
-      if (level === 1) blocks.push(<h1 key={`h${key++}`}>{content}</h1>)
-      else if (level === 2) blocks.push(<h2 key={`h${key++}`}>{content}</h2>)
-      else if (level === 3) blocks.push(<h3 key={`h${key++}`}>{content}</h3>)
-      else if (level === 4) blocks.push(<h4 key={`h${key++}`}>{content}</h4>)
-      else if (level === 5) blocks.push(<h5 key={`h${key++}`}>{content}</h5>)
-      else blocks.push(<h6 key={`h${key++}`}>{content}</h6>)
-      continue
-    }
-    const bullet = /^\s*[-*+]\s+(.+)$/.exec(line)
-    const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line)
-    if (bullet !== null || numbered !== null) {
-      flushParagraph()
-      const nextOrdered = numbered !== null
-      if (listItems.length > 0 && nextOrdered !== ordered) flushList()
-      ordered = nextOrdered
-      listItems.push((bullet?.[1] ?? numbered?.[1]) ?? '')
-      continue
-    }
-    const quote = /^\s*>\s?(.*)$/.exec(line)
-    if (quote !== null) {
-      flushParagraph()
-      flushList()
-      blocks.push(<blockquote key={`q${key++}`}>{inlineMarkdown(quote[1] ?? '', `q${key}`)}</blockquote>)
-      continue
-    }
-    if (/^(?:\s*[-*+]\s*){3,}$/.test(line) || /^(?:\s*_\s*){3,}$/.test(line)) {
-      flushParagraph()
-      flushList()
-      blocks.push(<hr key={`hr${key++}`} />)
-      continue
-    }
-    paragraph.push(line.trim())
-  }
-  flushParagraph()
-  flushList()
-  return blocks
-}
-
-export function MarkdownText({ text, labels }: { text: string; labels?: MarkdownLabels }): ReactElement {
-  const blocks = useMemo(() => markdownBlocks(text), [text])
-  return <div className="damping-ui-markdown" data-footnotes={labels?.footnotes}>{blocks}</div>
-}
-
-export function useDismissOnOutsidePointer(
-  anchorRef: RefObject<HTMLElement | null>,
-  open: boolean,
-  dismiss: () => void,
-  panelRef?: RefObject<HTMLElement | null>,
-): void {
-  const dismissRef = useRef(dismiss)
-  dismissRef.current = dismiss
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (anchorRef.current?.contains(target) === true) return
-      if (panelRef?.current?.contains(target) === true) return
-      dismissRef.current()
-    }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => { document.removeEventListener('pointerdown', onPointerDown) }
-  }, [anchorRef, open, panelRef])
 }
 
 function SvgIcon({ size = 14, className, children }: IconProps & { children: ReactNode }): ReactElement {
@@ -301,95 +84,10 @@ export const IconApi = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="
 export const IconPlugin = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="M3 3h4v4h3.4V4.2a1.8 1.8 0 0 1 0 3.6V11H3Z" /><path d="M10.4 9.2h2.4" /></SvgIcon>
 export const IconSkill = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="M8 1.8 9.4 6l4.2 1.4-4.2 1.4L8 13l-1.4-4.2L2.4 7.4 6.6 6Z" /></SvgIcon>
 export const IconSparkle = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="M8 2.2 9 6l3.8 1-3.8 1L8 11.8 7 8 3.2 7 7 6Z" /><path d="M12.6 10.8v2.6M11.3 12.1h2.6" /></SvgIcon>
-export const IconPanelLeftOutlineRegular = (p: IconProps): ReactElement => <SvgIcon {...p}><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.4" /><path d="M6.2 2.8v10.4" /></SvgIcon>
-export const IconRightUpOutlineRegular = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="M4.2 11.8 11.6 4.4M6.4 4.4h5.2v5.2" /></SvgIcon>
-export const IconChecklistOutlineRegular = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="m2.6 4.4 1.3 1.3 2.2-2.4M2.6 9l1.3 1.3L6.1 8M7.8 4.4h5.6M7.8 9h5.6" /></SvgIcon>
-export const IconQueueOutlineRegular = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="M2.8 4.2h7M2.8 8h7M2.8 11.8h4.4M11.4 6.8l2 1.8-2 1.8" /></SvgIcon>
-export const IconUsersOutlineRegular = (p: IconProps): ReactElement => <SvgIcon {...p}><circle cx="6" cy="5.6" r="2" /><path d="M2.2 12.8c.4-2.1 1.8-3.2 3.8-3.2s3.4 1.1 3.8 3.2" /><path d="M10.8 3.8a1.8 1.8 0 0 1 0 3.6M11 9.8c1.6.3 2.5 1.4 2.8 3" /></SvgIcon>
-export const IconAgentPresetOutlineRegular = IconAgentPreset
 export const IconOverview = (p: IconProps): ReactElement => <SvgIcon {...p}>{bars}</SvgIcon>
 export const IconRequests = (p: IconProps): ReactElement => <SvgIcon {...p}><path d="M2.4 5.6h10.7M10.4 2.9l2.7 2.7-2.7 2.7M13.6 10.4H2.9M5.6 7.7 2.9 10.4l2.7 2.7" /></SvgIcon>
 export const IconSessions = (p: IconProps): ReactElement => <SvgIcon {...p}>{message}</SvgIcon>
 export const IconContext = (p: IconProps): ReactElement => <SvgIcon {...p}>{layers}</SvgIcon>
-
-export function FileTypeGlyph({ path, size = 24, className }: {
-  path?: string
-  kind?: string
-  size?: number
-  className?: string
-}): ReactElement {
-  const ext = (path ?? '').split('.').pop()?.slice(0, 3).toUpperCase() ?? ''
-  return (
-    <span
-      className={className === undefined ? 'damping-ui-file-glyph' : `damping-ui-file-glyph ${className}`}
-      style={{ width: size, height: size, fontSize: Math.max(7, Math.round(size * 0.28)) }}
-      aria-hidden="true"
-    >
-      {ext === '' ? 'FILE' : ext}
-    </span>
-  )
-}
-
-export function Tooltip({ label, side, children }: { label: string; side?: 'top' | 'bottom'; children: ReactElement }): ReactElement {
-  return cloneElement(children as ReactElement<{ title?: string; 'data-tooltip-side'?: string }>, {
-    title: label,
-    ...(side === undefined ? {} : { 'data-tooltip-side': side }),
-  })
-}
-
-export interface MenuItem {
-  id: string
-  label: string
-}
-
-export function Menu({ open, onClose, items, selectedId, onSelect, align = 'end', side = 'bottom', anchor }: {
-  open: boolean
-  onClose: () => void
-  items: ReadonlyArray<MenuItem>
-  selectedId?: string
-  onSelect: (id: string) => void
-  align?: 'start' | 'end'
-  side?: 'bottom' | 'top'
-  anchor: ReactElement
-}): ReactElement {
-  const rootRef = useRef<HTMLSpanElement | null>(null)
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent): void => {
-      const target = event.target
-      if (target instanceof Node && rootRef.current?.contains(target) === true) return
-      onClose()
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
-  return (
-    <span ref={rootRef} className="damping-ui-menu-root">
-      {anchor}
-      {open && (
-        <div className={`damping-ui-menu damping-ui-menu-${align} damping-ui-menu-${side}`} role="menu">
-          {items.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={item.id === selectedId}
-              className="damping-ui-menu-item"
-              onClick={() => { onSelect(item.id) }}
-            >{item.label}</button>
-          ))}
-        </div>
-      )}
-    </span>
-  )
-}
 
 export function isBehindModal(element: Element | null): boolean {
   if (element === null) return false
@@ -398,13 +96,4 @@ export function isBehindModal(element: Element | null): boolean {
   } catch {
     return false
   }
-}
-
-export interface CompositionObserver {
-  guards(event: KeyboardEvent): boolean
-  dispose(): void
-}
-
-export function observeComposition(_doc: Document): CompositionObserver {
-  return { guards: () => false, dispose: () => {} }
 }

@@ -1,12 +1,12 @@
-const NAME_COLORS = [
-  'var(--color-blue-500)',
-  'var(--color-green-500)',
-  'var(--color-purple-500)',
-  'var(--color-orange-500)',
-  'var(--color-teal-500)',
-  'var(--color-pink-500)',
-  'var(--color-indigo-500)',
-  'var(--color-amber-500)',
+export const NAME_COLORS = [
+  'var(--dsw-alias-state-business-primary)',
+  'var(--dsw-alias-state-success-primary)',
+  'color-mix(in srgb, var(--dsw-alias-chart-tools) 60%, var(--dsw-alias-state-business-primary))',
+  'color-mix(in srgb, var(--dsw-alias-state-warn-primary) 72%, var(--dsw-alias-state-error-primary))',
+  'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
+  'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))',
+  'color-mix(in srgb, var(--dsw-alias-state-business-primary) 60%, var(--dsw-alias-chart-tools))',
+  'var(--dsw-alias-state-warn-primary)',
 ] as const
 
 export function nameColorOf(name: string): string {

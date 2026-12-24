@@ -4,12 +4,12 @@ import type { ViewKit } from '../client/context-viewkit'
 import { DuneStrip, type DuneBand } from './dune-strip'
 
 export const TIMING_COLOR: Record<TimingSpan['kind'], string> = {
-  ttft: 'var(--color-blue-500)',
-  reasoning: 'var(--color-violet-500)',
-  text: 'var(--color-pink-500)',
-  toolarg: 'var(--color-amber-500)',
-  tools: 'var(--color-teal-500)',
-  other: 'var(--color-slate-400)',
+  ttft: 'var(--dsw-alias-state-business-primary)',
+  reasoning: 'var(--dsw-alias-chart-tools)',
+  text: 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, var(--dsw-alias-state-business-primary))',
+  toolarg: 'var(--dsw-alias-state-warn-primary)',
+  tools: 'color-mix(in srgb, var(--dsw-alias-chart-messages) 55%, var(--dsw-alias-state-success-primary))',
+  other: 'var(--dsw-alias-label-secondary)',
 }
 
 const KIND_LABEL: Record<TimingSpan['kind'], string> = {

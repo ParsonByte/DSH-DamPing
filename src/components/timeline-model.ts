@@ -55,8 +55,8 @@ export function jumpTargetOf(requests: RequestRecord[], seq: number): RequestRec
 }
 
 export const TURN_FILLS = [
-  'color-mix(in srgb, var(--color-neutral-500) 12%, transparent)',
-  'color-mix(in srgb, var(--color-neutral-500) 26%, transparent)',
+  'color-mix(in srgb, var(--dsw-alias-label-secondary) 12%, transparent)',
+  'color-mix(in srgb, var(--dsw-alias-label-secondary) 26%, transparent)',
 ]
 
 function focusOf(req: RequestRecord, cat: string): RequestRecord {

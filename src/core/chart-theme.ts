@@ -12,26 +12,28 @@ export interface ChartPalette {
   readonly track: string
   readonly surface: string
   readonly overlay: string
+  readonly tooltipText: string
 }
 
 export function readChartPalette(element: HTMLElement): ChartPalette {
   const style = getComputedStyle(element)
   const dark = document.body?.hasAttribute('data-ds-dark-theme') ?? false
-  const read = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback
+  const read = (name: string): string => style.getPropertyValue(name).trim()
   return {
     dark,
     fontFamily: style.fontFamily || 'system-ui, sans-serif',
-    text: read('--dsw-alias-label-primary', dark ? '#e6e8eb' : '#1f2328'),
-    textSecondary: read('--dsw-alias-label-secondary', dark ? '#a7adb8' : '#5f6672'),
-    textTertiary: read('--dsw-alias-label-secondary', dark ? '#a7adb8' : '#5f6672'),
-    grid: read('--dsw-alias-border-l2', dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'),
-    border: read('--dsw-alias-border-l2', dark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)'),
-    accent: read('--dsw-alias-state-business-primary', dark ? '#6d9cff' : '#3a7af5'),
-    warn: read('--dsw-alias-state-warn-primary', dark ? '#e6b35a' : '#c8841a'),
-    success: read('--dsw-alias-state-success-primary', dark ? '#56c98a' : '#2ea65b'),
-    track: read('--dsw-alias-interactive-bg-hover', dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)'),
-    surface: read('--dsw-alias-bg-layer-1', dark ? '#1b1d21' : '#ffffff'),
-    overlay: read('--dsw-alias-bg-overlay', dark ? '#262a31' : '#ffffff'),
+    text: read('--dsw-alias-label-primary'),
+    textSecondary: read('--dsw-alias-label-secondary'),
+    textTertiary: read('--dsw-alias-label-secondary'),
+    grid: read('--dsw-alias-border-l2'),
+    border: read('--dsw-alias-border-l2'),
+    accent: read('--dsw-alias-state-business-primary'),
+    warn: read('--dsw-alias-state-warn-primary'),
+    success: read('--dsw-alias-state-success-primary'),
+    track: read('--dsw-alias-interactive-bg-hover'),
+    surface: read('--dsw-alias-bg-layer-1'),
+    overlay: read('--dsw-alias-tooltip-bg'),
+    tooltipText: read('--dsw-alias-tooltip-label'),
   }
 }
 
@@ -57,11 +59,10 @@ export function chartTooltip(palette: ChartPalette): Record<string, unknown> {
     confine: true,
     transitionDuration: 0,
     backgroundColor: palette.overlay,
-    borderColor: palette.border,
-    borderWidth: 0.5,
-    padding: [8, 10],
-    textStyle: { color: palette.text, fontSize: 12, fontFamily: palette.fontFamily },
-    extraCssText: 'border-radius:10px;box-shadow:var(--dsw-elevation-prominent, 0 8px 24px rgba(0,0,0,.12));font-family:inherit;',
+    borderWidth: 0,
+    padding: [6, 8],
+    textStyle: { color: palette.tooltipText, fontSize: 13, fontFamily: palette.fontFamily },
+    extraCssText: 'border-radius:var(--dsw-radius-sm);box-shadow:var(--dsw-elevation-prominent);font-family:inherit;',
   }
 }
 
@@ -81,6 +82,6 @@ export function chartTooltipRows(
   rows: readonly (readonly [string, string])[],
 ): string {
   const body = rows.map(([label, value]) =>
-    `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;font-size:12px;line-height:18px;color:${palette.textSecondary}"><span>${escapeHtml(label)}</span><strong style="color:${palette.text};font-weight:600;font-variant-numeric:tabular-nums">${escapeHtml(value)}</strong></div>`).join('')
-  return `<div style="min-width:132px"><div style="font-size:11px;line-height:16px;color:${palette.textTertiary};margin-bottom:4px">${escapeHtml(title)}</div>${body}</div>`
+    `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;font-size:13px;line-height:20px;color:${palette.tooltipText}"><span style="opacity:.72">${escapeHtml(label)}</span><strong style="color:${palette.tooltipText};font-weight:600;font-variant-numeric:tabular-nums">${escapeHtml(value)}</strong></div>`).join('')
+  return `<div style="min-width:132px"><div style="font-size:11px;line-height:16px;color:${palette.tooltipText};opacity:.65;margin-bottom:4px">${escapeHtml(title)}</div>${body}</div>`
 }

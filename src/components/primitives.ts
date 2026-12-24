@@ -3,7 +3,7 @@ export {
   IconChevronDown, IconChevronUp, IconChevronRightRegular, IconChevronUpRegular,
   IconSearch, IconShare, IconData, IconDatabase, IconClock, IconGauge, IconBrowse,
   IconFlatList, IconCompareSplit, IconAgentPreset, IconFolderOpen, IconWorkspaceTree,
-  IconApi, IconPlugin, IconSkill, IconSparkle, FileTypeGlyph,
+  IconApi, IconPlugin, IconSkill, IconSparkle,
 } from './ui-kit'
 
 import type { ReactElement } from 'react'

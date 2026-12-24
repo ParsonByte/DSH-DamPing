@@ -5,6 +5,7 @@ import type {
 import { mergeCostUsage } from './context-cost'
 import { headlineOf, occupancyPercent, type Headline } from './context-headline'
 import { asRecord, contextBreakdownOf, contextPressureOf, numOf, timelineOf, tokenUsageOf, activeMsOf } from './context-services'
+import { NAME_COLORS } from './context-name-color'
 
 export interface SessionsFaceLike {
   list?: {
@@ -572,21 +573,15 @@ export function layoutForest(forest: AgentForest, stageWidth = 0, compact = fals
 }
 
 const FAMILY_HUES = [
-  'hsl(217 78% 57%)',
-  'hsl(174 52% 40%)',
-  'hsl(258 56% 61%)',
-  'hsl(39 76% 49%)',
-  'hsl(145 46% 43%)',
-  'hsl(335 56% 58%)',
-  'hsl(232 64% 58%)',
-  'hsl(24 78% 55%)',
+  NAME_COLORS[0], NAME_COLORS[4], NAME_COLORS[2], NAME_COLORS[7],
+  NAME_COLORS[1], NAME_COLORS[5], NAME_COLORS[6], NAME_COLORS[3],
 ] as const
 
 export function familyHue(index: number): string {
   return FAMILY_HUES[Math.abs(Math.round(index)) % FAMILY_HUES.length] ?? FAMILY_HUES[0]
 }
 
-export const LEAD_HUE = 'var(--dsw-alias-state-business-primary, rgb(65, 118, 230))'
+export const LEAD_HUE = 'var(--dsw-alias-state-business-primary)'
 
 function linksOf(forest: AgentForest, points: AgentPoint[], cardH: number): AgentLink[] {
   const pointOf = new Map(points.map(p => [p.id, p]))
@@ -653,9 +648,9 @@ interface BarSeg {
 
 export function pressureColorOf(pct: number | null): string {
   if (pct === null) return 'var(--dsw-alias-border-l1)'
-  if (pct >= 90) return 'var(--color-red-500)'
-  if (pct >= 70) return 'var(--color-amber-500)'
-  return 'var(--color-green-500)'
+  if (pct >= 90) return 'var(--dsw-alias-state-error-primary)'
+  if (pct >= 70) return 'var(--dsw-alias-state-warn-primary)'
+  return 'var(--dsw-alias-state-success-primary)'
 }
 
 export function barSegments(parts: PartsPart[], pct: number | null, fallbackColor: string): BarSeg[] {

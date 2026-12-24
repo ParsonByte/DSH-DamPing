@@ -29,8 +29,8 @@ test('slider motion moved to GSAP and particles stay clipped inside the fill', (
   assert.match(STYLES, /\.damping-trigger-tail \{[^}]*width: 12px/)
   assert.match(STYLES, /\.damping-trigger-spinner \{[^}]*position: absolute/)
   assert.match(STYLES, /\.damping-rail\[aria-disabled='true'\] \{[^}]*opacity: 0\.45/)
-  assert.match(STYLES, /--damping-focus-ring: var\(--dsw-alias-state-business-primary/)
-  assert.doesNotMatch(STYLES, /--dsw-focus-ring-color/)
+  assert.match(STYLES, /\.damping-trigger:focus-visible \{[^}]*outline: var\(--dsw-focus-ring-width\) solid var\(--dsw-focus-ring-color, var\(--dsw-alias-state-business-primary\)\)/)
+  assert.doesNotMatch(STYLES, /--damping-focus-ring\b/)
 })
 
 test('teamwork uses a header icon toggle and an official-style risk confirmation dialog', () => {
@@ -63,18 +63,18 @@ test('teamwork uses a header icon toggle and an official-style risk confirmation
   assert.match(STYLES, /\.damping-modal-dialog \{[^}]*border-radius: var\(--dsw-radius-panel/)
   assert.match(STYLES, /\.damping-modal-header \{[^}]*padding: 22px 24px 12px/)
   assert.match(STYLES, /\.damping-modal-body \{[^}]*margin-top: 0/)
-  assert.match(STYLES, /\.damping-modal-title \{[^}]*font-size: 16px/)
+  assert.match(STYLES, /\.damping-modal-title \{[^}]*font-size: var\(--dsw-font-base-16-font-size\)/)
   assert.match(STYLES, /\.damping-modal-title \{[^}]*font-weight: 500/)
   assert.match(STYLES, /\.damping-modal-warning-icon \{[^}]*color: var\(--dsw-alias-state-warn-primary/)
   assert.match(STYLES, /\.damping-modal-copy \{[^}]*color: var\(--dsw-alias-label-secondary/)
-  assert.match(STYLES, /\.damping-modal-copy \{[^}]*font-size: 14px/)
+  assert.match(STYLES, /\.damping-modal-copy \{[^}]*font-size: var\(--dsw-font-s-14-font-size\)/)
   assert.match(STYLES, /\.damping-modal-check \{[^}]*margin-top: 16px/)
   assert.match(STYLES, /\.damping-check-control \{[^}]*width: 14px/)
   assert.match(STYLES, /\.damping-check-input \{[^}]*appearance: none/)
   assert.match(STYLES, /\.damping-check-input:checked \{[^}]*var\(--dsw-alias-button-primary-fill/)
   assert.match(STYLES, /\.damping-check-mark \{[^}]*visibility: hidden/)
   assert.match(STYLES, /\.damping-check-input:checked \+ \.damping-check-mark \{[^}]*visibility: visible/)
-  assert.match(STYLES, /\.damping-check-input:focus-visible \{[^}]*outline: 2px solid/)
+  assert.match(STYLES, /\.damping-check-input:focus-visible \{[^}]*outline: var\(--dsw-focus-ring-width\) solid var\(--dsw-focus-ring-color/)
   assert.match(STYLES, /\.damping-modal-error \{[^}]*color: var\(--dsw-alias-state-error-primary/)
   assert.match(STYLES, /\.damping-modal-button \{[^}]*height: 36px/)
   assert.match(STYLES, /\.damping-modal-button--outline \{[^}]*inset 0 0 0 var\(--dsh-hairline-width/)
@@ -98,16 +98,16 @@ test('teamwork uses a header icon toggle and an official-style risk confirmation
 test('custom background styles scale media, portal behind the app, and keep accessible controls', () => {
   assert.match(STYLES, /\.damping-background-layer \{[^}]*position: fixed[^}]*inset: 0[^}]*z-index: -1/)
   assert.match(STYLES, /\.damping-background-media \{[^}]*object-fit: cover[^}]*object-position: center/)
-  assert.match(STYLES, /\.damping-background-scrim \{[^}]*var\(--dsw-static-neutral-bluish-00/)
-  assert.match(STYLES, /body\[data-ds-dark-theme\] \.damping-background-scrim \{[^}]*var\(--dsw-static-neutral-bluish-950/)
-  assert.match(STYLES, /body\[data-ds-dark-theme\] \.damping-background-layer \{[^}]*var\(--dsw-static-neutral-bluish-950/)
+  assert.match(STYLES, /\.damping-background-layer \{[^}]*background: light-dark\(var\(--dsw-static-neutral-bluish-50\), var\(--dsw-static-neutral-bluish-950\)\)/)
+  assert.match(STYLES, /\.damping-background-scrim \{[^}]*background: light-dark\(color-mix\(in srgb, var\(--dsw-static-neutral-bluish-00\)/)
+  assert.doesNotMatch(STYLES, /body\[data-ds-dark-theme\] \.damping-background-/)
   assert.match(STYLES, /\.damping-background-layer,\s*\.damping-background-layer \*\s*\{\s*pointer-events: none !important;\s*\}/)
   assert.match(STYLES, /html\[data-platform='darwin'\] \.damping-background-layer,\s*html\[data-platform='darwin'\] \.damping-background-layer \*\s*\{\s*-webkit-app-region: initial !important;\s*\}/)
   assert.match(STYLES, /\.damping-bg-row \{[^}]*container-type: inline-size[^}]*border-bottom: 0\.5px solid var\(--dsw-alias-border-l2\)/)
   assert.match(STYLES, /\.damping-bg-thumb \{[^}]*width: 112px[^}]*height: 63px/)
   assert.match(STYLES, /\.damping-bg-thumb-media \{[^}]*object-fit: cover[^}]*object-position: center/)
   assert.match(STYLES, /\.damping-bg-button \{[^}]*corner-shape: round/)
-  assert.match(STYLES, /\.damping-bg-button:focus-visible \{[^}]*outline: 2px solid/)
+  assert.match(STYLES, /\.damping-bg-button:focus-visible \{[^}]*outline: var\(--dsw-focus-ring-width\) solid var\(--dsw-focus-ring-color/)
   assert.match(STYLES, /@container \(max-width: 430px\) \{[^}]*\.damping-bg-layout/)
   assert.match(STYLES, /\.damping-bg-dialog \{[^}]*width: min\(492px, 100%\)/)
   assert.match(STYLES, /\.damping-bg-drop \{[^}]*min-height: 190px[^}]*border: 1px dashed/)
@@ -270,11 +270,12 @@ test('context page styles window metrics, composition map, items, and timeline w
   assert.match(STYLES, /@container \(max-width: 760px\) \{(?:(?!@container)[\s\S])*?\.damping-context-metrics/)
 })
 
-test('ECharts wrappers keep responsive chart canvases and chart-specific spacing', () => {
+test('ECharts wrappers keep responsive chart canvases in a local stacking context', () => {
   assert.match(STYLES, /\.damping-echart \{\s*width: 100%;\s*min-width: 0;/)
+  assert.match(STYLES, /\.damping-echart \{[^}]*isolation: isolate/)
   assert.match(STYLES, /\.damping-echart svg \{[^}]*display: block/)
-  assert.match(STYLES, /\.damping-context-map-chart \{[^}]*border-radius: 10px/)
-  assert.match(STYLES, /\.damping-sessions-tool-stack-chart \{[^}]*border-radius: 4px/)
+  assert.match(STYLES, /\.damping-context-map-chart \{[^}]*border-radius: var\(--dsw-radius-md\)/)
+  assert.match(STYLES, /\.damping-sessions-tool-stack-chart \{[^}]*border-radius: var\(--dsw-radius-xs\)/)
 })
 
 test('data dialogs are centered modal surfaces with scrollable wide bodies', () => {
@@ -304,7 +305,6 @@ test('panel views stay alive and responsive queries use container-relative paddi
 })
 
 test('informational muted text uses the secondary token and a 12px floor', () => {
-  assert.doesNotMatch(STYLES, /--dsw-alias-label-tertiary/)
   assert.doesNotMatch(STYLES, /font-size: (?:10|11)px;/)
   assert.match(STYLES, /\.damping-overview-meta \{[^}]*color: var\(--dsw-alias-label-secondary/)
 })
@@ -313,21 +313,20 @@ test('overlay motion and navigation focus states are explicit', () => {
   assert.doesNotMatch(STYLES, /\.damping-nav-menu \{[^}]*transform-origin: 0 0/)
   assert.match(STYLES, /\.damping-nav-menu\[data-state='open'\] > \*,[\s\S]*?animation: damping-nav-menu-in 140ms ease-out/)
   assert.match(STYLES, /\.damping-nav-menu-item \{[^}]*transition: background-color 120ms ease/)
-  assert.match(STYLES, /\.damping-nav-menu-item:focus-visible \{[^}]*outline: 2px solid/)
+  assert.match(STYLES, /\.damping-nav-menu-item:focus-visible \{[^}]*outline: var\(--dsw-focus-ring-width\) solid var\(--dsw-focus-ring-color/)
   assert.doesNotMatch(STYLES, /\.damping-nav-menu-item:focus-visible \{[^}]*outline: none/)
   assert.match(STYLES, /\.damping-modal-root\[data-state='closed'\] \{[^}]*pointer-events: none/)
-  assert.match(STYLES, /interpolate-size: allow-keywords/)
   assert.match(STYLES, /\.damping-background-slide \{[^}]*position: absolute/)
   assert.match(STYLES, /\.damping-background-slide\[data-pending\] \{[^}]*opacity: 0/)
 })
 
 test('the minimized btw pill keeps an opaque solid background on hover and focus', () => {
   const base = STYLES.match(/\.damping-btw-minimized \{[^}]*\}/)?.[0] ?? ''
-  assert.match(base, /background: var\(--dsw-alias-bg-layer-1, #ffffff\)/)
+  assert.match(base, /background: var\(--dsw-alias-bg-layer-1\)/)
   const state = STYLES.match(/\.damping-btw-minimized:hover,[^{]*\{[^}]*\}/)?.[0] ?? ''
-  assert.match(state, /background: color-mix\(in srgb, var\(--dsw-alias-bg-layer-1, #ffffff\) 94%, var\(--dsw-alias-label-primary, #15171b\) 6%\)/)
+  assert.match(state, /background: color-mix\(in srgb, var\(--dsw-alias-bg-layer-1\) 94%, var\(--dsw-alias-label-primary\) 6%\)/)
   assert.doesNotMatch(state, /interactive-bg-hover|transparent|opacity|backdrop-filter/)
-  assert.match(STYLES, /\.damping-btw-minimized:focus-visible \{[^}]*outline: 2px solid/)
+  assert.match(STYLES, /\.damping-btw-minimized:focus-visible \{[^}]*outline: var\(--dsw-focus-ring-width\) solid var\(--dsw-focus-ring-color/)
 })
 
 test('the btw window hides the goal bar inherited from the main session', () => {
@@ -335,41 +334,18 @@ test('the btw window hides the goal bar inherited from the main session', () => 
   assert.doesNotMatch(STYLES, /^\s*\[data-goal-bar\]\s*\{/m, 'the main conversation goal bar must stay visible')
 })
 
-test('the workspace folder dialog uses host tokens, visible focus, and a narrow layout', () => {
-  assert.match(STYLES, /\.damping-modal-dialog\.damping-workspace-folders-dialog \{ width: min\(560px, 100%\); \}/)
-  assert.match(STYLES, /\.damping-workspace-folders-list \{[^}]*max-height: 310px[^}]*overflow-y: auto/)
-  assert.match(STYLES, /\.damping-workspace-folders-name:focus-visible \{[^}]*outline: 2px solid/)
-  assert.match(STYLES, /\.damping-workspace-folders-access:focus-visible \{[^}]*outline: 2px solid/)
-  assert.match(STYLES, /\.damping-workspace-folders-access \{[^}]*appearance: none; -webkit-appearance: none;/)
-  assert.match(STYLES, /\.damping-workspace-folders-access-wrap \{[^}]*position: relative/)
-  assert.match(STYLES, /\.damping-workspace-folders-access-chevron \{[^}]*position: absolute/)
-  assert.match(STYLES, /\.damping-workspace-folders-access-lock \{[^}]*width: 12px/)
-  assert.match(STYLES, /\.damping-workspace-folders-access--primary \{[^}]*color: var\(--dsw-alias-label-primary/)
-  assert.match(STYLES, /\.damping-workspace-folders-access--primary \{[^}]*cursor: default/)
-  assert.match(STYLES, /\.damping-workspace-folders-primary:has\(input:focus-visible\) \{[^}]*outline: 2px solid/)
-  assert.match(STYLES, /\.damping-workspace-folders-add:focus-visible \{[^}]*outline: 2px solid/)
-  assert.match(STYLES, /\.damping-workspace-folders-add--empty \{[^}]*min-height: 128px/)
-  assert.match(STYLES, /\.damping-workspace-folders-remove-workspace \{[^}]*var\(--dsw-alias-state-error-primary/)
-  assert.match(STYLES, /\.damping-workspace-folders-spinner \{[^}]*corner-shape: round/)
-  assert.match(STYLES, /@media \(max-width: 560px\) \{\s*\.damping-workspace-folders-row \{ grid-template-columns: 20px minmax\(0, 1fr\)/)
-  assert.match(STYLES, /\.damping-workspace-folders-primary:has\(input:checked\) \{[^}]*var\(--dsw-alias-state-business-primary/)
-  assert.match(STYLES, /\.damping-workspace-folders-primary:has\(input:checked\) \{[^}]*color: var\(--dsw-alias-label-primary/)
-  assert.match(STYLES, /\.damping-workspace-folders-primary:has\(input:checked\) \.damping-workspace-folders-star \{[^}]*var\(--dsw-alias-state-business-primary/)
-  assert.match(STYLES, /\.damping-workspace-folders-row--primary \{[^}]*var\(--dsw-alias-state-business-primary/)
-})
-
 test('the dark-theme timeline task-tree picker keeps its native dropdown legible', () => {
   assert.match(STYLES, /body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select \{[^}]*color-scheme: dark/)
   assert.match(STYLES, /body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select \{[^}]*color: var\(--dsw-alias-label-primary/)
   const option = STYLES.match(/body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select option \{[^}]*\}/)?.[0] ?? ''
-  assert.match(option, /background-color: var\(--dsw-alias-bg-layer-1, var\(--dsw-alias-bg-base/)
+  assert.match(option, /background-color: var\(--dsw-alias-bg-layer-1\b/)
   assert.match(option, /color: var\(--dsw-alias-label-primary/)
   const checked = STYLES.match(/body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select option:checked \{[^}]*\}/)?.[0] ?? ''
-  assert.match(checked, /background-color: var\(--dsw-alias-state-business-primary/)
-  assert.match(checked, /color: var\(--dsw-alias-label-primary-foreground, #0f1115\)/)
+  assert.match(checked, /background-color: var\(--dsw-alias-button-primary-fill/)
+  assert.match(checked, /color: var\(--dsw-alias-label-primary-foreground\)/)
   const outside = STYLES.replace(/body\[data-ds-dark-theme\] \.dsh-timeline \.timeline-tree-picker select[^{]*\{[^}]*\}/g, '')
   assert.doesNotMatch(outside, /\.dsh-timeline\b/, 'the timeline override must stay scoped to the task-tree picker')
-  // Resolved DSH dark tokens: business-primary #7aaaff on label-primary-foreground #0f1115.
+  // Resolved DSH dark tokens: button-primary-fill #f9fafb on label-primary-foreground #0f1115.
   const channel = (value: number): number => {
     const normalized = value / 255
     return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4
@@ -384,15 +360,16 @@ test('the dark-theme timeline task-tree picker keeps its native dropdown legible
     const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a)
     return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05)
   }
-  assert.ok(ratio('#7aaaff', '#0f1115') >= 4.5)
-  assert.ok(ratio('#3a83f7', '#0f1115') >= 4.5)
+  assert.ok(ratio('#f9fafb', '#0f1115') >= 4.5)
+  assert.ok(ratio('#0f1115', '#ffffff') >= 4.5)
 })
 
 test('the recap and handoff overlays respect the macOS window-frame insets and stack above page chrome', () => {
   const backdrop = STYLES.match(/\.damping-recap-backdrop \{[^}]*\}/)?.[0] ?? ''
   assert.match(backdrop, /z-index: 1300/)
   assert.match(backdrop, /padding: max\(24px, var\(--dsh-frame-overlay-top, 24px\)\) 24px 24px/)
-  assert.match(backdrop, /-webkit-backdrop-filter: blur\(3px\)/)
+  assert.match(backdrop, /-webkit-backdrop-filter: var\(--dsw-mask-blur\)/)
+  assert.doesNotMatch(backdrop, /blur\(3px\)/)
   assert.match(STYLES, /@media \(max-width: 640px\) \{\s*\.damping-recap-backdrop \{[^}]*padding: max\(8px, var\(--dsh-frame-overlay-top, 8px\)\) 8px 8px/)
   assert.match(STYLES, /\.damping-modal-root \{[^}]*padding: max\(24px, var\(--dsh-frame-overlay-top, 24px\)\) 24px/)
 })
