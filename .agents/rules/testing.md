@@ -24,7 +24,7 @@ These rules apply to all test changes.
   `tests/model-list.test.tsx`, `tests/selector.test.tsx`,
   `tests/slot-registration.test.ts`, and so on.
 - The SlotCore contract test loads the real `@deepseek-ai/dsh-client-ui-slots` implementation
-  at `0.3.0-rc.2` with a stubbed `window.__ModuleLoader__`, registers an official-style entry at
+  at `0.4.0-alpha.1` with a stubbed `window.__ModuleLoader__`, registers an official-style entry at
   priority 0 and DamPing's registration at priority -1, and verifies the winner, the ledger, and
   restoration after disposal. Do not replace that with a handwritten mock of slot priority rules.
 - Name tests after the behavior and condition, not after the implementation.

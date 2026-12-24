@@ -4,12 +4,17 @@ These rules apply to every Client UI, styling, copy, or slot change.
 
 ## Stack and Ownership
 
-- Build on React from the DSH host module table plus local components, inline SVG icons, and the
-  plugin's own plain CSS. Do not add a second component library, CSS framework, animation
-  library, icon package, or styling runtime. GSAP core (`gsap`) remains the animation runtime for
-  non-chart UI; ECharts 6 is the approved charting runtime (tree-shaken imports, wrapped in a
-  local responsive component that reads DSH theme tokens). Do not add GSAP plugins or a second
-  charting library. Do not import DSH UI primitives at runtime.
+- Build on React from the DSH host module table, the baseline shared
+  `@deepseek-ai/dsh-client-ui-primitives` package, local plugin-specific components, inline SVG
+  icons, and the plugin's own plain CSS. Reuse native shared atoms (StateDot, Tooltip, Menu, Tag,
+  MarkdownText, JsonTree, FileTypeIcon, clipboard/composition helpers, and Button where its
+  geometry fits) before writing a local equivalent; `src/components/ui-kit.tsx` re-exports
+  these atoms under the plugin's established import names. Do not add a second component
+  library, CSS framework, animation library, icon package, or styling runtime. GSAP core
+  (`gsap`) remains the animation runtime for non-chart UI; ECharts 6 is the approved charting
+  runtime (tree-shaken imports, wrapped in a local responsive component that reads DSH theme
+  tokens). Do not add GSAP plugins or a second charting library. Do not runtime-import another
+  feature plugin.
 - Render the popover from the plugin's own React subtree through the official `useDocumentPortal`
   document portal and position it with CSS anchor positioning relative to the trigger. Do not
   compute fixed viewport coordinates in JavaScript, replace the app root, or read/modify another
@@ -22,8 +27,9 @@ These rules apply to every Client UI, styling, copy, or slot change.
   order. Keep this scoped to that wrapper and host `nav`; never read host classes or style other
   DOM.
 - Render the teamwork disable confirmation through `useDocumentPortal` above the menu layer.
-  Recreate DSH's official warning RiskConfirmation with local markup and theme tokens; never
-  import DSH UI primitives. It uses `role="dialog"`, `aria-modal="true"`, labelled and described
+  Recreate DSH's official warning RiskConfirmation with local markup and theme tokens when the
+  native RiskConfirmation cannot carry the required async-progress and inline-error states. It
+  uses `role="dialog"`, `aria-modal="true"`, labelled and described
   content, requires its acknowledgement checkbox before enabling the primary action, traps Tab,
   closes on Escape, mask click, or cancel only while not saving, restores focus to the teamwork
   button (then the model trigger), and keeps save failures inline.
@@ -45,7 +51,13 @@ These rules apply to every Client UI, styling, copy, or slot change.
 
 - Style surfaces, text, borders, icons, hover states, focus, and error/status colors with the
   DSH theme tokens (`--dsw-alias-*`, `--dsw-specific-*`). Use token variable references rather
-  than copying their resolved colors.
+  than copying their resolved colors. Do not add private fallback palettes or literal
+  hex/rgb/hsl colors to feature CSS; the background layer's `light-dark()` static palette and
+  the slider artwork are the only documented exceptions. Theme-dependent CSS uses
+  `light-dark()` with theme variables; only the Timeline task-tree picker keeps the documented
+  dark-attribute selector. Radius, focus, and elevation use the native tokens: R4/R8/R12/R16/R20/R28
+  by role; focus rings use `--dsw-focus-ring-width` and `--dsw-focus-ring-color`; elevated
+  surfaces use `border: 0` plus `--dsw-elevation-*`, never a neutral border plus elevation.
 - The reasoning slider's position-driven fill and ink stops are the one intentional literal-color
   area: Codex parity requires colors to vary continuously with level position. Define both light
   and dark stops as named constants consumed through CSS custom properties, and keep the contrast
@@ -69,8 +81,9 @@ These rules apply to every Client UI, styling, copy, or slot change.
   against pure black/white source extremes.
 - Keep round controls truly round: capsule and circular controls (badge, slider knob, ticks,
   switch and its thumb, circular icon buttons, search clear) need `corner-shape: round` to cancel
-  the host's global superellipse rule. Use a transparent pseudo-element to enlarge a small
-  switch hit area to its full row when appropriate.
+  the host's global superellipse rule. Never put `corner-shape: round` on an ordinary
+  radius-token surface; it should keep the host's superellipse curve. Use a transparent
+  pseudo-element to enlarge a small switch hit area to its full row when appropriate.
 - Use GSAP for orchestrated non-chart motion (slider position/fill, knob press scale, stardust chase, peak
   fade, trigger chevron rotation, popover/pane/team-confirm entrance). Run every GSAP tween or
   timeline from a component effect and kill or revert it on cleanup. Hover/focus/checked color

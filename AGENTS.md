@@ -15,8 +15,8 @@ directory.
   draggable, keyboard-accessible reasoning-effort slider and agent teamwork controls, while
   General Settings gains a persistent static/dynamic custom background row, and the sidebar
   gains the 星澜 panel with its floating menu and overview, requests, sessions, and context dashboards.
-- The plugin targets DSH `0.3.0-rc.2` (`engines.dsh: ^0.3.0-rc.2`). It is installed into the
-  `desktop` profile from this checkout.
+- The plugin targets the DSH `0.4.0` release line at `0.4.0-alpha.1`
+  (`engines.dsh: ^0.4.0-alpha.1`). It is installed into the `desktop` profile from this checkout.
 - The package is a Host bundle row plus a Client module. The Host half serves the single custom
   background and the read-only usage aggregates through DSH's authenticated web-server carrier;
   product UI remains in the Client. When DSH exposes `agentPresets` and `tokenMeter`, the Host
@@ -39,11 +39,13 @@ directory.
   POST `/api/dsh-damping/handoff`, accepting a session id, optional bounded extra notes, an
   idempotency `handoffId`, and UI language; it generates notes with official `ctx.llm.stream`,
   saves them to the existing handoff-note store, and creates a same-workspace session through
-  official `sessionController.create`. The `/damping btw` side-question feature adds no
-  HTTP route: the Client forks an `origin: 'side'` child Session through DSH's public
-  `sessions.fork`, shows it in a plugin-owned floating overlay window (draggable/resizable
-  header and corner; embeds official `conversation.content`), and sends the question through
-  the official session prompt. Host
+  official `sessionController.create`. The `/damping btw` side-question feature adds POST
+  `/api/dsh-damping/btw/fork`, accepting a bounded source session id and localized title; the
+  Host calls official `sessionController.forkSession` with
+  `meta: { origin: 'side', parentSession }` and side-cleanup setup hooks. The Client shows the
+  returned child in a plugin-owned floating overlay window (draggable/resizable header and
+  corner; embeds official `conversation.content`), and sends the question through the official
+  session prompt. Host
   policy removes inherited tools from every `origin: 'side'` Agent and denies residual side
   tool calls. It has no database, telemetry, or analytics. It never adds authentication or
   authorization logic and relies on DSH's live Peer and source checks. Do not broaden these
@@ -72,11 +74,13 @@ directory.
   the seat. This known limitation is documented in `README.md` and must be revisited if DSH
   adds a supported way to inherit those declarations.
 - Model data comes from the shared per-session ModelDirectory. DamPing does not call Remote
-  RPC directly, does not mutate Session surfaces or write Session logs itself, and does not keep
-  durable selection state of its own. Its only Session-mutating path delegates to DSH's public
-  `ctx.compaction` service for the proactive compaction supervisor; the official backend owns
-  summaries, compaction events, locks, and persistence. A drag preview is temporary client state
-  only.
+  RPC directly, does not own Session log files, and does not keep durable selection state of
+  its own. Its Session-mutating paths go through public DSH operations: the proactive
+  compaction supervisor delegates to the official preset-scoped compaction backend (which
+  owns summaries, compaction events, locks, and persistence); `/damping btw` calls
+  `sessionController.forkSession`, whose setup hooks clear inherited side state and set the
+  title through the official Session API; handoff and `new_context` use
+  `sessionController.create`. A drag preview is temporary client state only.
 - Effort levels and names come from the directory's `reasoning.efforts`; there is no local
   effort table. The DeepSeek `off`-hiding filter mirrors the official model menu. Do not invent
   an `ultra` (or any other) level: if a model publishes it, the generic level logic shows it.
@@ -85,59 +89,16 @@ directory.
 - The agent teamwork control is DamPing's own implementation. The icon button at the trailing
   edge of the effort header consumes the standard `useProjection('agentTeam')`, `useSession`,
   and `useSessions` props, and calls `remote.agentTeams.setEnabled(sessionId, enabled)` through
-  the optional `ctx.inject(['remote', 'remote.agentTeams'], ...)` capability. The button is
+  the optional `ctx.inject(['remote', 'remote:agentTeams'], ...)` capability. The button is
   hidden for subagent sessions and when the projection is absent. Clicking it while teamwork is
   off enables it directly; clicking it while on opens the disable confirmation before the save
   call. The dialog mirrors DSH's official warning RiskConfirmation with local markup and theme
-  tokens (no runtime DSH UI imports), requires its acknowledgement checkbox, traps and restores
+  tokens, requires its acknowledgement checkbox, traps and restores
   focus, and keeps save failures inside the dialog. The plain-text status label for an enabled
   team is registered in the session-scoped `conversation.input.left` list slot with id
   `damping-team`, not inside the model trigger, and stays hidden for subagents or when the
   projection is absent. It renders statically without an entrance tween so the label stays sharp
   on first paint.
-- A workspace can configure multiple source folders through the DamPing context-menu action
-  “编辑工作区” on a DSH Workspace header. The Client contributes the action through the public
-  `ctx.contextMenus.register({ target: 'workspace' })` service and opens a `shell.overlay`
-  dialog; adding folders reuses DSH's public `directory.browser` Component Factory so the
-  composed native or browse picker owns the interaction. It never wraps, restyles, or shadows
-  the official `sidebar.workspaces` browser.
-  Host data lives in `$DSH_HOME/data/dsh-damping/workspace-folders.json` and is exposed to the
-  authenticated same-origin Client through the exact `GET`/`HEAD`/`PUT` route
-  `/api/dsh-damping/workspace-folders` (default `required` admission, `no-store` JSON). Each
-  configured folder has one of `read-only`, `write-only`, or `read-write`. A saved workspace may
-  have zero source folders: the primary path is then empty, the folder policy stays inactive,
-  and DSH's original workspace directory and default tool behavior remain in use. With one or
-  more folders exactly one is primary; the first added folder becomes primary, removing the
-  primary selects the first remaining folder, and removing every folder leaves no primary.
-  The primary folder is always `read-write`: the editor renders its access as a locked
-  Read & write badge instead of a select, making another folder primary or promoting the first
-  remaining folder after removing the primary automatically sets that folder to read-write.
-  Snapshot parsing, Client save validation, and Host save validation reject a non-read-write
-  primary (`primary-not-writable` on the wire); loading legacy records upgrades their primary
-  folder to read-write in memory.
-  A record is keyed by a live DSH workspace id, every folder is canonicalized and verified as
-  an existing directory on save, and the Host rejects malformed or oversized requests without
-  echoing internal errors. The primary folder becomes the session working directory for new
-  and blank sessions through `workingDirectory.set`; existing non-blank sessions keep their
-  directory. The Host enforces folder permissions in `tools/pre-execute` plus a monotonic
-  `tools.guard` for DSH path-bearing tools (`read`, `read_image`, `write`, `edit`,
-  `apply_patch`, `glob`, `grep`, `str_replace_editor`, `document_render`,
-  `document_convert`, `document_recalculate`, `present`) after canonicalizing each target the
-  way DSH resolves it: home-prefix expansion (`~` / `~/`, `~\` on Windows), real on-disk
-  path casing, symlinks, and `apply_patch` header whitespace matching the official parser.
-  It denies targets outside the configured folders, denies command-execution tools while any
-  folder is restricted, denies non-local `exec.host` calls while the policy is active, and
-  fails closed for guarded tools when the folder configuration cannot be loaded. It registers
-  write-capable folders as `sandboxPolicy` writable roots and adds a dynamic
-  `systemPrompt.context` describing the folders and permissions to the model. This is a DSH
-  tool-level policy, not an OS sandbox; computer-use and unrelated tools stay under their own
-  DSH policies. The editor's footer exposes “移除工作区” with an inline two-step confirmation
-  and disables it until the editor data is ready; it delegates directly to DSH's public
-  `workspaces.delete` for the edited workspace id and only removes the sidebar registration
-  (files and sessions are kept), adding no plugin deletion route. The editor
-  mirrors ZCode's source-folder behavior (empty state, remove-last, automatic primary transfer,
-  remove workspace) while keeping per-folder access modes as a DamPing extension. See
-  `.agents/rules/security.md`.
 - Another documented host-plugin styling exception is DSH's built-in Timeline task-tree picker:
   the single `styles.ts` stylesheet carries dark-theme-only tokenized rules for
   `body[data-ds-dark-theme] .dsh-timeline .timeline-tree-picker select` and its `option`
@@ -444,10 +405,17 @@ directory.
   `session/event` listener is registered `{ global: true }` with a global `session/created` seed
   so a handoff-created session has its notes in the first prompt without a plugin reload.
   The `/damping btw` side questions (alias `/btw`) reuse DSH's native Chat inside a plugin-owned
-  floating overlay window and add no plugin HTTP route. On the Client,
+  floating overlay window. On the Host, `src/host/btw-fork.ts` registers the authenticated POST
+  `/api/dsh-damping/btw/fork` through `mountPostRoute`; it validates the bounded source session
+  id and title, refuses subagent or side sources, and calls official
+  `sessionController.forkSession` with `cut: { kind: 'latest-started' }` and
+  `meta: { origin: 'side', parentSession }`. The fork plan clears inherited pending input and
+  inherited todo, plan-mode, and goal state and applies the localized side title. A fork that
+  reports `session/workspace-attach-failed` still returns its created child id. On the Client,
+  `src/client/btw-client.ts` maps route failures to stable localized keys and
   `src/client/btw-native.ts` owns the native side-session controller: it serializes starts per
-  main Session, maps each main Session to one reused side child, creates a child through public
-  `ctx.sessions.fork({ sessionId, origin: 'side' })`, seeds the initial question through a
+  main Session, maps each main Session to one reused side child, requests the child through
+  that route, seeds the initial question through a
   retained child Session's official `prompt([{ type: 'text', text }], 'queue')`, and stores an
   in-memory `BtwWindowSnapshot` (`ownerSessionId`, `childId`, `minimized`) per main Session. The
   overlay follows the on-screen Session via `sidebarRight.mounted`; attaching also migrates and
@@ -535,11 +503,13 @@ directory.
   Each 星澜 page invalidates the overview data source when its snapshot refreshes so insights
   refetch together with manual and automatic refresh; insight cards render only after the page
   snapshot exists and show a shared busy status while the page or insight request is pending.
-- Context UI uses plain CSS inside the single `src/styles/styles.ts` with `damping-context-*`,
-  `damping-context-u-*`, and `damping-ui-*` classes; its final theme block maps the chrome onto
-  DamPing's card/control language (14px cards, 0.5px borders, 12px minimum text, same DSH
-  tokens). DSH UI primitives are replaced by local `src/components/ui-kit.tsx`; no Tailwind,
-  standalone CSS modules, or DSH client UI import remains.
+- Context UI uses plain CSS inside the single `src/styles/styles.ts` with
+  `damping-context-*` and `damping-context-u-*` classes; its final theme block uses the DSH
+  semantic alias, radius, elevation, and typography tokens, with 0.5px neutral hairlines and
+  the shared DSH radius scale. `src/components/ui-kit.tsx` re-exports the native shared atoms
+  from `@deepseek-ai/dsh-client-ui-primitives` (the 0.4 module-table baseline) and keeps only
+  plugin-specific inline SVG icons plus its local modal-containment guard. No Tailwind,
+  standalone CSS modules, or runtime import of another feature Client package remains.
 
 ## Stack
 
@@ -548,6 +518,13 @@ directory.
 - TypeScript 7.0.x with strict checking; React 19.3.1 is host-provided at runtime and installed
   only for types and tests; esbuild builds the browser bundle; tests use Node's test runner
   with `tsx` and `jsdom`.
+- Shared browser atoms come from the DSH 0.4 module-table baseline
+  `@deepseek-ai/dsh-client-ui-primitives`, pinned as `0.4.0-alpha.1` and left external by the
+  client build. `tests/support/native-primitives-shim.mjs` loads the published browser bundle
+  through the same `window.__ModuleLoader__` contract in Node tests. This intentionally
+  overrides the general dsh-doc caution against third-party plugin runtime imports so DamPing
+  can reuse the native controls instead of maintaining copies; keep the pin aligned with
+  DSH and do not import any other feature Client bundle.
 - GSAP 3.15.x core is the non-chart animation runtime, and ECharts 6.1.x is the charting
   runtime. Both are devDependencies bundled into the Client by esbuild; import only `gsap`
   (core) and tree-shakable `echarts/core` + chart/component/renderer modules. Never import GSAP
@@ -573,15 +550,7 @@ layers (see the table below).
 
 | Path | Role |
 | --- | --- |
-| `src/index.ts` | Host entry; registers authenticated background, overview, requests, sessions, context, and workspace-folder routes |
-| `src/core/workspace-folders.ts` | Shared workspace-folder access vocabulary, view builders, limits, route constant, and snapshot validation |
-| `src/core/workspace-folders-control.ts` | Browser-safe workspace-folder service: load, edit selection, save and remove-workspace operations, validation, and error mapping |
-| `src/host/workspace-folders-store.ts` | Host workspace-folder persistence, path canonicalization, validation, atomic writes, and snapshot defaults |
-| `src/host/workspace-folders-http.ts` | Authenticated same-origin `GET`/`HEAD`/`PUT` workspace-folder JSON route |
-| `src/host/workspace-folders-guard.ts` | Canonical-path permission checker for file tools, command-tool gate, and model prompt text |
-| `src/host/workspace-folders-policy.ts` | Host tool guard registration, primary-folder session directory application, writable-root grants, and prompt context |
-| `src/client/workspace-folders-register.ts` | Client workspace context-menu action, icon, and editor overlay registration |
-| `src/components/workspace-folders-dialog.tsx` | Portaled workspace-folder editor with empty state, permission selects, primary selector, add/remove and remove-workspace controls, loading/error states, focus trap, and focus return |
+| `src/index.ts` | Host entry; registers authenticated background, overview, requests, sessions, and context routes |
 | `src/core/background.ts` | Shared background metadata, format detection, limits, and route constants |
 | `src/core/overview.ts` | Shared overview range ids, wire types, route path, and snapshot contract |
 | `src/core/requests.ts` | Shared request-log wire types, heatmap/row limits, and route path |
@@ -605,8 +574,9 @@ layers (see the table below).
 | `src/host/recap.ts`, `src/host/recap-transcript.ts`, `src/core/recap.ts` | Authenticated read-only recap Host route, bounded session transcript selection, prompt contract and limits |
 | `src/host/handoff-command.ts`, `src/core/handoff.ts` | Authenticated idempotent handoff Host route: note generation, source-note save, same-workspace session creation, and note copy |
 | `src/host/btw-side-policy.ts` | Host read-only policy for `origin: 'side'` Agents: tool restriction/guard and prompt section |
-| `src/client/btw-native.ts`, `src/client/register-btw.ts`, `src/components/btw-tab.tsx` | Native side-conversation controller, resource provider, and plugin-owned floating window (drag/resize; header Minimize/Clear) embedding official `conversation.content` |
-| `src/client/btw-command.ts`, `src/core/btw.ts` | `/damping btw` (and `/btw` alias) slash-menu candidate, claim parsing, and shared command constants |
+| `src/host/btw-fork.ts` | Authenticated `/api/dsh-damping/btw/fork` route: validates the source, runs official `sessionController.forkSession` with side metadata, and cleans inherited side state |
+| `src/client/btw-native.ts`, `src/client/register-btw.ts`, `src/client/btw-client.ts`, `src/components/btw-tab.tsx` | Native side-conversation controller, route client/resource provider, and plugin-owned floating window (drag/resize; header Minimize/Clear) embedding official `conversation.content` |
+| `src/client/btw-command.ts`, `src/core/btw.ts` | `/damping btw` (and `/btw` alias) slash-menu candidate, claim parsing, shared command and fork-route constants |
 | `src/client/prompt-optimize.ts`, `src/client/prompt-optimize-shortcuts.ts`, `src/components/prompt-optimize-button.tsx` | Client prompt-optimization fetch/error mapping, editable DSH shortcut registration/action dispatch, and composer activity button with pause/resume typewriter, revert and failure states |
 | `src/client/recap-command.ts`, `src/client/recap-client.ts`, `src/client/recap-store.ts`, `src/components/recap-modal.tsx` | `/recap` slash command, route client and per-session snapshot store, plus copy/close/Escape recap overlay |
 | `src/client/handoff-command.ts`, `src/client/handoff-client.ts`, `src/client/handoff-store.ts`, `src/components/handoff-result.tsx` | `/handoff` command, route client/store, and saved-notes/new-session result dialog with open action |
@@ -619,7 +589,7 @@ layers (see the table below).
 | `src/components/context-view.tsx` | Conversation Context dashboard (stats, timeline, browser, events, files, commands) |
 | `src/components/fleet-view.tsx` | Conversation Team dashboard (agent network, collaboration pulse, tasks, event inspector) |
 | `src/components/context-panel.tsx`, `context-modal.tsx`, `context-jump.tsx`, `context-insights-panels.tsx`, `settings-card.tsx` | Session panel Context card, `/damping` modal body, reply jump button, 星澜 insight sections, plugin preferences card |
-| `src/components/ui-kit.tsx` | Local replacements for DSH UI primitives and inline SVG icons |
+| `src/components/ui-kit.tsx` | Re-exports DSH shared UI atoms and keeps plugin-specific inline SVG icons plus the local modal-containment guard |
 | `src/client/context-api-routes.ts` | Browser-relative `/api/dsh-damping/context/*` route constants |
 | `src/core/background-control.ts` | Background selection store, validation, persistence calls, and theme override map |
 | `src/core/model-control.ts` | Pure model/effort derivation, labels, palettes, slider math |
@@ -696,10 +666,14 @@ layers (see the table below).
 - The composer can be in any locale. Runtime strings come from `ctx.locale.register` and the
   registration's `locale` option, with effort labels falling back to the model's own `name` and
   finally its `id`.
-- Never import DSH Client packages at runtime (including UI primitives). Require only React
-  from the module table and write local markup, icons, and CSS. Do not read another plugin's
-  DOM, classes, or stylesheets; keep DOM work inside your own React subtree and refs. The one
-  documented cross-plugin CSS exception is the dark-theme Timeline task-tree picker fix above.
+- Runtime imports from DSH Client packages are limited to the baseline shared modules exposed
+  by the 0.4 web client module table. React and `@deepseek-ai/dsh-client-ui-primitives` are
+  allowed (and preferred to copied controls); use the baseline package name, keep it external
+  in `scripts/build-client.mjs`, never bundle it, and never list it in `dsh.client.external`.
+  Do not runtime-import another feature plugin or the exports of a feature plugin. Do not read
+  another plugin's DOM, classes, or stylesheets; keep DOM work inside your own React subtree
+  and refs. The one documented cross-plugin CSS exception is the dark-theme Timeline
+  task-tree picker fix above.
 - Follow the local UI constraints in `.agents/rules/frontend-ui.md`, including theme tokens,
   keyboard behavior, reduced motion, and the light/dark effort palette.
 - The popover portals to the document body through `useDocumentPortal` and is positioned with

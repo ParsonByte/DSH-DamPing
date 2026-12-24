@@ -21,56 +21,6 @@ that handles identity, credentials, secrets, or authorization decisions.
   - Media responses are authenticated, same-origin, `nosniff`, carry a sandboxing CSP
     (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), and use revision-keyed immutable
     caching. Metadata responses are `no-store`.
-- DamPing also has one authenticated workspace-folder configuration surface:
-  - The exact same-origin `GET`/`HEAD`/`PUT` route `/api/dsh-damping/workspace-folders` is
-    registered on DSH's `webServer` carrier with the default `required` admission. It adds no
-    auth code, public route, or CORS broadening and serves `no-store` JSON.
-  - The Host stores only plugin-owned workspace folder records under
-    `$DSH_HOME/data/dsh-damping/workspace-folders.json`, written atomically. A record is keyed
-    by an existing `workspaceRegistry` workspace id and contains zero to 24 canonical
-    directories, each with one access mode (`read-only`, `write-only`, or `read-write`), plus
-    zero or one primary folder. An empty folder list must have an empty primary path; the
-    folder policy is then inactive and DSH's original workspace directory and default tool
-    behavior remain in use. A nonempty list must name exactly one listed primary folder, and
-    that primary folder is required to be `read-write`; invalid primary access is rejected with
-    `primary-not-writable` and legacy stored records normalize the primary to `read-write` on
-    load. Every
-    requested folder is canonicalized with `realpath`, verified to be a directory, deduplicated
-    by canonical path, and bounded by request size and field lengths. Unknown workspaces,
-    malformed JSON, non-directory paths, duplicates, and invalid primary choices use stable
-    error codes without Host paths, raw exceptions, or internal details.
-  - Folder paths are intentionally returned only to the authenticated same-origin Client,
-    because the editor must display and select the project's configured directories (the same
-    paths DSH already exposes as Workspace paths). The route never reads or returns file
-    contents and accepts no session ids, cwd overrides, or credentials.
-  - Host-side agent policy is a tool-level permission gate, not an OS/kernel sandbox. It resolves
-    each calling session to its workspace through `workspaceRegistry`, canonicalizes path-bearing
-    tool arguments the way DSH resolves them (home-prefix expansion, on-disk path casing,
-    symlinks, and every path in `apply_patch` with the official parser's whitespace-trimmed
-    headers), allows reads and writes only according to folder access, denies paths outside
-    explicitly configured folders, and denies command-execution tools (`bash`, `pwsh`,
-    `terminal_open`, `terminal_send`, `run_code`, worktree entry/exit) whenever any configured
-    folder is restricted. The guarded tools include the DSH file tools
-    (`read`, `read_image`, `write`, `edit`, `apply_patch`, `glob`, `grep`,
-    `str_replace_editor`), the Office tools (`document_render`, `document_convert`,
-    `document_recalculate`, treated as reads of their `input` path), and `present` (read of each
-    listed file). The check runs in `tools/pre-execute` and as a monotonic `tools.guard` so no
-    earlier extensible listener can turn a denial into an allow. A non-local `exec.host` call is
-    denied while a folder policy is active because local path checks cannot verify it. When the
-    saved folder configuration cannot be loaded, guarded tools fail closed (a stable
-    `DAMPING_WORKSPACE_FOLDER_DENIED` denial) until it can be read; the policy layer logs the
-    failure once per failure episode. Only write-capable folders are registered with
-    `sandboxPolicy.registerWritableRoot`; the policy does not weaken or bypass any existing DSH
-    sandbox or approval. Other tools, including computer-use surfaces, remain governed by their
-    own DSH policies and are not presented as covered by this folder-level fence.
-  - When folders are configured, the primary folder is applied to new and blank sessions only
-    through DSH's public `workingDirectory.set`; existing non-blank session directories are not
-    rewritten. Folder permissions are also described to the model through a dynamic
-    system-prompt context.
-  - The editor's “移除工作区” action is disabled until the editor data is ready and requires an
-    inline two-step confirmation before it calls DSH's public `workspaces.delete` for the
-    edited workspace id. DamPing adds no deletion route and does not delete files, session logs,
-    or workspace-folder records itself; the sidebar registration is removed by DSH.
 - DamPing also has one read-only overview surface:
   - The exact same-origin `GET`/`HEAD` route `/api/dsh-damping/overview` is registered with the
     default `required` admission. Its only inputs are the validated `range` enum
@@ -121,7 +71,8 @@ that handles identity, credentials, secrets, or authorization decisions.
 - Model selection is delegated to DSH's public Client services. DamPing never reads provider
   credentials, calls provider APIs directly, collects analytics, or writes main-session logs
   directly (prompt optimization delegates only to official Host `ctx.llm.stream`; side questions
-  delegate only to DSH's public side-session fork, session prompt, and native conversation UI).
+  delegate only to official `sessionController.forkSession`, session prompt, and native
+  conversation UI).
   Its only Host-side Session-mutating path is the auto-compaction supervisor delegating to
   DSH's public `ctx.compaction` service; the official compaction backend owns the summary,
   events, locks, and persistence.
@@ -252,10 +203,16 @@ that handles identity, credentials, secrets, or authorization decisions.
     Session message or `command/run` event, and never touch the old session's history, model,
     or context. Errors must not include note text, transcript text, model output, provider
     diagnostics, credentials, or internal paths.
-  - `/damping btw` side questions add no plugin HTTP route and no plugin-owned persistence.
-    The Client asks official `ctx.sessions.fork` for an `origin: 'side'` child Session of the
-    current main Session (DSH records `parentSession`, copies the conversation, hides it from
-    the left list, and owns its storage). The controller keeps an in-memory window snapshot per
+  - `/damping btw` side questions add the exact same-origin authenticated POST route
+    `/api/dsh-damping/btw/fork` and no plugin-owned persistence. The route accepts only a
+    bounded main Session id and localized title; it validates them, refuses subagent and side
+    sources, and delegates creation to official `sessionController.forkSession` with
+    `meta: { origin: 'side', parentSession }` (DSH records the child, copies the conversation,
+    hides it from the left list, and owns its storage). The plan's settings hooks clear
+    inherited pending input and todo/plan/goal state and set the localized side title. Failures
+    return stable codes without paths, transcripts, or internal errors; the
+    `session/workspace-attach-failed` refusal returns the created child id so the Client can
+    still show it. The controller keeps an in-memory window snapshot per
     main Session and shows a plugin-owned floating overlay window; the window embeds the plugin
     resource `dsh-resource://damping-btw/session/<childId>` through `useResource`. The resource
     provider retains only that addressed child with the `conversation` facet, keeps inherited
@@ -290,8 +247,8 @@ that handles identity, credentials, secrets, or authorization decisions.
       official `uiWorkspace.archiveSession(..., { stopActivity: true })` when available
       (otherwise it calls the official session cancel). The next `/damping btw` forks a fresh
       side child. The window's initial rect is roomy and
-      right-centered in memory; no route, disk write, or persisted question/answer store belongs
-      to this flow.
+      right-centered in memory; no disk write or persisted question/answer store belongs to this
+      flow.
   - Host-owned external catalogues stay server-side: the models.dev price book and npm version
     lookup are fetched by the Host with a TTL and persisted under
     `$DSH_HOME/storages/dsh-damping/`; the browser never receives the price table. The

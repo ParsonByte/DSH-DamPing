@@ -14,7 +14,7 @@
 
 <p align="center">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green.svg">
-  <img alt="DSH 0.3.0-rc.2" src="https://img.shields.io/badge/DSH-0.3.0--rc.2-5b6ef5.svg">
+  <img alt="DSH 0.4.0-alpha.1" src="https://img.shields.io/badge/DSH-0.4.0--alpha.1-5b6ef5.svg">
   <img alt="Node.js 24+" src="https://img.shields.io/badge/Node.js-24%2B-339933.svg">
   <img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7.0-3178C6.svg">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg">
@@ -49,13 +49,12 @@ DamPing（星澜）不是替换 DSH 的独立应用，而是围绕 DeepSeek Harn
 - **`/recap` 会话回顾**：只读回顾当前会话，支持最近 N 个用户轮次或全部；结果显示在会话内浮层，可复制、重试、关闭（Escape），不写入历史或后续上下文。
 - **`/handoff` 会话交接**：生成结构化交接笔记并保存，创建同一工作区的新会话且只复制笔记；支持附加说明，重试复用已保存笔记，不重复创建会话。
 - **自动上下文压缩增强**：在 DSH 官方压缩服务与 token 计量之上提供回合结束预检、空闲兜底、轻量剪枝、结构化摘要校验、滑动窗口、约束保护与历史恢复。
-- **工作区多文件夹与权限**：在左侧工作区菜单的「编辑工作区」中为工作区添加多个文件夹（也可以暂时留空），为非主要文件夹设置只读 / 只写 / 读写并指定主文件夹；主要文件夹固定为读写。新会话使用主文件夹作为工作目录。
 - **自定义背景**：在设置中管理静态与动态背景，由当前 Host 持久保存并通过带鉴权的同源接口提供。
 - **星澜工作台**：左侧面板与浮层菜单提供 **概览 / 请求 / 会话 / 上下文** 四个分区。
 - **会话内的上下文与团队工作台**：会话顶部「上下文」「团队」标签页、右侧「上下文」面板、会话面板「星澜」卡片、助手回复跳转，以及 `/damping` 命令弹窗。
 - **插件偏好设置**：在 **Plugins → dsh-damping → Configuration** 中调整入口、视图、自动压缩与系统提示词偏好，修改经 DSH Config 持久化并即时生效。
 
-当前适配 DSH `0.3.0-rc.2`；npm 包名为 `dsh-damping`，中文界面名为 **星澜**，英文产品名为 **DamPing**。模型选择器以 `priority: -1` 遮蔽 `conversation.input.model` 席位，不重新声明其子槽位；停用或卸载插件后，官方选择器会自动恢复。
+当前适配 DSH `0.4.0-alpha.1`（`engines.dsh: ^0.4.0-alpha.1`）；DSH 0.4.0 已原生支持工作区多文件夹（workspace environments），星澜已移除原先重复的工作区编辑器与文件夹权限功能，请使用 DSH 自带的工作区编辑入口。npm 包名为 `dsh-damping`，中文界面名为 **星澜**，英文产品名为 **DamPing**。模型选择器以 `priority: -1` 遮蔽 `conversation.input.model` 席位，不重新声明其子槽位；停用或卸载插件后，官方选择器会自动恢复。
 
 ## 核心能力
 
@@ -68,7 +67,6 @@ DamPing（星澜）不是替换 DSH 的独立应用，而是围绕 DeepSeek Harn
 | `/recap` 会话回顾 | 输入 `/recap`、`/recap 10` 或 `/recap all`，或从斜杠命令菜单「星澜」分组选择「会话回顾」 | 用当前会话模型生成只读回顾；浮层支持复制、关闭、Escape、失败重试和空会话提示，不写入会话历史或后续上下文。 |
 | `/handoff` 会话交接 | 输入 `/handoff` 或 `/handoff <附加说明>`，或从斜杠命令菜单「星澜」分组选择「会话交接」 | 生成并保存交接笔记，创建同工作区的新会话并只复制笔记；结果浮层显示新会话并可打开；失败保留草稿，重试不重复写笔记或建会话。 |
 | 自动压缩增强 | 自动触发 / `compress_context` / 自动压缩偏好 | 阈值前预警、回合结束预检与空闲兜底；结构化摘要校验、约束保护、滑动窗口与历史检索。 |
-| 工作区多文件夹 | 左侧工作区「⋯」或右键 →「编辑工作区」 | 添加或移除多个源文件夹（可留空）、为非主要文件夹设置只读 / 只写 / 读写、指定一个主要文件夹（固定为读写）；重命名或移除工作区。 |
 | 自定义背景 | 设置 → 通用设置 → 常规 → 背景 | 选择静态或动态素材、解码预览、应用、更换与移除持久化背景。 |
 | 星澜菜单 | 左侧全局面板列表 → 星澜 | 打开浮层菜单，在概览、请求、会话、上下文四个分区之间切换。 |
 | 星澜工作台 | 星澜 → 概览 / 请求 / 会话 / 上下文 | 查看 Token 用量、费用估算、趋势、模型速度、热力图、会话画像、上下文树图与时间线；四页内嵌上下文洞察卡片。 |
@@ -80,7 +78,7 @@ DamPing（星澜）不是替换 DSH 的独立应用，而是围绕 DeepSeek Harn
 
 ### 环境要求
 
-- DSH `0.3.0-rc.2`（`package.json` 声明 `engines.dsh: ^0.3.0-rc.2`）；
+- DSH `0.4.0-alpha.1`（`package.json` 声明 `engines.dsh: ^0.4.0-alpha.1`）；
 - 本地构建需要 Node.js 24+ 与 npm；运行时依赖为 `zod` 与 `@deepseek-ai/schemastery`。
 
 ### 安装
@@ -96,7 +94,6 @@ DamPing（星澜）不是替换 DSH 的独立应用，而是围绕 DeepSeek Harn
 - 在输入框输入 `/damping btw <问题>`（兼容 `/btw <问题>`），或从斜杠命令菜单的 **星澜** 分组选择「旁问 damping btw」后在 DSH 输入框中输入问题；旁问会在悬浮 Chat 窗中打开（标题栏可拖动、右下角可调整大小；默认位于右侧居中）；标题栏的横线图标按钮是「最小化」（不收回侧边栏，只在右下角留下「旁问」恢复按钮），× 图标按钮是「清除并关闭」，会归档当前旁问并关闭窗口。
 - 输入 `/recap`、`/recap 10` 或 `/recap all`，或从斜杠菜单的 **星澜** 分组选择「会话回顾」，在只读浮层中查看当前会话的回顾；浮层支持复制、关闭、Escape 和失败重试，空会话会提示先开始对话。
 - 输入 `/handoff` 或 `/handoff <附加说明>`，或从斜杠菜单的 **星澜** 分组选择「会话交接」，生成并保存交接笔记；成功后从结果浮层打开同工作区的新会话。
-- 在左侧工作区标题的「⋯」或右键菜单选择「编辑工作区」，在弹窗中重命名工作区、添加或移除文件夹（可移除到空）、为非主要文件夹选择只读 / 只写 / 读写，并指定一个主要文件夹；主要文件夹固定为读写，底部还可移除工作区。
 - 在 **设置 → 通用设置 → 常规 → 背景** 选择或移除自定义背景。
 - 从左侧 **星澜** 打开用量与上下文工作台；会话顶部有「上下文」「团队」标签页，右侧边栏有「上下文」面板，输入 `/damping` 可打开居中的上下文弹窗。
 - 在 **Plugins → dsh-damping → Configuration** 调整偏好，修改即时生效。
@@ -140,10 +137,10 @@ npm run verify
 ### 旁问（`/damping btw`）
 
 - 输入 `/damping btw <问题>` 可直接提问，并兼容 `/btw <问题>`；从斜杠菜单「星澜」分组选择「旁问 damping btw」会把 `/damping btw` 命令放入 DSH 输入框，由 DSH 原生对话输入框继续输入问题并发送。旁问候选与 `/damping` 共用同一个「星澜」分组和来源。
-- 旁问使用 DSH 自己的对话页面和输入框，不再是插件自造的面板或聊天界面：首次调用通过官方 `ctx.sessions.fork({ origin: 'side' })` 从当前会话最近完成的轮次分支出一个隐藏的 side 子会话，并在插件提供的悬浮窗中显示 DSH 原生 `conversation.content` 的 Chat 页面与输入框，复用原生消息渲染、输入框和消息操作。悬浮窗由插件在 `shell.overlay` 中承载，提供可拖动标题栏、右下角调整大小和默认右侧居中位置；对话框页面与输入框仍全部是 DSH 原生的。再次调用同一主会话的旁问会复用该 side 子会话及已打开的悬浮窗。
+- 旁问使用 DSH 自己的对话页面和输入框，不再是插件自造的面板或聊天界面：首次调用通过同源鉴权 POST `/api/dsh-damping/btw/fork`，由 Host 调用官方 `sessionController.forkSession` 从当前会话最近已开始的轮次分支出一个隐藏的 side 子会话（记录 `origin: 'side'` 与 `parentSession`，并清除继承的待处理输入、todo、计划模式与目标），并在插件提供的悬浮窗中显示 DSH 原生 `conversation.content` 的 Chat 页面与输入框，复用原生消息渲染、输入框和消息操作。悬浮窗由插件在 `shell.overlay` 中承载，提供可拖动标题栏、右下角调整大小和默认右侧居中位置；对话框页面与输入框仍全部是 DSH 原生的。再次调用同一主会话的旁问会复用该 side 子会话及已打开的悬浮窗。
 - 悬浮窗标题栏只保留 **最小化**（横线）和 **清除并关闭**（×）两个图标按钮。最小化会直接关闭旁问悬浮窗（不会收进侧边栏），并在右下角（DSH 右侧栏按钮旁）保留一个带「旁问」文字的恢复按钮，点击即可重新以悬浮窗打开同一个子会话（打开、最小化、关闭与恢复都有 GSAP 动效，减少动态效果时立即切换）；× 是「清除并关闭」：使用 DSH 官方归档接口停止并归档当前旁问子会话（不可用时仅取消），然后关闭悬浮窗；下次 `/damping btw` 会新建一个旁问子会话。当前会话没有完成的对话轮次时会提示先完成一轮对话。旁问窗口会隐藏从主会话继承的 DSH 目标进度条（GoalBar）；主会话里的目标条保持显示。
 - 旁问子会话对主会话隔离：事件只写入 DSH 为 `origin: 'side'` 创建的子会话及其持久日志，不写入主会话，也不进入后续主会话上下文；主会话的模型、预设、上下文和工具状态不变。Host 对所有 `origin: 'side'` 的子 Agent 应用只读策略：通过每个 Agent 作用域的 `tools.restrict({ allow: [] })` 移除继承工具，用 `tools.guard` 拒绝残留工具调用，并注入只读系统提示词。星澜的用量 / 会话统计和项目会话洞察会排除这些 `origin: 'side'` 子会话，避免继承历史被重复统计，也不会让旁问以同名会话卡再次出现。
-- 旁问不新增插件 HTTP 路由，也不产生插件自定义持久化文件；对话和 side 会话存储由 DSH 自己的会话存储管理；悬浮窗位置 / 大小是插件当前页面的内存状态，不写插件文件，也不修改 DSH 侧栏。
+- 旁问新增同源鉴权 `POST /api/dsh-damping/btw/fork`（只接受有界的 `sessionId` 与本地化标题），不产生插件自定义持久化文件；对话和 side 会话存储由 DSH 自己的会话存储管理；悬浮窗位置 / 大小是插件当前页面的内存状态，不写插件文件，也不修改 DSH 侧栏。
 
 ### 会话回顾（`/recap`）
 
@@ -170,15 +167,6 @@ npm run verify
 - **结构化摘要与验证回退**：通过官方 `llm/stream` 为 `purpose: 'compaction'` 的请求追加 `task_overview / current_state / important_discoveries / next_steps / context_to_preserve` 五个字段并做结构校验，拒绝工具调用、无文字输出或缺失字段；随后用 `purpose: 'compaction-probe'` 做 PASS/FAIL 语义复核，官方 finish reason 仍负责拒绝截断。摘要被拒时经官方 `compaction/summary-error` 先剪枝工具结果并让官方重试。
 - **滑动窗口、约束与硬截断**：回合结束与 `compress_context` 使用按 turn 边界选择的窗口，默认保留最近 2 个用户轮次；自动提取真实用户消息中的原话约束，通过独立 system prompt section 重注入（可关闭）。官方摘要事务失败时，以 DSH 合法 `user/message` replacement 做硬截断兜底，只移除最旧消息组并保留可搜索的完整日志。
 - **历史与交接**：`search_session_history` 搜索完整持久日志（含被压缩隐藏的消息、工具调用 / 结果与摘要）；`write_handoff_note` / `read_handoff_notes` 把笔记按会话 SHA-256 持久保存到 `$DSH_HOME/data/dsh-damping/handoff-notes` 并重注入系统提示；`new_context` 通过官方 `sessionController.create` 新建同工作区会话并复制笔记（返回新会话 id，需在界面打开）。
-
-### 工作区多文件夹与权限
-
-- 左侧工作区继续由 DSH 原生列表及其原有工作区操作拥有；星澜通过公开的工作区右键菜单 API 添加「编辑工作区」入口，在独立弹窗中管理文件夹，不遮蔽或改写官方侧栏、会话列表与搜索。
-- 弹窗支持重命名工作区、通过 DSH 目录选择器添加文件夹（一次一个，可重复添加）、移除文件夹，以及为非主要文件夹选择 **只读 / 只写 / 读写**。列表中的单选项标出唯一的 **主要** 文件夹：第一个添加的文件夹自动成为主要，移除主要文件夹时自动把标记交给剩下的第一项，全部移除后没有主要文件夹。**主要文件夹固定为读写**：主要行不提供权限下拉，只显示锁定的「读写」徽标；把其他文件夹设为主要时自动将其改为读写，移除主要后接任的首项也自动改为读写。Host 保存与读取同样强制此规则，旧记录中的主要文件夹会在加载时迁移为读写。**零个源文件夹** 是合法状态：弹窗显示「选择文件夹」空态，保存后沿用 DSH 原工作区目录和默认工具行为，不启用文件夹权限。保存时 Host 会校验目录存在、规范化真实路径并拒绝重复文件夹。
-- 编辑已有工作区时，左下角提供 **移除工作区**：数据加载完成前禁用，点击后在明确的「取消 / 确认移除工作区」操作中选择确认才会调用 DSH 原生移除工作区动作（Escape、点击遮罩或继续编辑会先取消确认），只从侧栏移除，不删除文件与会话。以上文件夹交互与 ZCode 的项目编辑器一致；非主要文件夹的只读 / 只写 / 读写是星澜的扩展（ZCode 当前所有源文件夹都可读写）。
-- **主要文件夹** 作为该工作区新会话和空白会话的工作目录：Host 通过官方 `workingDirectory.set` 应用；已有非空会话保持自己的目录。此功能不会改变官方 Workspace 的注册分组路径，因此既有会话与历史保持原归属。
-- **权限如何生效**：保存的文件夹列表在 Host 侧形成工具级权限边界。`read` / `read_image` / `glob` / `grep` 需要读权限；`write` / `edit` / `apply_patch` 需要写权限；Office 工具 `document_render` / `document_convert` / `document_recalculate` 的 `input` 与 `present` 的文件列表按读权限检查。路径按 DSH 实际解析方式判断：展开 `~` / `~/` 主目录前缀，使用磁盘真实大小写、符号链接目标与 `apply_patch` 官方解析器的空白宽容文件头；列表外路径被拒绝。权限检查同时以单调 `tools.guard` 收口，不能被子处理器的前置监听器放行。任一文件夹为只读或只写时，会禁用可绕过约束的命令执行工具（`bash`、`pwsh`、`terminal_open` / `terminal_send`、`run_code` 与 worktree 工具）；文件夹策略生效时非本机执行主机（`exec.host`）的调用会被拒绝。若文件夹配置无法读取，受保护的路径 / 命令工具会暂时拒绝（fail-closed）而非放行。仅写文件夹只会注册为 DSH 沙箱的可写根；只读 / 只写权限不会削弱现有 DSH 沙箱或审批。此功能是 DSH 工具层权限门，不是操作系统内核沙箱；计算机操作等不经过文件工具的能力仍遵循各自策略。
-- 权限与主要文件夹保存在 Host 的 `$DSH_HOME/data/dsh-damping/workspace-folders.json`，刷新或重启后保留，并与同一 Host 的已鉴权客户端共享。只配置一个与工作区路径相同且为读写的文件夹时等同于 DSH 默认行为；添加第二个文件夹、改变任一权限或改变主文件夹后策略开始生效。模型会通过动态提示上下文获知各文件夹路径、权限与主要文件夹。
 
 ### 星澜工作台
 
@@ -207,10 +195,10 @@ npm run verify
 
 ### 视觉与无障碍
 
-- 所有界面使用 DSH 主题 token；界面跟随 DSH 深浅主题，文案跟随 DSH 在中国简体中文与英文之间切换。圆角控件使用 `corner-shape: round` 保持正圆。
+- 所有界面使用 DSH 语义主题 token，并遵循 DSH 的 radius、elevation、typography 与 focus 变量；界面跟随 DSH 深浅主题，文案跟随 DSH 在中国简体中文与英文之间切换。只有全圆控件使用 `corner-shape: round` 保持正圆；普通圆角沿用 DSH 的全局平滑曲线。
 - 滑块、模型列表、按钮与弹窗均支持键盘操作；提供 `aria-label` / `aria-valuetext` / `aria-busy` 与可见焦点环，关闭弹窗后把焦点还给触发控件。
 - 非图表编排动效由 GSAP core 驱动；图表由 ECharts 6 按需渲染、读取 DSH 主题 token、随主题切换重绘并合并更新。`prefers-reduced-motion` 下关闭非必要过渡与动画，数据表仍可在无障碍弹窗中查看。
-- 所有界面使用插件自有的纯 CSS 与本地 `src/components/ui-kit.tsx`，不依赖 Tailwind，也不在运行时导入 DSH UI primitives。
+- 共享基础件复用 DSH 0.4 模块表基线里的 `@deepseek-ai/dsh-client-ui-primitives`（如 StateDot、Tooltip、MarkdownText、JsonTree、Menu、Tag、FileTypeIcon 等），由本地 `src/components/ui-kit.tsx` 转出；其余交互使用插件自有的纯 CSS 与插件专用组件，不依赖 Tailwind，也不在运行时导入其他功能插件。
 
 ## 配置说明
 
@@ -223,13 +211,13 @@ npm run verify
 
 ## 数据费用与隐私
 
-- **本地数据**：插件自身数据仅保存在 `$DSH_HOME/data/dsh-damping/` 下（背景素材、以会话 SHA-256 命名的交接笔记、工作区文件夹与权限配置）以及 `$DSH_HOME/storages/dsh-damping/` 的缓存（价格表与概览缓存）。用量聚合、上下文投影与历史回放读取当前 DSH Host 的会话日志；旁问子会话由 DSH 自己的 `origin: 'side'` 会话存储管理，不由插件额外写入数据文件。
+- **本地数据**：插件自身数据仅保存在 `$DSH_HOME/data/dsh-damping/` 下（背景素材、以会话 SHA-256 命名的交接笔记）以及 `$DSH_HOME/storages/dsh-damping/` 的缓存（价格表与概览缓存）。用量聚合、上下文投影与历史回放读取当前 DSH Host 的会话日志；旁问子会话由 DSH 自己的 `origin: 'side'` 会话存储管理，不由插件额外写入数据文件。
 - **会话与压缩**：DamPing 不直接改写会话日志；自动压缩通过 DSH 公开的 `ctx.compaction` / `ctx.toolResultPruner` 服务委托官方后端，工具结果剪枝、压缩事件与摘要写入、锁、保留策略和溢出恢复都由官方后端负责。压缩监督器只解析当前 Agent 预设作用域内的官方服务，不复制摘要或保留策略。
 - **提示词优化**：路由只接收当前会话的 `sessionId`、草稿与可选图片；模型来自该会话当前 Agent 的选择，不接收客户端指定 provider、model 或文件路径。草稿中的图片由官方 `ctx.attachments.admitPromptContent` 校验并持久化；提示词正文与模型输出不落盘、不写会话日志。优化失败或取消不会发消息。
 - **`/recap` 会话回顾**：同源鉴权 POST `/api/dsh-damping/recap` 只接收 `sessionId`、`scope`（`all` 或正整数用户轮次）和 `language`（`zh` / `en`）；Host 通过官方 `sessionQuery.observeSession` 读取当前会话自己的事件，构造有界摘录后调用当前会话 Agent 的模型。转录和回顾不落盘、不写会话日志、不写入后续上下文；错误只返回固定错误码，不包含转录、模型输出或内部路径。
 - **`/handoff` 会话交接**：同源鉴权 POST `/api/dsh-damping/handoff` 只接收 `sessionId`、可选 `extra`（最多 2000 字）、`handoffId` 和 `language`；Host 读取当前会话事件生成交接笔记，保存到现有交接笔记目录，再创建同工作区新会话并复制笔记。`handoffId` 与“笔记已保存 / 会话已创建 / 完成”阶段用于幂等重试：同一写入不会被重复执行，附加说明只保留一个“Additional user notes”小节，且不触碰旧会话日志、模型或上下文。已完成的交接结果（含 `handoffId`、请求指纹与语言）随源会话笔记持久保存，Host 重启后相同 `handoffId` 仍返回原会话；生成中的暂存阶段仅保存在 Host 内存。自动笔记仅在 cursor 与界面语言都匹配时复用；文件附件占位也计为用户轮次。
-- **`/damping btw` 旁问**：不新增路由。Client 通过 DSH 公开的 `ctx.sessions.fork({ origin: 'side' })` 创建隐藏子会话，经官方 `Session.prompt` 发送问题，并在插件悬浮窗中嵌入官方 `conversation.content` / Chat 视图与输入框。Host 对所有 `origin: 'side'` 子 Agent 以 `tools.restrict({ allow: [] })`、`tools.guard` 和只读系统提示词限制为无工具只读；子会话日志由 DSH 管理，主会话日志与上下文不会被写入或修改。
-- **路由边界**：概览、请求、会话、上下文和上下文数据面均为只读同源路由；背景通过 `/api/dsh-damping/background` 与 `/meta` 提供；`/api/dsh-damping/prompt/optimize`、`/api/dsh-damping/recap` 与 `/api/dsh-damping/handoff` 为同源鉴权 POST；工作区文件夹通过同源鉴权 `GET` / `HEAD` / `PUT` `/api/dsh-damping/workspace-folders` 读写，仅返回目录路径、名称、权限与主文件夹状态，不读取文件内容，限制请求大小为 256 KiB、文件夹数最多 24 个，并只允许操作当前工作区注册表中存在的项目。全部路由依赖 DSH 的实时连接准入与来源校验，插件不自行实现认证或授权逻辑，自动压缩没有客户端 HTTP 触发入口。
+- **`/damping btw` 旁问**：同源鉴权 POST `/api/dsh-damping/btw/fork` 只接受有界的 `sessionId` 与本地化标题，经官方 `sessionController.forkSession` 创建隐藏的 `origin: 'side'` 子会话（设置 `parentSession` 并清除继承的待处理输入、todo、计划模式与目标）；Host 拒绝子代理与 side 来源，失败只返回固定错误码。Client 经官方 `Session.prompt` 发送问题，并在插件悬浮窗中嵌入官方 `conversation.content` / Chat 视图与输入框。Host 对所有 `origin: 'side'` 子 Agent 以 `tools.restrict({ allow: [] })`、`tools.guard` 和只读系统提示词限制为无工具只读；子会话日志由 DSH 管理，主会话日志与上下文不会被写入或修改。
+- **路由边界**：概览、请求、会话、上下文和上下文数据面均为只读同源路由；背景通过 `/api/dsh-damping/background` 与 `/meta` 提供；`/api/dsh-damping/prompt/optimize`、`/api/dsh-damping/recap`、`/api/dsh-damping/handoff` 与 `/api/dsh-damping/btw/fork` 为同源鉴权 POST。全部路由依赖 DSH 的实时连接准入与来源校验，插件不自行实现认证或授权逻辑，自动压缩没有客户端 HTTP 触发入口。
 - **费用与上下文口径**：费用是根据会话日志 Token、模型名称与请求时刻计算的**本地估算**，不是官方账单。估算使用 `src/core/pricing.ts` 中的公开 DeepSeek 单价时期与北京时间峰谷窗口（09:00–12:00、14:00–18:00；含 2026-08-17、2026-09-10、2026-09-14 的价格规则；未识别模型按 Pro 保守估算），缓存写入按未命中输入价计算。上下文组成按文本长度归一化为估算，树图对占比不足 6% 的小块隐藏文字标签但保留在提示与分类表中。
 - 插件不访问账户余额、平台 token 或外部计费接口，不上传会话内容、提示词、工具参数、工具结果、完整 cwd 或凭证。费用与配额以 DeepSeek 官方为准。
 

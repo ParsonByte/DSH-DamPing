@@ -9,10 +9,15 @@ removed.
   date library, test runner, or bundler alongside an approved one.
 - Before adding a dependency, confirm the platform and existing dependencies do not already
   provide the capability, and state why they are insufficient.
-- Prefer the standard library over a dependency for thin capabilities. Prefer local React
-  components and plain CSS over a UI library.
-- Never import DSH Client packages at runtime, including UI primitives. React is the only
-  baseline browser module required at runtime and comes from the host module table.
+- Prefer the standard library over a dependency for thin capabilities. Reuse the DSH baseline
+  shared atoms before writing local components; do not add a second component library.
+- Runtime imports from DSH Client packages are limited to the host module table's baseline:
+  React and `@deepseek-ai/dsh-client-ui-primitives` (resolved by the client shell and kept
+  external by esbuild; never list it in `dsh.client.external`). Pinned exact
+  `0.4.0-alpha.1`, with `@deepseek-ai/dsh-client-store` available as its type dependency. This
+  is a deliberate, documented exception to the general dsh-doc plugin guidance against
+  requiring ui-primitives, made to reuse native controls instead of maintaining copies. Do not
+  runtime-import another feature Client package.
 - Test-only dependencies follow the same approval rule.
 
 ## Approved Set
@@ -26,6 +31,10 @@ The complete approved set lives in `package.json` and is locked by `package-lock
   for the DOM, `react`/`react-dom` (with their type packages) at the same major as the host, and
   the matching `@deepseek-ai/dsh-client-ui-slots` package for the real SlotCore contract test.
   These are development-only; React is never bundled into `dist/client.js`.
+- Shared browser UI baseline: `@deepseek-ai/dsh-client-ui-primitives` (`0.4.0-alpha.1`) and its
+  type-only `@deepseek-ai/dsh-client-store` dependency are pinned devDependencies used for
+  types/tests. The native browser shell supplies the runtime module; esbuild must leave the bare
+  package name external and `dsh.client.external` must not repeat this implicit baseline.
 - Animation: `gsap` core only, installed as a devDependency and bundled into `dist/client.js` by
   esbuild for slider/fill/knob position, stardust, chevron, and popover/pane motion. Do not import
   GSAP plugins or expose GSAP through the DSH host module table.
@@ -34,11 +43,11 @@ The complete approved set lives in `package.json` and is locked by `package-lock
   `echarts/core` entry; do not add a second charting library or chart wrapper package. Charts
   use ECharts' own transitions/tooltips; GSAP remains for non-chart orchestrated motion.
 - Runtime dependencies: `zod` (`^4.6.7`) only for the DSH session projection unit state/view
-  schemas registered with `sessionProjections`; `@deepseek-ai/schemastery` (`^3.20.1`) only for
+  schemas registered with `sessionProjections`; `@deepseek-ai/schemastery` (`^3.20.2-alpha.3`) only for
   the exported Host plugin `Config` schema consumed by DSH config forms. Do not add other
   runtime dependencies without changing this rule and `AGENTS.md`.
 - Dev/type/peer: `@deepseek-ai/dsh-session` and `@deepseek-ai/dsh-session-projection`
-  (`0.3.0-rc.2`) provide types for the Host fold and projection units; the session
+  (`0.4.0-alpha.1`) provide types for the Host fold and projection units; the session
   package is also a peerDependency for runtime version detection. `diff` (`^9.0.0`) is bundled
   into the Client for prompt/system-prompt diffs (never imported by the Host build or required
   at runtime); `react-dom` is externalized and supplied by DSH's host module table.
@@ -47,7 +56,7 @@ The complete approved set lives in `package.json` and is locked by `package-lock
 
 - Declare every version in `package.json`; `package-lock.json` is the only lockfile and the only
   dependency-management location. Do not add another package manager.
-- Keep DSH-facing packages at the running DSH version (`0.3.0-rc.2`) so contract tests exercise
+- Keep DSH-facing packages at the running DSH version (`0.4.0-alpha.1`) so contract tests exercise
   the same slot implementation the desktop profile loads.
 
 ## Governance

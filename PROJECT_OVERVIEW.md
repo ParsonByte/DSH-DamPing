@@ -1,6 +1,6 @@
 # DamPing（星澜）项目简介
 
-DamPing（星澜）是面向 **DeepSeek Harness（DSH）0.3.0-rc.2** 的开源插件，npm 包名为 `dsh-damping`。它不替代 DSH，而是在 DSH 公开的槽位、服务与主题体系之上，把日常高频操作、上下文观察和界面个性化集中到一套统一的体验中。
+DamPing（星澜）是面向 **DeepSeek Harness（DSH）0.4.0-alpha.1** 的开源插件，npm 包名为 `dsh-damping`。它不替代 DSH，而是在 DSH 公开的槽位、服务与主题体系之上，把日常高频操作、上下文观察和界面个性化集中到一套统一的体验中。
 
 ## 项目定位
 
@@ -24,7 +24,7 @@ DamPing（星澜）是面向 **DeepSeek Harness（DSH）0.3.0-rc.2** 的开源�
 - 基于 DSH 公开契约实现；不修改官方发送按钮，不另起认证或授权体系。
 - 会话数据与费用估算在本地处理；插件不读取平台 token、不上传会话内容或提示词。
 - 自动压缩、摘要写入、锁与恢复委托 DSH 官方服务；提示词优化经当前会话所选模型完成，图片由 DSH 官方附件服务校验和管理。
-- 采用 MIT 许可证；当前适配 DSH `0.3.0-rc.2`，本地构建需要 Node.js 24+。
+- 采用 MIT 许可证；当前适配 DSH `0.4.0-alpha.1`，本地构建需要 Node.js 24+。
 
 ## English summary
 
