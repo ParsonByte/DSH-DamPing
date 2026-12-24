@@ -69,7 +69,10 @@ export function pulseEventMatchesOf(item: PulseTimelineItem): readonly (string |
     : [item.row.text, item.row.summary, item.row.report]
 }
 
-export const PULSE_LANE_HEIGHT = 68
+// Two 12px name lines plus model, usage, and task/traffic rows, with 1px
+// copy gaps and the label's 4px vertical padding. Keep the timeline and label
+// columns on this same height so native typography never clips a row.
+export const PULSE_LANE_HEIGHT = 84
 export const PULSE_TASK_LANE_HEIGHT = 40
 export const PULSE_POINT_PITCH = 32
 export const PULSE_TRACK_PADDING = 8
