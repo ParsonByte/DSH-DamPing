@@ -7,6 +7,7 @@ DamPing 的重要变更记录在此。English version: [CHANGELOG.en.md](CHANGEL
 ### New Features
 
 - **会话工具包（参考 `dsh-session-kit`，全部 TypeScript）**：会话行「…」菜单新增「删除会话」，确认后归档/停止活动、释放已捕获的 `AgentHandle`，再摘除工作区记录并删除日志与投影缓存；Host 新增 `sessionRelease` / `sessionPurge` 服务与鉴权同源 `POST /api/dsh-damping/session/delete`。Client 新增 `/clear`（当前工作区空白会话）与后台跑完系统通知（仅在页面不在前台且非子代理会话时弹，点击打开该会话）。请求恢复改为监听 `agent/request-finish`，对路由级 `INVALID_REQUEST` / 400/413/415/422 通过预设作用域的 `compaction` 最多压缩一次并重试。
+- **磁盘占用（参考 `dsh-gc`，全部 TypeScript）**：Settings 新增「磁盘占用」一节和同名图标入口，扫描 `$DSH_HOME` 的字节/文件数、顶层类别与文件类型分布，并列出 `cache`、`logs`、`temp`、`orphans` 四类可释放垃圾及大小；支持二次确认清理、释放量回报、保留旧结果与错误提示。Host 新增通过 `connection.fetch.register` 注册的 `GET /api/dsh-damping/gc/scan` 与 `POST /api/dsh-damping/gc/clean`，不跟随符号链接，按固定年龄规则清理，并在会话日志读不全或没有本地日志时停手、不清理无人引用的附件。
 
 ## [0.1.8] - 2026-12-24
 
