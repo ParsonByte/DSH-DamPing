@@ -13,11 +13,14 @@ import { OverviewService, type OverviewCatalog, type OverviewSource } from './ho
 import { handleRequestsRequest } from './host/requests-http.js'
 import { handleSessionsRequest } from './host/sessions-http.js'
 import { handleContextRequest } from './host/context-http.js'
+import { applySessionKitHost, type SessionKitHostContext } from './host/session-kit.js'
 import type { Config as HostConfig } from './host/config.js'
 
 export { Config } from './host/config.js'
 
 export const name = 'DamPing'
+// SessionKit's release hooks require DSH's live Agent/Session registries.
+export const inject = ['agents', 'sessions']
 
 export interface BackgroundRoute {
   readonly kind: 'exact'
@@ -51,6 +54,7 @@ export interface HostServices {
 }
 
 export function apply(ctx: HostContext, config: HostConfig = {}): void {
+  applySessionKitHost(ctx as unknown as SessionKitHostContext)
   ctx.inject(['sessionProjections'], (scope) => {
     applyContextHost(scope as unknown as Context, config)
   })
