@@ -124,6 +124,7 @@ export interface BackgroundLayerSlotRegistration {
   name: 'shell.overlay'
   id: string
   order?: number
+  locale?: string
   inject: () => Record<string, unknown>
 }
 
@@ -143,6 +144,13 @@ export interface PanelNavSlotRegistration {
   inject: () => Record<string, unknown>
 }
 
+export interface SessionMenuItemSlotRegistration {
+  name: 'sidebar.workspaces.session.menu.item'
+  id: string
+  order?: number
+  locale?: string
+}
+
 export type ClientSlotRegistration =
   | ModelSlotRegistration
   | TeamStatusSlotRegistration
@@ -151,6 +159,7 @@ export type ClientSlotRegistration =
   | BackgroundLayerSlotRegistration
   | PanelPageSlotRegistration
   | PanelNavSlotRegistration
+  | SessionMenuItemSlotRegistration
 
 export interface DshClientContext {
   effect(callback: () => void | (() => void)): void

@@ -1321,6 +1321,18 @@ export const zh = {
   "insight.heat.range": "近 {n} 周",
   "insight.heat.active": "活跃 {n} 天",
   "sessions.insight.listTitle": "项目会话",
+  "sessionKit.menu": "删除会话",
+  "sessionKit.title": "永久删除此会话？",
+  "sessionKit.body": "“{title}”的会话日志、工作区记录和投影缓存会一起删除，无法恢复。只想移出列表的话用归档。",
+  "sessionKit.cancel": "取消",
+  "sessionKit.confirm": "永久删除",
+  "sessionKit.live": "“{title}”还挂在 dsh 进程里，现在删不掉。重启 dsh 之后它就变成磁盘上的冷会话，那时再删就干净了。",
+  "sessionKit.failed": "删除失败：{message}",
+  "sessionKit.unknown": "未知错误",
+  "sessionKit.clearLabel": "清空当前对话",
+  "sessionKit.clearDescription": "在当前工作区开一条空白会话；当前这条留在侧栏，随时能回去",
+  "sessionKit.notifyBody": "跑完了 · 点一下回到这个会话",
+  "sessionKit.notifyUntitled": "未命名会话",
 }
 
 export type MessageKey = keyof typeof zh
@@ -2648,6 +2660,18 @@ export const en: Record<MessageKey, string> = {
   "insight.heat.range": "Last {n} weeks",
   "insight.heat.active": "{n} active days",
   "sessions.insight.listTitle": "Project sessions",
+  "sessionKit.menu": "Delete session",
+  "sessionKit.title": "Permanently delete this session?",
+  "sessionKit.body": "The log for “{title}”, its workspace record, and its projection cache will be deleted. This cannot be undone. Archive instead if you only want it out of the list.",
+  "sessionKit.cancel": "Cancel",
+  "sessionKit.confirm": "Delete permanently",
+  "sessionKit.live": "“{title}” is still held by the running dsh process, so it cannot be deleted now. Restart dsh and it becomes a cold session on disk — delete it then.",
+  "sessionKit.failed": "Delete failed: {message}",
+  "sessionKit.unknown": "unknown error",
+  "sessionKit.clearLabel": "Clear conversation",
+  "sessionKit.clearDescription": "Start a blank session in this workspace; the current one stays in the sidebar",
+  "sessionKit.notifyBody": "Finished · click to return to this session",
+  "sessionKit.notifyUntitled": "Untitled session",
 }
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string

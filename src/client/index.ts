@@ -17,6 +17,7 @@ import type { DshClientContext, DshRemoteScope, ModelSelection, SelectResult } f
 import { applyContextClient } from '../client/context-register'
 import { createBtwNativeController } from './btw-native'
 import { registerBtwNative } from './register-btw'
+import { applySessionKitClient, type SessionKitClientContext } from './session-kit'
 import type { ClientCtx } from './context-services'
 
 const NS = 'damping'
@@ -51,6 +52,7 @@ export function apply(ctx: DshClientContext): void {
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }))
   const t = ctx.locale.bind(NS)
+  applySessionKitClient(ctx as unknown as SessionKitClientContext, t)
   const promptOptimizeCommand = createPromptOptimizeCommandService()
   ctx.inject?.(['shortcuts'], (scope) => {
     const shortcuts = (scope as unknown as { shortcuts?: PromptOptimizeShortcutsFace }).shortcuts
