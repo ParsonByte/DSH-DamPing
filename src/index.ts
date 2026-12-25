@@ -14,6 +14,7 @@ import { handleRequestsRequest } from './host/requests-http.js'
 import { handleSessionsRequest } from './host/sessions-http.js'
 import { handleContextRequest } from './host/context-http.js'
 import { applySessionKitHost, type SessionKitHostContext } from './host/session-kit.js'
+import { applyGcHost, type GcHostContext } from './host/gc.js'
 import type { Config as HostConfig } from './host/config.js'
 
 export { Config } from './host/config.js'
@@ -55,6 +56,7 @@ export interface HostServices {
 
 export function apply(ctx: HostContext, config: HostConfig = {}): void {
   applySessionKitHost(ctx as unknown as SessionKitHostContext)
+  applyGcHost(ctx as unknown as GcHostContext)
   ctx.inject(['sessionProjections'], (scope) => {
     applyContextHost(scope as unknown as Context, config)
   })
