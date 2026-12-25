@@ -2,6 +2,12 @@
 
 Notable changes to DamPing are recorded here. 简体中文: [CHANGELOG.md](CHANGELOG.md).
 
+## [Unreleased]
+
+### New Features
+
+- **Session kit (ported from `dsh-session-kit`, entirely TypeScript):** the session **…** menu gains **Delete session**, which archives/stops activity, releases the captured `AgentHandle`, then detaches workspace records and removes logs and projection cache; the Host provides `sessionRelease` / `sessionPurge` and authenticated same-origin `POST /api/dsh-damping/session/delete`. The Client gains `/clear` (a blank session in the current workspace) and finish system notifications (only when the page is unfocused and the session is not a subagent; clicking opens it). Request recovery now listens on `agent/request-finish`, compacts at most once through the preset-scoped `compaction` service for route-level `INVALID_REQUEST` / 400/413/415/422 failures, and retries.
+
 ## [0.1.8] - 2026-12-24
 
 ### New Features
