@@ -267,6 +267,26 @@ that handles identity, credentials, secrets, or authorization decisions.
     records through the public registry API. Responses use stable error codes without Host
     paths, raw errors, or session identifiers; Host logs stay generic and never include the
     session id. Never allow `run_code` or add another HTTP route for this feature.
+  - The disk-usage surface adds two authenticated same-origin routes on DSH's
+    `connection.fetch.register` carrier: `GET /api/dsh-damping/gc/scan` and
+    `POST /api/dsh-damping/gc/clean`. No plugin-owned server, auth code, CORS broadening, or
+    additional route is allowed. Scan walks only the DSH data directory resolved from
+    `dshHomePath()` / `DSH_HOME` / `~/.dsh`, never follows symbolic links, and returns only the
+    displayed data-directory label, byte/file counts, category/type/bucket ids, timestamps, and
+    the orphan-check status. Clean accepts one JSON object body; an omitted `buckets` selects
+    all four buckets, while a supplied value must be a non-empty array containing a known id
+    (`cache`, `logs`, `temp`, or `orphans`; unknown ids are ignored). Malformed JSON or an invalid
+    body is rejected with 400 and never defaults to cleaning all buckets. Targets are recomputed
+    from a fresh walk using the fixed reference rules: `cache` files older than 10 minutes,
+    `logs/*.log` older than 7 days, temp names/suffixes older than 10 minutes, and `attachments`
+    older than 30 days whose 64-hex SHA-256 path component is unreferenced by every local JSONL
+    session log. If any session log or the sessions directory cannot be read, or no local session
+    logs exist, the orphan bucket is withheld for that operation. Deletion requires the resolved
+    path to be inside the data directory, never follows symlinks, removes only matched files, and
+    prunes only subdirectories below the top-level data directories. Errors and logs use stable
+    codes and generic lines without Host paths, raw exceptions, attachment bytes, session log
+    text, or file names; the only displayed path is the intentionally shortened data-directory
+    label.
   - Context views read and write only their own React subtree and refs. Host-DOM lookups such
     as `[data-conversation-scroll]` / `[data-session-panel]` and surface markers are not used;
     keep it that way.

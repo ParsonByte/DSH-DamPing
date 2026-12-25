@@ -93,6 +93,32 @@ directory.
   image exists and the surface replace generation advances, and resets on `agent/status`
   idle. The authenticated delete route is `POST /api/dsh-damping/session/delete`; never expose
   raw filesystem errors or allow path traversal.
+- The disk-usage feature (ported from the reference `dsh-gc`, entirely TypeScript under
+  `src/host/gc.ts`, `src/client/gc.ts`, `src/components/gc-section.tsx`, `src/core/gc.ts`, and
+  `src/core/gc-control.ts`) adds a `settings.section` entry with id `damping-gc`, order 30, and a
+  matching `settings.section.icon`; its copy lives under `gc.*` in `src/i18n/messages.ts` and its
+  `damping-gc-*` styles live in `src/styles/styles.ts`. The Host registers
+  `GET /api/dsh-damping/gc/scan` and `POST /api/dsh-damping/gc/clean` through
+  `connection.fetch.register`; it never adds another server or auth layer. The scan resolves the
+  data directory through `dshHomePath()` / `DSH_HOME` / `~/.dsh`, skips symbolic links, and
+  reports total usage, `categories` by top-level directory, `types` by extension or 12-byte
+  magic-byte sniffing (`.jsonl*` is always `session`), and four garbage buckets: `cache`
+  (files under `cache/` older than 10 minutes), `logs` (`logs/*.log` older than 7 days), `temp`
+  (temp names/suffixes anywhere older than 10 minutes), and `orphans` (attachments older than
+  30 days whose sha256 path component has no `sha256:<hash>` reference in any local
+  `sessions/**/*.jsonl(.zstd)?` log). Orphan selection is withheld (`orphanCheck` is
+  `unreadable` or `no-sessions`) when any log or session directory cannot be read or no local
+  logs exist; it also decodes DSH's multi-frame zstd session logs without importing DSH
+  internals. Clean takes an optional JSON `{buckets}` array (omitted selects all four; an
+  invalid or empty body is 400), rescans before deleting, only deletes matched files inside the
+  data directory, prunes empty subdirectories below top-level directories, returns
+  `{freed, failed, scan}`, and surfaces stable error codes without raw paths. The Client adds
+  the Settings **Disk usage** section: scan on mount, Rescan with stale-report retention on
+  failure, By category / By file type breakdown, reclaimable total and share, bucket hints,
+  two-step cleanup confirmation whose Cancel receives focus first (returning focus to Clean),
+  and a post-clean focus return to Rescan. After cleaning it shows the freed size/file count and
+  any failure detail. All data is React text only; never inject HTML or open paths in the
+  browser.
 - DamPing deliberately does not redeclare the official seat's child slots
   (`conversation.input.model.label`, `.options`, `.pane`). Shadowing keeps the official
   registration on the ledger, but child-slot contributions are not rendered while DamPing owns
