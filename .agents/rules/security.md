@@ -255,6 +255,18 @@ that handles identity, credentials, secrets, or authorization decisions.
     overview cache and attachment preview cache live under the same plugin-owned DSH home
     directories. No provider account, balance, sponsor, telemetry, or analytics endpoint is
     registered (the optional version/balance/recom watchers remain disabled, while prompt injection is active for the preferences card's prefix/suffix settings).
+  - The session-kit surface adds one authenticated same-origin mutation:
+    `POST /api/dsh-damping/session/delete` registered on `webServer` with `auth: 'required'`.
+    It also requires `Sec-Fetch-Site` to be absent or `same-origin`, requires the
+    `application/json` Content-Type, accepts at most 4 KiB, and accepts only a `sessionId`
+    matching `/^[A-Za-z0-9][A-Za-z0-9._-]*$/`; traversal and malformed bodies never touch disk.
+    Host services `sessionRelease` / `sessionPurge` are in-process Cordis services, not HTTP
+    endpoints. Purging releases a live captured AgentHandle first, then removes only that
+    Session's directories under `$DSH_HOME/sessions/<project>/<sessionId>` and projection
+    cache files named `<sessionId>.json` / `<sessionId>.json.bak.*`, and detaches its workspace
+    records through the public registry API. Responses use stable error codes without Host
+    paths, raw errors, or session identifiers; Host logs stay generic and never include the
+    session id. Never allow `run_code` or add another HTTP route for this feature.
   - Context views read and write only their own React subtree and refs. Host-DOM lookups such
     as `[data-conversation-scroll]` / `[data-session-panel]` and surface markers are not used;
     keep it that way.

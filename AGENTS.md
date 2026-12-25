@@ -68,6 +68,31 @@ directory.
 - The Client bundle is built from TypeScript with esbuild and wrapped in the
   `window.__ModuleLoader__.load({ id, factory })` contract. React is required from the host
   module table at runtime and is never bundled.
+- The session kit (ported from the reference `dsh-session-kit`, entirely TypeScript under
+  `src/host/session-kit.ts`, `src/host/session-recovery.ts`, `src/client/session-kit.ts`,
+  `src/components/session-kit.tsx`, and `src/core/session-kit.ts`) adds permanent Session
+  deletion, live-Agent release, `/clear`, background completion notifications, and request
+  recovery after a route-level body rejection. The Host entry declares
+  `inject = ['agents', 'sessions']`; `sessionRelease` captures `AgentHandle`s by wrapping
+  `ctx.agents.create/resume` (the process-wide handle table is keyed by the agents service
+  under `Symbol.for('dsh-session-kit.handles')` so hot reload keeps live handles) and the
+  public `sessionPurge` / `sessionRelease` services are provided on the plugin context.
+  `purgeSession` refuses invalid ids and live Sessions without a releasable handle before
+  touching disk; a releasable Session is archived with `stopActivity`, disposed with a 30 s
+  timeout, and only then are its workspace records detached, session directories removed,
+  and projection cache entries deleted. The Client registers the destructive
+  `sidebar.workspaces.session.menu.item` row with id `damping-session-kit` and order 900,
+  an always-mounted `shell.overlay` confirmation dialog with the existing accessible modal
+  styles, a `commandUi` `/clear` action calling `uiWorkspace.startSession()`, and finish
+  notifications driven by `uiSession.sessionStatus` only when the page is unfocused, the
+  transition is running → idle, and the Session has no `parentId`. Notifications use
+  `uiWorkspace.openSession(id)` on click. Request recovery listens on DSH 0.4's
+  `agent/request-finish` event (not the removed `agent/request-error`), resolves compaction
+  through `agentPresets.serviceFor(agent, 'compaction')`, retries a route-level
+  `INVALID_REQUEST` / 400/413/415/422 failure at most once per turn when no retained input
+  image exists and the surface replace generation advances, and resets on `agent/status`
+  idle. The authenticated delete route is `POST /api/dsh-damping/session/delete`; never expose
+  raw filesystem errors or allow path traversal.
 - DamPing deliberately does not redeclare the official seat's child slots
   (`conversation.input.model.label`, `.options`, `.pane`). Shadowing keeps the official
   registration on the ledger, but child-slot contributions are not rendered while DamPing owns
