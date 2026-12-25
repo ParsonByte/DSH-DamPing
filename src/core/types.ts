@@ -151,6 +151,20 @@ export interface SessionMenuItemSlotRegistration {
   locale?: string
 }
 
+export interface SettingsSectionSlotRegistration {
+  name: 'settings.section'
+  id: string
+  order: number
+  label: () => string
+  locale?: string
+  inject?: () => Record<string, unknown>
+}
+
+export interface SettingsSectionIconSlotRegistration {
+  name: 'settings.section.icon'
+  id: string
+}
+
 export type ClientSlotRegistration =
   | ModelSlotRegistration
   | TeamStatusSlotRegistration
@@ -160,6 +174,8 @@ export type ClientSlotRegistration =
   | PanelPageSlotRegistration
   | PanelNavSlotRegistration
   | SessionMenuItemSlotRegistration
+  | SettingsSectionSlotRegistration
+  | SettingsSectionIconSlotRegistration
 
 export interface DshClientContext {
   effect(callback: () => void | (() => void)): void
