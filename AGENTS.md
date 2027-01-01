@@ -19,11 +19,7 @@ directory.
   (`engines.dsh: ^0.4.0-alpha.1`). It is installed into the `desktop` profile from this checkout.
 - The package is a Host bundle row plus a Client module. The Host half serves the single custom
   background and the read-only usage aggregates through DSH's authenticated web-server carrier;
-  product UI remains in the Client. When DSH exposes `agentPresets` and `tokenMeter`, the Host
-  also runs a proactive compaction supervisor over each Agent's preset-scoped official
-  compaction backend and, when `tools` and `systemPrompt` are available, registers the
-  `compress_context` tool and the `dsh-damping:compaction-warning` dynamic context. No
-  compaction HTTP route is added; the supervisor is driven only by Host events and Config.
+  product UI remains in the Client.
 - DamPing has a narrow set of authenticated HTTP surfaces: the custom background routes and the read-only
   overview, request-log, session, and context-window aggregate routes. The context data
   plane adds authenticated POST routes under `/api/dsh-damping/context/*` (detail, delta, facts,
@@ -126,12 +122,10 @@ directory.
   adds a supported way to inherit those declarations.
 - Model data comes from the shared per-session ModelDirectory. DamPing does not call Remote
   RPC directly, does not own Session log files, and does not keep durable selection state of
-  its own. Its Session-mutating paths go through public DSH operations: the proactive
-  compaction supervisor delegates to the official preset-scoped compaction backend (which
-  owns summaries, compaction events, locks, and persistence); `/damping btw` calls
+  its own. Its Session-mutating paths go through public DSH operations: `/damping btw` calls
   `sessionController.forkSession`, whose setup hooks clear inherited side state and set the
-  title through the official Session API; handoff and `new_context` use
-  `sessionController.create`. A drag preview is temporary client state only.
+  title through the official Session API; handoff uses `sessionController.create`. A drag
+  preview is temporary client state only.
 - Effort levels and names come from the directory's `reasoning.efforts`; there is no local
   effort table. The DeepSeek `off`-hiding filter mirrors the official model menu. Do not invent
   an `ultra` (or any other) level: if a model publishes it, the generic level logic shows it.
@@ -294,55 +288,11 @@ directory.
   rate, with estimated cost in its tooltip. Costs remain estimates; no provider account or
   quota data is read.
 
-- The Host automatic-compaction supervisor is `src/host/proactive-compaction.ts`, wired from
-  `applyContextHost` through optional `ctx.inject(['agentPresets', 'tokenMeter'], ...)`. DSH's
-  web app isolates `compaction` and `toolResultPruner` inside each Agent's preset group, so the
-  supervisor resolves them per event agent with public `agentPresets.serviceFor(agent, name)`
-  rather than reading `ctx.compaction` from the Host root. It never implements its own summary,
-  retention policy, range selection, or Session mutation; it only orchestrates official
-  services. With `autoCompactTurnEnd` on (the default), its `agent/turn-stopping` listener calls
-  `compactIfNeeded(agent, 'pressure', signal)` once while the turn is still open (unless the
-  official backend exposes `config.auto === false`), so the official threshold, retained tail,
-  and tool-result pruning apply
-  before the next user message. With `autoCompactIdleThreshold` enabled (default `90`; also `85`,
-  `80`, or `off`), the `agent/status` idle listener measures
-  `ctx.tokenMeter.measure(session).totalTokens` against `contextPressure().contextWindow` and,
-  when at or above the selected ratio, first invokes optional public
-  `agentPresets.serviceFor(agent, 'toolResultPruner').pruneSession(session)` and remeasures,
-  skipping summarization when lightweight pruning relieves pressure; otherwise it synchronously calls official
-  `compactNow(agent, signal)` so its `runMaintenance` claim is taken before queued wakeups can
-  start a turn. Per-session idle attempts require at least 2% of the context window (minimum
-  1024 tokens) of further growth before retrying; idle failures back off from 60 seconds
-  exponentially to 15 minutes; expected busy or cancelled attempts are skipped without error
-  logs. Through a separate optional `ctx.inject(['tokenMeter', 'tools', 'systemPrompt'], ...)`
-  it registers the no-argument model tool `compress_context` and a required `dsh-damping:compaction-warning`
-  dynamic context (trigger minus 10 percentage points; fixed English guidance text). The tool
-  first tries an official `compactRegion` sliding-window compaction preserving the last two user
-  turns (`src/host/compaction-window.ts`, `src/core/compaction-window.ts`); if no safe range is
-  ready it records a per-session manual request in a WeakSet and the next `agent/status` idle
-  listener runs official `compactNow` even when automatic modes are off or official `auto` is
-  false. Unexpected arguments or a missing agent throw a tool error.
-- `src/host/compaction-protection.ts` adds the remaining architecture layers without replacing
-  the official backend: when `structuredCompaction` is on, its `llm/stream` waterfall wrapper
-  appends the structured summary field contract (`src/core/compaction-guards.ts`) to compaction
-  requests and validates text output, missing sections, finish reason, and tool calls, then
-  calls official `ctx.llm.stream` with `purpose: 'compaction-probe'` for a PASS/FAIL semantic
-  coverage review; its
-  `compaction/summary-error` listener performs one official tool-result prune and returns `true`
-  on real surface progress so the official engine retries, otherwise it delegates. When
-  `protectConstraints` is on, user-authored constraint sentences are extracted verbatim and
-  re-injected through the `dsh-damping:protected-constraints` system prompt section. The module
-  also registers `search_session_history` (bounded search over the complete durable log,
-  including compacted-away records), `write_handoff_note` / `read_handoff_notes`, and a
-  `dsh-damping:handoff-notes` system prompt section; notes live under
-  `$DSH_HOME/data/dsh-damping/handoff-notes` with SHA-256 session filenames via
-  `src/host/handoff-notes.ts`; a separate `new_context` tool creates a new session via official
-  `sessionController.create` and copies the notes. `src/host/compaction-hard-truncate.ts`
-  appends a DSH-valid `user/message` replacement with a compact-checkpoint source when a
-  turn-path or `compress_context` summary transaction fails, removing only the selected older
-  window and preserving the searchable durable log. Live volatile Config fields (`autoCompactTurnEnd`,
-  `autoCompactIdleThreshold`, `autoCompactWarning`, `structuredCompaction`, `protectConstraints`)
-  are exposed in the automatic-compaction preferences group.
+- `src/host/handoff-notes-prompt.ts` registers the `dsh-damping:handoff-notes` system prompt
+  section over the shared `HandoffNoteStore`; global `session/created` and `session/event`
+  listeners seed persisted notes so a `/handoff`-created session has them in its first prompt.
+  Notes live under `$DSH_HOME/data/dsh-damping/handoff-notes` with SHA-256 session filenames
+  via `src/host/handoff-notes.ts`.
 - `src/host/prompt-optimize.ts` registers the authenticated POST
   `/api/dsh-damping/prompt/optimize` through `mountPostRoute` (`connection`, `agents`, `llm`).
   It validates a non-empty session id and draft, caps the draft at 12,000 characters, reads
@@ -451,10 +401,11 @@ directory.
   cursor -1 so a later handoff from it replaces rather than accumulates.
   Recap, handoff, and context-modal stores handed to cached DSH slot injectors are pinned for
   the plugin lifetime so the retention TTL/LRU cannot orphan the mounted overlay's store.
-  The handoff route and compaction protection share one `HandoffNoteStore`; its synchronous
-  `peek` cache feeds the `dsh-damping:handoff-notes` system-prompt section, and the
-  `session/event` listener is registered `{ global: true }` with a global `session/created` seed
-  so a handoff-created session has its notes in the first prompt without a plugin reload.
+  The handoff route owns one `HandoffNoteStore`; its synchronous `peek` cache feeds the
+  `dsh-damping:handoff-notes` system-prompt section registered by
+  `src/host/handoff-notes-prompt.ts`, and its `session/event` listener is registered
+  `{ global: true }` with a global `session/created` seed so a handoff-created session has its
+  notes in the first prompt without a plugin reload.
   The `/damping btw` side questions (alias `/btw`) reuse DSH's native Chat inside a plugin-owned
   floating overlay window. On the Host, `src/host/btw-fork.ts` registers the authenticated POST
   `/api/dsh-damping/btw/fork` through `mountPostRoute`; it validates the bounded source session
@@ -540,9 +491,7 @@ directory.
   (`plugins.bundle.config` key `dsh-damping`, attached to `configForms` namespace
   `damping`). `defaultPlacement`, `fleetTab`, `sessionPanelCard`, and `insightsEntry`
   settings gate their mounts; `promptPrefix` / `promptSuffix` are applied Host-side by
-  `src/host/prompt-injection.ts`; `autoCompactTurnEnd` and `autoCompactIdleThreshold` gate and
-  tune `src/host/proactive-compaction.ts`, and `autoCompactWarning` gates its dynamic warning
-  context. The insight cards are native 星澜 cards without a separate
+  `src/host/prompt-injection.ts`. The insight cards are native 星澜 cards without a separate
   section header, divider, or range picker: 概览 gets a fluid 26-week activity heatmap with
   aligned month/weekday labels and a range/active-days footer, 会话 gets skill and
   command tallies (no title icons, capped at the first six rows) plus the filterable
@@ -616,11 +565,8 @@ layers (see the table below).
 | `src/host/context-http.ts` | Authenticated read-only context-window JSON route with optional session id |
 | `src/client/index.ts` | Client plugin registration and locale dictionary setup |
 | `src/host/context-host.ts` | Context/fleet Host data plane entry: projection units, routes, caches, backfill |
-| `src/host/proactive-compaction.ts` | Host auto-compaction supervisor delegating turn-end and idle triggers to the official `ctx.compaction` service |
-| `src/host/compaction-protection.ts` | Structured summary guard, summary-error pruning fallback, constraint/notes prompt sections, history and handoff-note tools |
-| `src/host/compaction-window.ts`, `src/core/compaction-window.ts` | Turn-boundary sliding-window range selection preserving a minimum number of user turns |
 | `src/host/handoff-notes.ts` | Hashed-session handoff note persistence under the plugin data directory |
-| `src/host/compaction-hard-truncate.ts` | Last-resort DSH surface-replacement hard truncation fallback |
+| `src/host/handoff-notes-prompt.ts` | `dsh-damping:handoff-notes` system prompt section for saved handoff notes |
 | `src/host/prompt-optimize.ts`, `src/core/prompt-optimize.ts` | Authenticated prompt optimization Host route, official `llm.stream` call, limits and message contract |
 | `src/host/recap.ts`, `src/host/recap-transcript.ts`, `src/core/recap.ts` | Authenticated read-only recap Host route, bounded session transcript selection, prompt contract and limits |
 | `src/host/handoff-command.ts`, `src/core/handoff.ts` | Authenticated idempotent handoff Host route: note generation, source-note save, same-workspace session creation, and note copy |
@@ -633,8 +579,6 @@ layers (see the table below).
 | `src/client/handoff-command.ts`, `src/client/handoff-client.ts`, `src/client/handoff-store.ts`, `src/components/handoff-result.tsx` | `/handoff` command, route client/store, and saved-notes/new-session result dialog with open action |
 | `src/host/insight-overview.ts` | Pre-aggregated overview/fleet/heads routes over the folded corpus |
 | `src/core/context-types.ts` | Shared context/fleet wire contracts; `price-book.ts` holds the models.dev cost book |
-| `src/core/compaction-policy.ts` | Shared auto-compaction setting guards and idle occupancy-threshold math |
-| `src/core/compaction-guards.ts` | Structured-summary field contract and verbatim user-constraint extraction |
 | `src/client/context-register.tsx` | Client integration for Context/Team tabs, sidebar panel, `/damping` modal, panel card, reply jump, settings card, insights |
 | `src/client/context-*.ts` | Client stores/controllers (detail/timeline/history/fleet/overview sources, settings, view kit) |
 | `src/components/context-view.tsx` | Conversation Context dashboard (stats, timeline, browser, events, files, commands) |
