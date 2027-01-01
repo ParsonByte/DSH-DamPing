@@ -21,12 +21,11 @@ import { watchFleetChannel } from './fleet.js'
 import { createContextHeadersDefinition } from './headers.js'
 import { watchOverviewRoute } from './insight-overview.js'
 import { watchPromptInjection } from './prompt-injection.js'
-import { watchProactiveCompaction } from './proactive-compaction.js'
-import { watchCompactionProtection } from './compaction-protection.js'
 import { watchPromptOptimize } from './prompt-optimize.js'
 import { watchRecap } from './recap.js'
 import { watchHandoff } from './handoff-command.js'
 import { HandoffNoteStore, resolveHandoffNotesDir } from './handoff-notes.js'
+import { watchHandoffNotesPrompt } from './handoff-notes-prompt.js'
 import { watchBtwSidePolicy } from './btw-side-policy.js'
 import { watchBtwFork } from './btw-fork.js'
 import { watchStepIdentity } from './step-identity.js'
@@ -106,9 +105,8 @@ export function applyContextHost(ctx: Context, config: Config = {}): void {
   watchSnapshotRoute(ctx, backfill, cache, pricing)
   overview = watchOverviewRoute(ctx, pricing, backfill, { cache })
   watchPromptInjection(ctx, config)
-  watchProactiveCompaction(ctx, config)
   const handoffNotes = new HandoffNoteStore(resolveHandoffNotesDir())
-  watchCompactionProtection(ctx, config, { notes: handoffNotes })
+  watchHandoffNotesPrompt(ctx, handoffNotes)
   watchPromptOptimize(ctx)
   watchRecap(ctx)
   watchHandoff(ctx, { notes: handoffNotes })
